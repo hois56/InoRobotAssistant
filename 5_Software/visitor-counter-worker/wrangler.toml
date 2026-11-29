@@ -4,6 +4,8 @@ compatibility_date = "2026-08-12"
 
 [vars]
 ALLOWED_ORIGINS = "https://inovancerobot.com,https://www.inovancerobot.com"
+# Set to the first fully monitored KST day only after both workers and the site are live.
+DAILY_IP_START_DATE = ""
 
 [[kv_namespaces]]
 binding = "VISITOR_KV"
@@ -14,5 +16,13 @@ name = "VISITOR_COUNTER"
 class_name = "VisitorCounter"
 
 [exports.VisitorCounter]
+type = "durable-object"
+storage = "sqlite"
+
+[[durable_objects.bindings]]
+name = "DAILY_IP_COUNTER"
+class_name = "DailyIpCounter"
+
+[exports.DailyIpCounter]
 type = "durable-object"
 storage = "sqlite"

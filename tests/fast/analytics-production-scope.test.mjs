@@ -21,7 +21,7 @@ function run(url, { embeddedManual = false, alreadyLoaded = false } = {}) {
         getElementById: id => id === 'visit-count' ? count : null
     };
     const fetch = (...args) => { requests.push(args); return Promise.resolve({ ok: false }); };
-    vm.runInNewContext(analytics, { window, document, URLSearchParams });
+    vm.runInNewContext(analytics, { window, document, URLSearchParams, fetch });
     vm.runInNewContext(counter, { window, document, fetch });
     return { scripts, requests, count: count.textContent };
 }
@@ -31,8 +31,10 @@ test('운영 호스트에서만 웹 분석 비콘과 누적 카운터가 동작�
         const { scripts, requests } = run('https://' + host + '/en/');
         assert.equal(scripts.length, 1);
         assert.equal(scripts[0].src, 'https://static.cloudflareinsights.com/beacon.min.js');
-        assert.equal(requests.length, 1);
-        assert.equal(requests[0][1].method, 'POST');
+        assert.equal(requests.length, 2);
+        assert.ok(requests.every(request => request[1].method === 'POST'));
+        assert.ok(requests.some(([url]) => url.endsWith('/daily-ip')));
+        assert.ok(requests.some(([url]) => url.endsWith('/visit')));
     }
 });
 

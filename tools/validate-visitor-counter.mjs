@@ -15,8 +15,11 @@ const readmeSource = await readFile(
     'utf8'
 );
 const clientSource = await readFile(new URL('../visitor-counter.js', import.meta.url), 'utf8');
+const localWorkerSource = workerSource
+    .replace("import { WorkerEntrypoint } from 'cloudflare:workers';", 'class WorkerEntrypoint {}')
+    .replace("'./daily-ip.mjs'", JSON.stringify(new URL('../5_Software/visitor-counter-worker/daily-ip.mjs', import.meta.url).href));
 const workerModule = await import(
-    `data:text/javascript;base64,${Buffer.from(workerSource).toString('base64')}`
+    `data:text/javascript;base64,${Buffer.from(localWorkerSource).toString('base64')}`
 );
 
 assert.match(workerSource, /const VISITOR_START_COUNT = 1800;/);

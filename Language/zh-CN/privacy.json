@@ -20,7 +20,7 @@
       "analyticsParagraph1": "本网站使用 Cloudflare Web Analytics 了解网站使用情况和性能。分析范围可能包括访问的页面路径、来源页面、访问时间、浏览器、操作系统和设备类型、国家级位置信息以及页面性能信息。",
       "analyticsParagraph2": "分析功能配置为不使用 Cookie、localStorage、sessionStorage 或 IndexedDB。Cloudflare 说明，在处理分析信标时收到的 IP 地址会在附近的数据中心丢弃，不会存储在其核心数据库或日志中。",
       "visitorCountHeading": "b. 汇总访问者数量",
-      "visitorCountParagraph": "本网站使用 Cloudflare Worker 和基于 SQLite 的 Durable Object 来保留首页显示的汇总访问者数量。Worker 使用密钥 HMAC-SHA-256 转换 IP 地址、浏览器信息（User-Agent）和语言信息，不保存原始值。访问者组合哈希和 IP 派生哈希在五分钟内用于识别重复访问并限制过量重复请求；过期行会在处理后续请求时删除。汇总访问者数量仅以数字合计保存。迁移期间会临时核对旧 Workers KV 中的数字合计和短期重复标记，以免丢失现有计数。",
+      "visitorCountParagraph": "本网站使用 Cloudflare Worker 和基于 SQLite 的 Durable Object 来保留首页显示的汇总访问者数量。Worker 使用密钥 HMAC-SHA-256 转换 IP 地址、浏览器信息（User-Agent）和语言信息，不保存原始值。访问者组合哈希和 IP 派生哈希在五分钟内用于识别重复访问并限制过量重复请求；过期行会在处理后续请求时删除。汇总访问者数量仅以数字合计保存。迁移期间会临时核对旧 Workers KV 中的数字合计和短期重复标记，以免丢失现有计数。 访问统计使用每日 IP 哈希、页面访问顺序和屏幕可见时长。不保存原始 IP 地址或输入内容。服务器最多保留临时标识符和访问路径两天。Google 表格显示最近一个统计日的路径，修订记录遵循 Google 的保留政策。",
       "externalHeading": "c. 外部资源和文件下载",
       "externalParagraph": "为提供网站界面、功能和文件，本网站可能使用 Google Fonts、cdnjs、unpkg、esm.sh、GitHub 和 Cloudflare Worker 等外部服务。浏览器请求这些资源时，IP 地址、浏览器信息和请求 URL 等通常的连接信息可能会发送给相关服务，并适用该服务的隐私政策和使用条款。",
       "purposeHeading": "3. 处理目的",

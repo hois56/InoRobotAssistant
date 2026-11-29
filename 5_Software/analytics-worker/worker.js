@@ -1,3 +1,4 @@
+import { publishDailyIpReport } from './daily-ip-report.mjs';
 const GRAPHQL_ENDPOINT = 'https://api.cloudflare.com/client/v4/graphql';
 const GOOGLE_TOKEN_ENDPOINT = 'https://oauth2.googleapis.com/token';
 const GOOGLE_SHEETS_ENDPOINT = 'https://sheets.googleapis.com/v4/spreadsheets';
@@ -128,13 +129,18 @@ export default {
         return json({ ok: false, message: 'Not Found' }, 404);
     },
 
-    async scheduled(controller, env) {
+    async scheduled(controller, env, ctx) {
         if (controller.cron === HOME_COUNTER_CAPTURE_CRON) {
             const snapshot = await captureHomeCounter(controller, env);
             console.info('home-counter-capture-complete', snapshot);
             return;
         }
 
+        if (controller.cron === '0 1 * * *' && ctx && googleSheetsConfigured(env)) {
+            ctx.waitUntil(publishDailyIpReport(env, getGoogleAccessToken, googleSheetsApiRequest).catch(error => {
+                console.error('daily-ip-report-failed', { message: error?.message || String(error) });
+            }));
+        }
         validateEnvironment(env);
         await ensureSyncStateTable(env);
 

@@ -6,7 +6,8 @@ import { generateKeyPairSync } from 'node:crypto';
 
 const file = new URL('../../5_Software/analytics-worker/worker.js', import.meta.url);
 const source = readFileSync(file, 'utf8');
-const exportForTest = source + '\nexport { getCollectionPlan, collectDate, hasKstWindow, syncGoogleSheet };';
+const exportForTest = source.replace("'./daily-ip-report.mjs'", JSON.stringify(new URL('./daily-ip-report.mjs', file).href))
+    + '\nexport { getCollectionPlan, collectDate, hasKstWindow, syncGoogleSheet };';
 const { default: worker, getCollectionPlan, collectDate, hasKstWindow, syncGoogleSheet } = await import(
     'data:text/javascript;base64,' + Buffer.from(exportForTest).toString('base64')
 );

@@ -34,6 +34,12 @@
             "title": "InoRobot Assistant",
             "versions": [
               {
+                "title": "Ver 26.11.29",
+                "items": [
+                  "`[변경]` 개인정보처리방침에 방문 통계 항목과 보관 기간을 안내합니다."
+                ]
+              },
+              {
                 "title": "Ver 26.11.27",
                 "items": [
                   "`[수정]` 로컬 테스트와 미리보기에서 발생한 방문은 운영 사이트 통계에 포함되지 않습니다.",
@@ -1951,6 +1957,12 @@
           {
             "title": "InoRobot Assistant",
             "versions": [
+              {
+                "title": "Ver 26.11.29",
+                "items": [
+                  "`[Changed]` The privacy policy now explains what site visit statistics measure and how long the data is kept."
+                ]
+              },
               {
                 "title": "Ver 26.11.27",
                 "items": [
@@ -3870,6 +3882,12 @@
             "title": "InoRobot Assistant",
             "versions": [
               {
+                "title": "Ver 26.11.29",
+                "items": [
+                  "`[变更]` 隐私政策现已说明访问统计所用的数据及其保留期限。"
+                ]
+              },
+              {
                 "title": "Ver 26.11.27",
                 "items": [
                   "`[修复]` 本地测试和预览产生的访问不再计入正式网站统计。",
@@ -5787,6 +5805,12 @@
           {
             "title": "InoRobot Assistant",
             "versions": [
+              {
+                "title": "Ver 26.11.29",
+                "items": [
+                  "`[Thay đổi]` Chính sách quyền riêng tư nêu rõ dữ liệu dùng để thống kê lượt truy cập và thời hạn lưu trữ."
+                ]
+              },
               {
                 "title": "Ver 26.11.27",
                 "items": [
@@ -7706,6 +7730,12 @@
             "title": "InoRobot Assistant",
             "versions": [
               {
+                "title": "Ver 26.11.29",
+                "items": [
+                  "`[Değişiklik]` Gizlilik politikasında ziyaret istatistiklerinde kullanılan veriler ve saklama süreleri açıklanıyor."
+                ]
+              },
+              {
                 "title": "Ver 26.11.27",
                 "items": [
                   "`[Düzeltildi]` Yerel test ve önizleme ziyaretleri artık yayındaki sitenin istatistiklerine dahil edilmez.",
@@ -9623,6 +9653,12 @@
           {
             "title": "InoRobot Assistant",
             "versions": [
+              {
+                "title": "Ver 26.11.29",
+                "items": [
+                  "`[Изменено]` В политике конфиденциальности указаны данные статистики посещений и сроки их хранения."
+                ]
+              },
               {
                 "title": "Ver 26.11.27",
                 "items": [
