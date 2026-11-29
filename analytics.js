@@ -12,7 +12,8 @@
         && (embedMode === 'manual' || embedMode === 'manual-guide');
     if (isEmbeddedManual) return;
 
-    if (window.self === window.top && !window.__inoDailyIpVisitSent) {
+    if (window.self === window.top && !window.__inoDailyIpLifecycleActive) {
+        window.__inoDailyIpLifecycleActive = true;
         const track = () => {
             if (window.__inoDailyIpVisitSent) return;
             window.__inoDailyIpVisitSent = true;
@@ -81,6 +82,13 @@
             });
             reserve(tab, true).catch(() => send(''));
         };
+        window.addEventListener('pageshow', event => {
+            if (!event.persisted) return;
+            // BFCache restores the same document after pagehide stopped its timer.
+            // Start a new view, retaining the tab identity for the same day.
+            window.__inoDailyIpVisitSent = false;
+            track();
+        });
         if (document.prerendering) {
             document.addEventListener('prerenderingchange', track, { once: true });
         } else {
