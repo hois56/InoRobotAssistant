@@ -41,7 +41,8 @@
                   "`[수정]` 로봇 구성품은 하드웨어 매뉴얼 해당 페이지로, S4 인증은 모델·컨트롤러 조합에 맞는 원본 문서로 안내합니다.",
                   "`[개선]` 로봇·컨트롤러 사양과 인증을 정확한 모델의 매뉴얼 페이지에서 찾고, 접두어가 없는 알람 코드도 검색합니다.",
                   "`[개선]` 한국어 형번 안내에서 스카라와 6축 다관절의 전체 형번을 먼저 보여주고, 각 자리의 의미를 순서대로 설명합니다.",
-                  "`[수정]` 4 kg 다관절 인증 문의에 사양 대신 R4·R4H의 인증·시험 자료와 적용 조건, 원본 PDF를 안내합니다."
+                  "`[수정]` 4 kg 다관절 인증 문의에 사양 대신 R4·R4H의 인증·시험 자료와 적용 조건, 원본 PDF를 안내합니다.",
+                  "`[수정]` 한국어 R4·R4H 인증 문의에서 컨트롤러 형번이 일치하지 않으면 다른 형번의 인증서를 대신 안내하지 않습니다."
                 ]
               },
               {
@@ -1982,7 +1983,8 @@
                   "`[Fixed]` Component questions link to the hardware manual page, and S4 certification links match the listed robot and controller configuration.",
                   "`[Improved]` Technical questions and certifications use model-specific manual pages, and alarm codes can be entered without the prefix.",
                   "`[Improved]` Korean model-code answers now show full SCARA and six-axis examples and explain each segment in order.",
-                  "`[Fixed]` Korean certification questions about 4 kg articulated robots now receive applicable R4/R4H documents and original PDF links instead of specifications."
+                  "`[Fixed]` Korean certification questions about 4 kg articulated robots now receive applicable R4/R4H documents and original PDF links instead of specifications.",
+                  "`[Fixed]` Korean R4/R4H certification answers no longer cite certificates for a different controller model."
                 ]
               },
               {
@@ -3923,7 +3925,8 @@
                   "`[修复]` 部件问题链接到硬件手册对应页面，S4 认证资料按机器人与控制器组合匹配。",
                   "`[改进]` 技术和认证问题使用对应型号的手册页面，报警代码也可不带前缀查询。",
                   "`[改进]` 韩语型号说明先展示 SCARA 和六轴机器人的完整型号，再逐段解释含义。",
-                  "`[修复]` 韩语 4 kg 六轴机器人认证咨询现提供 R4/R4H 的适用文件及原始 PDF 链接，不再误显示规格。"
+                  "`[修复]` 韩语 4 kg 六轴机器人认证咨询现提供 R4/R4H 的适用文件及原始 PDF 链接，不再误显示规格。",
+                  "`[修复]` 韩语 R4/R4H 认证答复不再引用其他控制器型号的证书。"
                 ]
               },
               {
@@ -5864,7 +5867,8 @@
                   "`[Sửa lỗi]` Câu hỏi về bộ phận dẫn đến đúng trang hướng dẫn phần cứng; chứng nhận S4 được đối chiếu theo tổ hợp robot và bộ điều khiển.",
                   "`[Cải tiến]` Tra cứu thông số và chứng nhận theo trang hướng dẫn đúng mẫu; mã cảnh báo có thể bỏ tiền tố.",
                   "`[Cải tiến]` Câu trả lời bằng tiếng Hàn hiển thị mã đầy đủ của robot SCARA và robot sáu trục rồi giải thích từng phần.",
-                  "`[Sửa lỗi]` Câu hỏi bằng tiếng Hàn về chứng nhận robot sáu trục 4 kg nay nhận được tài liệu R4/R4H phù hợp và liên kết PDF gốc thay vì thông số."
+                  "`[Sửa lỗi]` Câu hỏi bằng tiếng Hàn về chứng nhận robot sáu trục 4 kg nay nhận được tài liệu R4/R4H phù hợp và liên kết PDF gốc thay vì thông số.",
+                  "`[Sửa lỗi]` Câu trả lời bằng tiếng Hàn về chứng nhận R4/R4H không còn dẫn chứng chỉ của mẫu bộ điều khiển khác."
                 ]
               },
               {
@@ -7805,7 +7809,8 @@
                   "`[Düzeltildi]` Bileşen soruları donanım kılavuzunun ilgili sayfasına, S4 sertifikaları ise doğru robot ve kontrolör yapılandırmasına bağlanır.",
                   "`[İyileştirme]` Teknik sorular ve sertifikalar doğru modelin kılavuz sayfasına bağlanır; alarm kodu öneksiz de aranabilir.",
                   "`[İyileştirme]` Korece model kodu yanıtları, SCARA ve altı eksenli robotların tam model kodlarını gösterir ve her bölümü sırayla açıklar.",
-                  "`[Düzeltme]` 4 kg altı eksenli robotlara ilişkin Korece sertifika sorularına artık teknik özellikler yerine ilgili R4/R4H belgeleri ve özgün PDF bağlantıları verilir."
+                  "`[Düzeltme]` 4 kg altı eksenli robotlara ilişkin Korece sertifika sorularına artık teknik özellikler yerine ilgili R4/R4H belgeleri ve özgün PDF bağlantıları verilir.",
+                  "`[Düzeltme]` Korece R4/R4H sertifika yanıtları artık farklı bir kontrolör modelinin sertifikasını göstermez."
                 ]
               },
               {
@@ -9746,7 +9751,8 @@
                   "`[Исправлено]` Вопросы о компонентах ведут на нужную страницу руководства, а сертификаты S4 подбираются для указанной комбинации робота и контроллера.",
                   "`[Улучшено]` Технические сведения и сертификаты привязаны к страницам нужной модели; коды ошибок можно искать без префикса.",
                   "`[Улучшение]` В ответах на корейском языке приводятся полные коды моделей SCARA и шестиосевых роботов с пояснением каждой части по порядку.",
-                  "`[Исправление]` На вопросы на корейском языке о сертификации шестиосевых роботов грузоподъёмностью 4 кг теперь выводятся применимые документы R4/R4H и ссылки на оригиналы PDF вместо характеристик."
+                  "`[Исправление]` На вопросы на корейском языке о сертификации шестиосевых роботов грузоподъёмностью 4 кг теперь выводятся применимые документы R4/R4H и ссылки на оригиналы PDF вместо характеристик.",
+                  "`[Исправление]` В ответах на корейском о сертификации R4/R4H больше не приводятся сертификаты для другой модели контроллера."
                 ]
               },
               {

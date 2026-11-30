@@ -18,11 +18,33 @@ test('configuration, scope and references do not cross models',()=>{
  assert.equal(reply('스카라 4kg 인증','R4H 인증'),null);
  assert.equal(reply('6축 7kg 인증','R4H 인증'),null);
  assert.equal(reply('IR-R4-56P-INT 인증'),null);
- assert.equal(reply('IR-R4H-54S-INT IRCB999-6ED 인증'),null);
+ assert.equal(reply('IR-R4H-54S-INT IRCB999-6ED 인증').sources.length,0);
  assert.match(reply('IR-R4H-54S-INT 고방진 KCs').answer,/01119/);
  assert.equal(reply('IR-R4H-54S-INT 고방진 FCC').sources.length,0);
  assert.match(reply('FCC는?','IR-R4H-54S-INT 인증').answer,/FCC Part 15B/);
  assert.equal(cert('다관절 4kg짜리 인증이 뭐가 있어?'),true);
  assert.equal(cert('다관절 4kg짜리 라인업이 뭐가 있어?'),false);
  assert.equal(cert('로그인 인증 번호'),false);
+});
+
+test('explicit cabinet scope never substitutes another suffix and survives certification follow-ups',()=>{
+ for(const [robot,cabinet,type] of [
+  ['IR-R4-56S-INT','IRCB501-6LD-ABC','CE'],
+  ['IR-R4H-54S-INT','IRCB501-6ND-ABC','KCs'],
+  ['IR-R4-56S-INT','IRCB501-6LD-INT-ABC','CE'],
+  ['IR-R4-56S-INT','IRCB501-6LD-INT_ABC','CE'],
+  ['IR-R4-56S-INT','IRCB501-6LD','CE']
+ ]){
+  const r=reply(robot+' '+cabinet+' '+type);
+  assert.ok(r.answer.includes(cabinet));
+  assert.equal(r.sources.length,0);
+  assert.doesNotMatch(r.answer,/26-AB3EQ|24-AB2EQ|DoC/);
+ }
+ assert.match(reply('IR-R4-56S-INT IRCB501-6LD-INT CE').answer,/DoC.*IRCB501-6LD-INT/);
+ assert.match(reply('IR-R4H-54S-INT IRCB501-6ND-INT KCs').answer,/01119/);
+ assert.match(reply('IR-R4H-54S-INT 6ND KCs').answer,/01119/);
+ assert.equal(reply('IR-R4-56S-INT IRCB501-6LD-INT IRCB501-6ND-ABC CE').sources.length,0);
+ assert.equal(reply('CE?', 'IR-R4-56S-INT IRCB501-6LD-ABC').sources.length,0);
+ assert.match(reply('KCs?', 'IR-R4H-54S-INT IRCB501-6ND-INT').answer,/01119/);
+ assert.match(reply('6LD KCs?', 'IR-R4H-54S-INT IRCB501-6ND-INT').answer,/01059/);
 });

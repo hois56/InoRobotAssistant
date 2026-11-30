@@ -580,3 +580,20 @@ test('actual screenshot questions route to complete verified documents from the 
  assert.ok(result.sources.some(s=>s.url.includes('/FS/')));
  assert.doesNotMatch(result.answer,/최대 도달거리|반복정밀도/);
 });
+
+test('API returns no certificate links for unsupported explicit R4 cabinet suffixes',async()=>{
+ const isolated={OPENAI_API_KEY:'test',PUBLIC_KNOWLEDGE:{},CHAT_BUDGET:{},VISITOR_RATE:{limit:async()=>({success:true})}};
+ for(const [question,expected,count] of [
+  ['IR-R4-56S-INT IRCB501-6LD-ABC CE','IRCB501-6LD-ABC',0],
+  ['IR-R4H-54S-INT IRCB501-6ND-ABC KCs','IRCB501-6ND-ABC',0],
+  ['IR-R4-56S-INT IRCB501-6LD-INT CE','IRCB501-6LD-INT',1],
+  ['IR-R4H-54S-INT IRCB501-6ND-INT KCs','26-AB3EQ-01119',1]
+ ]){
+  const res=await worker.fetch(req('https://inovancerobot.com',question,'ko'),isolated);
+  assert.equal(res.status,200);
+  assert.equal(res.headers.get('X-Ino-Answer-Mode'),'verified-docs');
+  const result=await res.json();
+  assert.ok(result.answer.includes(expected));
+  assert.equal(result.sources.length,count);
+ }
+});

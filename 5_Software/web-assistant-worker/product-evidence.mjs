@@ -48,9 +48,20 @@ function r4Cert(q,previous){
  const family=current.length?current:axis.test(q)&&asked4?['R4','R4H']:bareFollow?old:[];
  if(!family.length||/\b(?:S|TS|GS)\d+\b/i.test(q)||family.some(x=>x!=='R4'&&x!=='R4H')||scara.test(q)||!skuKnown)return null;
  if(/\b(?:ATEX|IECEx|UKCA|EAC|SIL|TUV|IP67|UL|ISO)\b/iu.test(q)&&!namedTypes(q).length)return null;
- const high=/고방진|고방호|high[ -]protection|\b6ND\b/iu.test(q);
- const standard=/\b6LD\b/iu.test(q);
- if(high&&standard||/\bIRCB(?!501-)\d+-|\bIRCB501-(?!6(?:LD|ND)(?:-|\b))|\bIP67\b/iu.test(q))return null;
+ const shortCabinet=/\b6(?:LD|ND)\b/iu;
+ const protection=/\uace0\ubc29\uc9c4|\uace0\ubc29\ud638|\uace0\ubcf4\ud638|high[ -]protection/iu;
+ const hasCabinet=s=>/\bIRCB(?=\d)/iu.test(s)||shortCabinet.test(s)||protection.test(s);
+ const cabinetText=bareFollow&&!hasCabinet(q)&&!/\bIP67\b/iu.test(q)?previous:q;
+ const explicitCabinets=[...new Set(cabinetText.toUpperCase().match(/\bIRCB\d+[A-Z0-9]*(?:[-_.]+[A-Z0-9]+)*/g)||[])];
+ const allowedCabinets=new Set(['IRCB501-6LD-INT','IRCB501-6ND-INT']);
+ const high=protection.test(cabinetText)||/\b6ND\b/iu.test(cabinetText);
+ const standard=/\b6LD\b/iu.test(cabinetText);
+ if(/\bIP67\b/iu.test(q))return null;
+ if(explicitCabinets.some(code=>!allowedCabinets.has(code)))return {
+   answer:`**${explicitCabinets.join(', ')}**: \uc9c0\uc815\ud55c \ucee8\ud2b8\ub864\ub7ec \ud615\ubc88\uc5d0 \uc815\ud655\ud788 \uc77c\uce58\ud558\ub294 \uc778\uc99d \uc790\ub8cc\ub97c \ud655\uc778\ud558\uc9c0 \ubabb\ud588\uc5b4. \ub2e4\ub978 \ud615\ubc88\uc758 \uc778\uc99d\uc740 \uc774 \uc870\ud569\uc5d0 \uc801\uc6a9\ub41c\ub2e4\uace0 \ubcfc \uc218 \uc5c6\uc5b4.`,
+   sources:[]
+ };
+ if(high&&standard)return {answer:'\uc77c\ubc18\ud615(6LD)\uacfc \uace0\ubcf4\ud638\ud615(6ND)\uc740 \uc778\uc99d \ubc94\uc704\uac00 \ub2ec\ub77c. \ud655\uc778\ud558\ub824\ub294 \ucee8\ud2b8\ub864\ub7ec \ud615\ubc88\uc744 \ud558\ub098 \uace8\ub77c\uc918.',sources:[]};
  const ids=family.map(x=>x==='R4'?segments.r4[0]:segments.r4h[0]);
  const rows=[]; const add=(title,src)=>rows.push({title,src});
  for(const key of typesFor(q)){
