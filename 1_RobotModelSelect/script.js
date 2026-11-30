@@ -1957,16 +1957,16 @@ document.addEventListener('DOMContentLoaded', () => {
                 extraRows += `<tr style="border-bottom: 1px solid var(--tool-line);"><td style="padding:6px 0;"><strong>반복 정밀도</strong></td><td colspan="2" style="text-align:right;">${formatRepeatability(repeatability)}</td></tr>`;
             }
 
-            for (const [label, value] of modelPages.wristTorqueSpecs(product, uiText)) {
+            for (const [label, value] of [...modelPages.wristTorqueSpecs(product, uiText), ...modelPages.scaraInertiaSpecs(product, uiText)]) {
                 extraRows += `<tr style="border-bottom: 1px solid var(--tool-line);"><td style="padding:6px 0;"><strong>${escapeHtml(label)}</strong></td><td colspan="2" style="text-align:right;">${escapeHtml(value)}</td></tr>`;
             }
 
             // Inertia
-            const i4 = ds[dks.find(k => k.toLowerCase().includes('inertia') && k.toLowerCase().includes('j4'))];
-            if (i4) extraRows += `<tr style="border-bottom: 1px solid var(--tool-line);"><td style="padding:6px 0;"><strong>허용 관성 모멘트 (J4)</strong></td><td colspan="2" style="text-align:right;">${i4} kg·m²</td></tr>`;
             if (is6Axis) {
+                const i4 = ds[dks.find(k => k.toLowerCase().includes('inertia') && k.toLowerCase().includes('j4'))];
                 const i5 = ds[dks.find(k => k.toLowerCase().includes('inertia') && k.toLowerCase().includes('j5'))];
                 const i6 = ds[dks.find(k => k.toLowerCase().includes('inertia') && k.toLowerCase().includes('j6'))];
+                if (i4) extraRows += `<tr style="border-bottom: 1px solid var(--tool-line);"><td style="padding:6px 0;"><strong>허용 관성 모멘트 (J4)</strong></td><td colspan="2" style="text-align:right;">${i4} kg·m²</td></tr>`;
                 if (i5) extraRows += `<tr style="border-bottom: 1px solid var(--tool-line);"><td style="padding:6px 0;"><strong>허용 관성 모멘트 (J5)</strong></td><td colspan="2" style="text-align:right;">${i5} kg·m²</td></tr>`;
                 if (i6) extraRows += `<tr style="border-bottom: 1px solid var(--tool-line);"><td style="padding:6px 0;"><strong>허용 관성 모멘트 (J6)</strong></td><td colspan="2" style="text-align:right;">${i6} kg·m²</td></tr>`;
             }

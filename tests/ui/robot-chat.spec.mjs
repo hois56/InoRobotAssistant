@@ -1,6 +1,20 @@
 import {test,expect} from '@playwright/test';
 const url='**/__preview/luna-chat';
 const label="AI Chatbot Assistant";
+test('same hardware manual links identify their distinct PDF pages',async({page})=>{
+ const title='IR-S4&S7&S10 Series User Guide - Manipulator.pdf';
+ const manual='https://inovancerobot.com/6_Document/Hardware_manual/SCARA/'+encodeURIComponent(title);
+ await page.route(url,route=>route.fulfill({json:{answer:'1. 본체 구성품\n2. 포장 목록',sources:[
+   {title,url:manual+'#page=20'},{title,url:manual+'#page=30'},{title,url:manual+'#page=30'}
+ ]}}));
+ await page.goto('/0_Home/ko/');
+ await page.getByRole('button',{name:label,exact:true}).click();
+ const dialog=page.getByRole('dialog');
+ await dialog.getByRole('textbox').fill('S4 패키지 구성품');
+ await dialog.locator('button[type=submit]').click();
+ await expect(dialog.getByRole('link',{name:title+' · p. 20',exact:true})).toHaveAttribute('href',manual+'#page=20');
+ await expect(dialog.getByRole('link',{name:title+' · p. 30',exact:true})).toHaveAttribute('href',manual+'#page=30');
+});
 const expected={"ko":["7kg 스카라 로봇 모델 라인업 알려줘.","0x282A 알람이 뭐야?","CAD 파일은 어디서 다운로드 받을 수 있어?"],"en":["What is the 7 kg SCARA robot lineup?","What does alarm 0x282A mean?","Where can I download CAD files?"],"zh-CN":["有哪些负载为 7 kg 的 SCARA 机器人型号？","0x282A 报警是什么意思？","在哪里可以下载 CAD 文件？"],"vi":["Có những mẫu robot SCARA tải trọng 7 kg nào?","Cảnh báo 0x282A có nghĩa là gì?","Tôi có thể tải tệp CAD ở đâu?"],"tr":["7 kg taşıma kapasiteli SCARA robot modelleri hangileri?","0x282A alarmı ne anlama geliyor?","CAD dosyalarını nereden indirebilirim?"],"ru":["Какие есть модели роботов SCARA с грузоподъёмностью 7 кг?","Что означает аварийный код 0x282A?","Где скачать файлы CAD?"]};
 for(const lang of ["ko","en","zh-CN","vi","tr","ru"]){
  test('Luna dialog '+lang,async({page})=>{

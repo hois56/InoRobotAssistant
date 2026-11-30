@@ -34,6 +34,15 @@
             "title": "InoRobot Assistant",
             "versions": [
               {
+                "title": "Ver 26.11.30",
+                "items": [
+                  "`[개선]` 구매·견적 문의에 확인된 국가별 지사 전화번호와 이노밴스 글로벌 링크를 함께 안내합니다.",
+                  "`[개선]` 로봇 라인업을 번호 목록으로 표시하고, 스카라 참고 자료는 일반형을 기본으로 안내합니다.",
+                  "`[수정]` 로봇 구성품은 하드웨어 매뉴얼 해당 페이지로, S4 인증은 모델·컨트롤러 조합에 맞는 원본 문서로 안내합니다.",
+                  "`[개선]` 로봇·컨트롤러 사양과 인증을 정확한 모델의 매뉴얼 페이지에서 찾고, 접두어가 없는 알람 코드도 검색합니다."
+                ]
+              },
+              {
                 "title": "Ver 26.11.29",
                 "items": [
                   "`[변경]` 개인정보처리방침에 방문 통계 항목과 보관 기간을 안내합니다."
@@ -138,6 +147,12 @@
           {
             "title": "Robot Model Select",
             "versions": [
+              {
+                "title": "Ver 26.11.30",
+                "items": [
+                  "`[수정]` 스카라 모델 상세에서 미기재 J4 토크 대신 사양표에 있는 J4 허용 부하 관성의 정격·최대값을 표시합니다."
+                ]
+              },
               {
                 "title": "Ver 26.11.27",
                 "items": [
@@ -1958,6 +1973,15 @@
             "title": "InoRobot Assistant",
             "versions": [
               {
+                "title": "Ver 26.11.30",
+                "items": [
+                  "`[Improved]` Purchase and quote inquiries include verified local office phone numbers and INOVANCE Global links.",
+                  "`[Improved]` Robot lineups are numbered, and SCARA references default to standard models.",
+                  "`[Fixed]` Component questions link to the hardware manual page, and S4 certification links match the listed robot and controller configuration.",
+                  "`[Improved]` Technical questions and certifications use model-specific manual pages, and alarm codes can be entered without the prefix."
+                ]
+              },
+              {
                 "title": "Ver 26.11.29",
                 "items": [
                   "`[Changed]` The privacy policy now explains what site visit statistics measure and how long the data is kept."
@@ -2062,6 +2086,12 @@
           {
             "title": "Robot Model Select",
             "versions": [
+              {
+                "title": "Ver 26.11.30",
+                "items": [
+                  "`[Fixed]` SCARA model details show rated and maximum J4 allowable load inertia where specified, instead of an undocumented torque row."
+                ]
+              },
               {
                 "title": "Ver 26.11.27",
                 "items": [
@@ -3882,6 +3912,15 @@
             "title": "InoRobot Assistant",
             "versions": [
               {
+                "title": "Ver 26.11.30",
+                "items": [
+                  "`[改进]` 购买和报价咨询会显示经核实的当地办事处电话及汇川技术全球网站链接。",
+                  "`[改进]` 机器人型号列表分项编号，SCARA 参考资料默认指向标准机型。",
+                  "`[修复]` 部件问题链接到硬件手册对应页面，S4 认证资料按机器人与控制器组合匹配。",
+                  "`[改进]` 技术和认证问题使用对应型号的手册页面，报警代码也可不带前缀查询。"
+                ]
+              },
+              {
                 "title": "Ver 26.11.29",
                 "items": [
                   "`[变更]` 隐私政策现已说明访问统计所用的数据及其保留期限。"
@@ -3986,6 +4025,12 @@
           {
             "title": "Robot Model Select",
             "versions": [
+              {
+                "title": "Ver 26.11.30",
+                "items": [
+                  "`[修复]` SCARA 型号详情以规格表中的 J4 额定和最大允许负载惯量代替未注明的扭矩行。"
+                ]
+              },
               {
                 "title": "Ver 26.11.27",
                 "items": [
@@ -5806,6 +5851,15 @@
             "title": "InoRobot Assistant",
             "versions": [
               {
+                "title": "Ver 26.11.30",
+                "items": [
+                  "`[Cải tiến]` Câu hỏi mua hàng và báo giá hiển thị số điện thoại văn phòng đã xác minh và liên kết INOVANCE Global.",
+                  "`[Cải tiến]` Danh sách mẫu robot được đánh số; tài liệu tham khảo SCARA mặc định dùng mẫu tiêu chuẩn.",
+                  "`[Sửa lỗi]` Câu hỏi về bộ phận dẫn đến đúng trang hướng dẫn phần cứng; chứng nhận S4 được đối chiếu theo tổ hợp robot và bộ điều khiển.",
+                  "`[Cải tiến]` Tra cứu thông số và chứng nhận theo trang hướng dẫn đúng mẫu; mã cảnh báo có thể bỏ tiền tố."
+                ]
+              },
+              {
                 "title": "Ver 26.11.29",
                 "items": [
                   "`[Thay đổi]` Chính sách quyền riêng tư nêu rõ dữ liệu dùng để thống kê lượt truy cập và thời hạn lưu trữ."
@@ -5910,6 +5964,12 @@
           {
             "title": "Robot Model Select",
             "versions": [
+              {
+                "title": "Ver 26.11.30",
+                "items": [
+                  "`[Sửa lỗi]` Chi tiết SCARA hiển thị mômen quán tính tải J4 cho phép ở mức danh định và tối đa khi có thông số, thay cho dòng mômen xoắn không được công bố."
+                ]
+              },
               {
                 "title": "Ver 26.11.27",
                 "items": [
@@ -7730,6 +7790,15 @@
             "title": "InoRobot Assistant",
             "versions": [
               {
+                "title": "Ver 26.11.30",
+                "items": [
+                  "`[İyileştirme]` Satın alma ve teklif sorularında doğrulanmış yerel ofis telefonu ile INOVANCE Global bağlantıları gösterilir.",
+                  "`[İyileştirme]` Robot model listeleri numaralandırılır; SCARA kaynaklarında varsayılan olarak standart modeller gösterilir.",
+                  "`[Düzeltildi]` Bileşen soruları donanım kılavuzunun ilgili sayfasına, S4 sertifikaları ise doğru robot ve kontrolör yapılandırmasına bağlanır.",
+                  "`[İyileştirme]` Teknik sorular ve sertifikalar doğru modelin kılavuz sayfasına bağlanır; alarm kodu öneksiz de aranabilir."
+                ]
+              },
+              {
                 "title": "Ver 26.11.29",
                 "items": [
                   "`[Değişiklik]` Gizlilik politikasında ziyaret istatistiklerinde kullanılan veriler ve saklama süreleri açıklanıyor."
@@ -7834,6 +7903,12 @@
           {
             "title": "Robot Model Select",
             "versions": [
+              {
+                "title": "Ver 26.11.30",
+                "items": [
+                  "`[Düzeltildi]` SCARA model ayrıntıları belirtilmemiş tork satırı yerine varsa J4 izin verilen nominal ve azami yük ataletini gösterir."
+                ]
+              },
               {
                 "title": "Ver 26.11.27",
                 "items": [
@@ -9654,6 +9729,15 @@
             "title": "InoRobot Assistant",
             "versions": [
               {
+                "title": "Ver 26.11.30",
+                "items": [
+                  "`[Улучшено]` Для вопросов о покупке и цене приводятся проверенные телефоны местных офисов и ссылки INOVANCE Global.",
+                  "`[Улучшено]` Списки моделей пронумерованы; в справочных материалах SCARA по умолчанию показаны стандартные модели.",
+                  "`[Исправлено]` Вопросы о компонентах ведут на нужную страницу руководства, а сертификаты S4 подбираются для указанной комбинации робота и контроллера.",
+                  "`[Улучшено]` Технические сведения и сертификаты привязаны к страницам нужной модели; коды ошибок можно искать без префикса."
+                ]
+              },
+              {
                 "title": "Ver 26.11.29",
                 "items": [
                   "`[Изменено]` В политике конфиденциальности указаны данные статистики посещений и сроки их хранения."
@@ -9758,6 +9842,12 @@
           {
             "title": "Robot Model Select",
             "versions": [
+              {
+                "title": "Ver 26.11.30",
+                "items": [
+                  "`[Исправлено]` В карточках SCARA вместо отсутствующего значения крутящего момента показаны номинальный и максимальный допустимые моменты инерции нагрузки J4, если они указаны."
+                ]
+              },
               {
                 "title": "Ver 26.11.27",
                 "items": [

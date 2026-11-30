@@ -28,6 +28,7 @@ function facts(product) {
         ['중량 (kg)', detail['Weight (kg)'] || detail['Weight (excluding cables) (kg)']],
         ['반복 정밀도 (mm)', detail['Repeatability (mm)'] || detail['Repeatability J1+J2 (mm)']],
         ...routes.wristTorqueSpecs(product),
+        ...routes.scaraInertiaSpecs(product),
         ['방수·방진 등급', detail['IP rating']?.replace(/\s*\n\s*/g, ' ')],
         ['표준 사이클 시간 (s)', detail['Standard cycle time (s)']]
     ].filter(([, value]) => value !== undefined && value !== null && value !== '');

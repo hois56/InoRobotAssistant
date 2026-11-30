@@ -194,7 +194,9 @@
             title=nav[cad?2:1];
             link=new URL('/3_ToolSelector/'+(cad?'?mode=cad':''),/^https:\/\/inovancerobot\.com$/.test(location.origin)?location.origin:([ 'localhost','127.0.0.1' ].includes(location.hostname)?location.origin:'https://inovancerobot.com'));
           }
-          groups[navigation?1:0].push({title,url:link.href});
+          const page=/\.pdf$/i.test(link.pathname)?link.hash.match(/^#page=(\d+)$/i)?.[1]:undefined;
+          const entries=groups[navigation?1:0];
+          if(!entries.some(entry=>entry.url===link.href))entries.push({title,url:link.href,page});
         }
         for(const [i,links] of groups.entries()){
           if(!links.length)continue;
@@ -202,6 +204,9 @@
           const list=el('ul',reply);
           for(const link of links){
             const a=el('a',el('li',list));a.href=link.url;a.textContent=link.title;
+            if(link.page&&links.some(other=>other!==link&&other.title===link.title&&other.page!==link.page)){
+              a.append(document.createTextNode(' · p. '+link.page));
+            }
             a.target='_blank';a.rel='noopener noreferrer';
           }
         }

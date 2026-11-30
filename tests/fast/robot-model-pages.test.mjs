@@ -75,14 +75,29 @@ test('모델 주소 해석은 실제 공개 ID만 허용하고 잘못된 값은 
     assert.throws(()=>routes.modelPath('../outside'));
 });
 
-test('정적 사양에 모델별 손목 허용 토크와 미기재 여부를 표시한다',()=>{
+test('정적 사양에서 6축은 손목 토크를, 스카라는 근거가 있는 J4 정격·최대 관성모멘트를 표시한다',()=>{
     const page = id => generated.pages.find(page => page.id === id).html;
     for (const [id, values] of [['IR-R4H-54S-INT',['8.86','8.86','4.9']], ['IR-R25-178S-INT',['50','50','30']]]) {
         values.forEach((value,i) => assert.ok(page(id).includes('<dt>허용 토크 (J'+(4+i)+')</dt><dd>'+value+' N·m</dd>')));
     }
-    for (const id of ['IR-S4-40Z15S-INT','IR-S4-40Z12C-INT','IR-TS5-55Z15S-INT']) {
-        assert.ok(page(id).includes('<dt>허용 토크 (J4)</dt><dd>사양표 미기재</dd>'));
+    const expected = {
+        'IR-S4': ['0.005','0.05'], 'IR-S7': ['0.01','0.12'], 'IR-S10': ['0.02','0.3'],
+        'IR-S25': ['0.5','1.2'], 'IR-S35': ['0.6','1.2'],
+        'IR-TS5': ['0.01','0.12'],
+    };
+    const clean = generated.pages.filter(({id}) => /Z\d+C-INT$/.test(id));
+    assert.equal(clean.length,13);
+    for (const id of [...clean.map(p => p.id), 'IR-S4-40Z15S-INT', 'IR-TS5-55Z15S-INT']) {
+        const [rated,max] = expected[id.split('-').slice(0,2).join('-')];
+        const html = page(id);
+        assert.ok(!html.includes('<dt>허용 토크 (J4)</dt>'),id);
+        assert.ok(html.includes('<dt>허용 관성모멘트 (J4) · 정격</dt><dd>'+rated+' kg·m²</dd>'),id);
+        assert.ok(html.includes('<dt>허용 관성모멘트 (J4) · 최대</dt><dd>'+max+' kg·m²</dd>'),id);
     }
+    const absent = {specs:{Type:'SCARA'},detailSpecs:{'J4 Permissible inertia Max (kg·m²)':'0.05 kg·m²'}};
+    assert.deepEqual(routes.wristTorqueSpecs(absent),[]);
+    assert.deepEqual(routes.scaraInertiaSpecs(absent),[['허용 관성모멘트 (J4) · 최대','0.05 kg·m²']]);
+    assert.deepEqual(routes.scaraInertiaSpecs({specs:{Type:'6-Axis'},detailSpecs:absent.detailSpecs}),[]);
 });
 
 test('반복 생성해도 목록과 상세 페이지의 내용이 바뀌지 않으며 사이트맵에 모든 실제 주소를 포함한다',()=>{

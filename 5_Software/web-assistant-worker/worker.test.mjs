@@ -2,8 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import servoCatalog from './servo-evidence.mjs';
+import {salesContact} from './sales-contacts.mjs';
+import {formatGroundedClaims,scaraReferenceRule} from './answer-presentation.mjs';
+import leadCatalog from './lead-time-catalog.mjs';
 const corpusModule=new URL('./public-corpus.mjs',import.meta.url);
-const source=(await readFile(new URL('./worker.mjs',import.meta.url),'utf8')).replace("'./public-corpus.mjs'",JSON.stringify(corpusModule.href)).replace("'./live-public.mjs'",JSON.stringify(new URL('./live-public.mjs',import.meta.url).href)).replace("'./lead-time-catalog.mjs'",JSON.stringify(new URL('./lead-time-catalog.mjs',import.meta.url).href)).replace("import { DurableObject } from 'cloudflare:workers';",'class DurableObject { constructor(ctx) {this.ctx=ctx;} }').replace("import servoCatalog from './servo-evidence.mjs';",'const servoCatalog='+JSON.stringify(servoCatalog)+';');
+const source=(await readFile(new URL('./worker.mjs',import.meta.url),'utf8')).replace("'./hardware-components.mjs'",JSON.stringify(new URL('./hardware-components.mjs',import.meta.url).href)).replace("'./public-corpus.mjs'",JSON.stringify(corpusModule.href)).replace("'./live-public.mjs'",JSON.stringify(new URL('./live-public.mjs',import.meta.url).href)).replace("'./lead-time-catalog.mjs'",JSON.stringify(new URL('./lead-time-catalog.mjs',import.meta.url).href)).replace("'./sales-contacts.mjs'",JSON.stringify(new URL('./sales-contacts.mjs',import.meta.url).href)).replace("'./answer-presentation.mjs'",JSON.stringify(new URL('./answer-presentation.mjs',import.meta.url).href)).replace("'./s4-certificate-evidence.mjs'",JSON.stringify(new URL('./s4-certificate-evidence.mjs',import.meta.url).href)).replace("'./scara-manual-evidence.mjs'",JSON.stringify(new URL('./scara-manual-evidence.mjs',import.meta.url).href)).replace("'./hardware-faq.mjs'",JSON.stringify(new URL('./hardware-faq.mjs',import.meta.url).href)).replace("'./family-certificate-evidence.mjs'",JSON.stringify(new URL('./family-certificate-evidence.mjs',import.meta.url).href)).replace("import { DurableObject } from 'cloudflare:workers';",'class DurableObject { constructor(ctx) {this.ctx=ctx;} }').replace("import servoCatalog from './servo-evidence.mjs';",'const servoCatalog='+JSON.stringify(servoCatalog)+';');
 const {default:worker,evidenceFor,ChatBudget}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
 const q=[
   '4키로 스카라 도면','4 kg SCARA drawing','4公斤 SCARA 图纸','SCARA 4 kg bản vẽ','4 kg SCARA çizim','4 кг скара чертёж'
@@ -24,6 +27,88 @@ test('six language forms ground the same 4 kg SCARA records',async()=>{
 });
 const env={OPENAI_API_KEY:'mock-only',PUBLIC_KNOWLEDGE:db,CHAT_BUDGET:{getByName(){return {fetch:async()=>new Response(null,{status:204})}}},VISITOR_RATE:{limit:async()=>({success:true})}};
 const req=(origin,question,lang)=>new Request('https://example.test/v1/chat',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json','CF-Connecting-IP':'192.0.2.4'},body:JSON.stringify({question,lang})});
+test('controller hex alarms accept the shorthand without treating a year or model identifier as an alarm',async()=>{
+ const codeReads=[];
+ const alarms={prepare(sql){return{bind(...args){return{all:async()=>{
+  if(sql.includes('alarm_codes'))codeReads.push(args[0]);
+  return {results:[]};
+ }}}}}};
+ for(const q of ['282a','282A 알람이 뭐야?', '0x 282a', '报警 282A', 'alarm 2210', '2026년 변경 문서', 'alarm behavior in 2026', '0x282AX'])await evidenceFor(alarms,q);
+ assert.deepEqual(codeReads,['282A','282A','282A','282A','2210']);
+});
+test('hardware questions send exact model-specific pages to Luna instead of a nearby SCARA chapter',async()=>{
+ const site='https://inovancerobot.com';
+ const scara=site+'/6_Document/Hardware_manual/SCARA/'+encodeURIComponent('IR-S4&S7&S10 Series User Guide - Manipulator.pdf');
+ const readPages={prepare(sql){return {bind(){return {all:async()=>({results:sql.includes('FROM pages')?[{title:'Shared manual',url:scara,page:23,body:'S4-INT Technical Specifications: allowable J4 load inertia rated 0.005 kg·m², max 0.05 kg·m².'}]:[]})};}};}};
+ const cases=[
+  ['S7 스카라 J4 허용 부하 관성은?',85,/maximum 0\.12 kg·m²/u,'정격 0.01, 최대 0.12 kg·m²예요.'],
+  ['S10 스카라 J4 inertia',139,/maximum 0\.3 kg·m²/u,'정격 0.02, 최대 0.3 kg·m²예요.'],
+  ['S35 클린형 J3 스트로크',28,/J3 travel 350 mm/u,'J3 스트로크는 350 mm예요.'],
+  ['IRCB501-4CD-INT 디지털 I/O 채널 수',19,/16 inputs and 16 NPN outputs/u,'IRCB501-4CD-INT 일반 DI 16점, NPN DO 16점이에요.'],
+ ];
+ const real=globalThis.fetch;let index=0;
+ try {
+  globalThis.fetch=async(_,init)=>{
+   const {question,sources}=JSON.parse(JSON.parse(init.body).input),[q,page,re,text]=cases[index++];
+   assert.equal(question,q);
+   if(page===85||page===139)assert.ok(sources.every(x=>x.url!==scara+'#page=23'));
+   const src=sources.find(x=>x.curated&&x.url.endsWith('#page='+page)&&re.test(x.body));assert.ok(src,question);
+   return Response.json({status:'completed',output:[{content:[{type:'output_text',text:JSON.stringify({claims:[{text,sourceId:src.id,excerpt:src.body.slice(0,260)}],retryQuery:''})}]}]});
+  };
+  for(const [question,number,,answer] of cases){
+   const res=await worker.fetch(req(site,question,'ko'),{...env,PUBLIC_KNOWLEDGE:readPages});
+   assert.equal(res.status,200,question); const out=await res.json();assert.equal(out.answer,answer);
+   assert.ok(out.sources[0].url.endsWith('#page='+number));
+  }
+ }finally{globalThis.fetch=real;}
+});
+test('package/components questions are grounded by actual hardware manual sections, not model cards',async()=>{
+ const site='https://inovancerobot.com';
+ const key='IR-S4&S7&S10 Series User Guide - Manipulator.pdf';
+ const fixtureDb={prepare(sql){return {bind(){return {all:async()=>({results: sql.includes('robot_models')?[model]:[]})};}};}};
+ const scenarios=[
+     ['로봇 패키지 구성품이 어떻게 돼?','',[
+         ['IRCB501 User Guide.pdf','#page=40','연결에는 로봇 본체, 컨트롤 캐비닛과 전원선·엔코더선·I/O 케이블이 쓰여요.'],
+         [key,'#page=30','실제 납품 구성품은 주문한 사양과 포장 목록을 확인해야 해요.']
+     ]],
+     ['S4 구성품','로봇 패키지 구성품이 어떻게 돼?',[
+         [key,'#page=20','IR-S4 본체에는 암 1·2, 베이스, J3 스크루 샤프트, 기계식 스토퍼, 케이블 유닛, 전원·신호 케이블이 있어요.'],
+         [key,'#page=30','실제 동봉품은 포장 목록을 확인해 주세요.']
+     ]],
+     ['S4 패키지 구성품','',[
+         [key,'#page=20','IR-S4 본체 구성과 출고품은 구분해야 해요.'],
+         [key,'#page=30','실제 동봉품은 포장 목록을 확인해 주세요.']
+     ]]
+ ];
+ const real=globalThis.fetch;let i=0;
+ try{
+  globalThis.fetch=async(url,init)=>{
+   assert.equal(url,'https://api.openai.com/v1/responses');
+   const body=JSON.parse(init.body), [q,p,refs]=scenarios[i++];
+   assert.match(body.instructions,/without requiring a full SKU/u);
+   assert.match(body.instructions,/contents of a specific shipment/u);
+   const {question,previousQuestion,sources}=JSON.parse(body.input);
+   assert.equal(question,q);assert.equal(previousQuestion,p);
+   assert.ok(sources.every(x=>!new URL(x.url).pathname.startsWith('/1_RobotModelSelect/models/')));
+   const claims=refs.map(([title,hash,text],j)=>{
+    const src=sources[j];
+    assert.equal(src.title,title);
+    assert.equal(new URL(src.url).hash,hash);
+    return {text,sourceId:src.id,excerpt:src.body.slice(0,120)};
+   });
+   return Response.json({status:'completed',output:[{content:[{type:'output_text',text:JSON.stringify({claims,retryQuery:''})}]}]});
+  };
+  for(const [question,previousQuestion,refs] of scenarios){
+   const r=await worker.fetch(new Request('https://example.test/v1/chat',{method:'POST',headers:{Origin:site,'Content-Type':'application/json','CF-Connecting-IP':'192.0.2.4'},body:JSON.stringify({question,previousQuestion,lang:'ko'})}),{...env,PUBLIC_KNOWLEDGE:fixtureDb});
+   assert.equal(r.status,200,question);
+   assert.equal(r.headers.get('X-Ino-Answer-Mode'),'luna');
+   const {answer,sources}=await r.json();
+   for(const [,,claim] of refs)assert.ok(answer.includes(claim),claim);
+   assert.deepEqual(sources.map(s=>[s.title,new URL(s.url).hash]),refs.map(x=>x.slice(0,2)));
+  }
+  assert.equal(i,scenarios.length);
+ }finally{globalThis.fetch=real;}
+});
 test('six locales call only Luna, strip unknown citation IDs, and do not store provider responses',async()=>{
  const real=globalThis.fetch;let calls=0;
  try{
@@ -215,11 +300,110 @@ test('Luna generates answers for former rule paths and gets the verified sources
      assert.equal(r.status,200,question);
      assert.equal(r.headers.get('X-Ino-Answer-Mode'),'luna',question);
      const body=await r.json();
-     assert.equal(body.answer,'Generated by Luna');
-     assert.deepEqual(body.sources.map(s=>s.url),[url]);
+     if(question.includes('가격')){
+       assert.equal(body.answer,'Generated by Luna\n\n이노밴스 코리아 대표번호: 02-3489-8850');
+       assert.deepEqual(body.sources.map(s=>s.url),['https://www.inovance.com/global/index.html',url]);
+     }else{
+       assert.equal(body.answer,'Generated by Luna');
+       assert.deepEqual(body.sources.map(s=>s.url),[url]);
+     }
    }
    assert.equal(i,cases.length);
  }finally{globalThis.fetch=real;}
+});
+
+test('sales contacts are verified, localized, and present even when Luna lacks a claim',async()=>{
+ const u='https://inovancerobot.com',globalBase='https://www.inovance.com/global/';
+ const cases=[
+   ['로봇 구매하고 싶어','ko',/02-3489-8850/],
+   ['로봇을 어디서 살 수 있어?','ko',/02-3489-8850/],
+   ['베트남에서 로봇 구매하고 싶어','ko',/\+84 948 118 793/],
+   ['I want to buy a robot in South Korea','en',/\+82 2-3489-8850/],
+   ['I want to buy a robot','en',/Which country/],
+   ['I want to buy a robot in North Korea','en',/could not verify/],
+   ['포르투갈에서 로봇 구매','ko',/번호는 확인되지 않았어요/],
+   ['How do I buy a robot that was made in China?','en',/Which country/],
+   ['我想采购机器人','zh-CN',/4000-300124/],
+   ['Tôi muốn mua robot','vi',/\+84 948 118 793/],
+   ['Robot satın almak istiyorum','tr',/\+90 216 466 7600/],
+   ['Хочу купить робота','ru',/В какой стране/],
+   ['Хочу купить робота в России','ru',/Не удалось подтвердить/],
+   ['일본에서 로봇을 사고 싶어','ko',/번호는 확인되지 않았어요/],
+   ['독일은?','ko',/\+49 7144 899 0/,'로봇 구매하고 싶어'],
+ ];
+ const real=globalThis.fetch;let calls=0;
+ try {
+   globalThis.fetch=async()=>{
+     calls++;
+     return Response.json({status:'completed',output:[{content:[{type:'output_text',text:JSON.stringify({claims:[],retryQuery:''})}]}]});
+   };
+   for(const [question,lang,re,previousQuestion] of cases){
+     const request=new Request('https://example.test/v1/chat',{method:'POST',headers:{Origin:u,'CF-Connecting-IP':'192.0.2.4','Content-Type':'application/json'},body:JSON.stringify({question,lang,previousQuestion})});
+     const response=await worker.fetch(request,env);
+     assert.equal(response.status,200,question);
+     const body=await response.json();
+     assert.match(body.answer,re,question);
+     assert.deepEqual(body.sources.map(s=>s.url),[globalBase+'index.html',globalBase+'contact-us/form.html']);
+     if(['Russia','Japan'].some(x=>body.answer.includes(x))||/일본|России/u.test(question))assert.doesNotMatch(body.answer,/\+\d|\b02-/);
+   }
+   assert.equal(calls,cases.length);
+ } finally {globalThis.fetch=real;}
+});
+
+test('country-only sales follow-ups do not divert a new technical question or a public estimate',()=>{
+ assert.match(salesContact('What about Germany?', 'Where can I buy a robot?', 'en', false), /\+49/);
+ assert.equal(salesContact('What is the payload in Germany?', 'Where can I buy a robot?', 'en', false),null);
+ assert.equal(salesContact('대리점에서 받은 알람 0x282A는 뭐야?', '', 'ko', false),null);
+ assert.equal(salesContact('S4 예상 납기', '', 'ko', true),null);
+ assert.match(salesContact('내가 주문한 로봇의 실제 납기', '', 'ko', false),/02-3489-8850/);
+ assert.match(salesContact('로봇 가격은?', '베트남에서 로봇 구매하고 싶어', 'ko', false),/\+84/);
+});
+
+test('SCARA lineup shows 500/600/700 mm in order, includes both variants, and references standard models',async()=>{
+ const site='https://inovancerobot.com', prefix=site+'/1_RobotModelSelect/models/';
+ const rows=leadCatalog.filter(x=>x.type==='SCARA'&&x.payload===7).map(x=>({model:x.model,kind:x.type,payload:x.payload,reach:Number(x.model.split('-')[2].split('Z')[0])*10,clean:Number(x.clean),url:prefix+x.model+'/'}));
+ const catalog={prepare(sql){return {bind(){return {all:async()=>({results:sql.includes('FROM robot_models')?rows:[]})};}};}};
+ const real=globalThis.fetch;
+ try {
+   globalThis.fetch=async(url,init)=>{
+     assert.equal(url,'https://api.openai.com/v1/responses');
+     assert.equal(JSON.parse(init.body).model,'gpt-6-luna');
+     return Response.json({status:'completed',output:[{content:[{type:'output_text',text:JSON.stringify({claims:[],retryQuery:''})}]}]});
+   };
+   const inputs=['7kg 스카라 로봇 모델 라인업 알려줘.','What is the 7 kg SCARA robot lineup?','有哪些负载为 7 kg 的 SCARA 机器人型号？','Có những mẫu robot SCARA tải trọng 7 kg nào?','7 kg taşıma kapasiteli SCARA robot modelleri hangileri?','Какие есть модели роботов SCARA с грузоподъёмностью 7 кг?'];
+   for(const [i,question] of inputs.entries()){
+     const r=await worker.fetch(req(site,question,locale[i]),{...env,PUBLIC_KNOWLEDGE:catalog});
+     assert.equal(r.status,200,question);
+     const body=await r.json();
+     assert.match(body.answer,/1\. \*\*500 mm\*\*[\s\S]*\n2\. \*\*600 mm\*\*[\s\S]*\n3\. \*\*700 mm\*\*/u,question);
+     assert.ok(rows.every(row=>body.answer.includes(row.model)),question);
+     assert.deepEqual(body.sources.slice(0,3).map(x=>x.title),['IR-S7-50Z20S-INT','IR-S7-60Z20S-INT','IR-S7-70Z20S-INT']);
+   }
+   const r=await worker.fetch(req(site,'7kg 스카라 클린형 라인업', 'ko'),{...env,PUBLIC_KNOWLEDGE:catalog});
+   const body=await r.json();
+   assert.ok(body.sources.slice(0,3).every(x=>x.title.includes('Z17C')));
+   assert.doesNotMatch(body.answer,/Z20S/u);
+ } finally {globalThis.fetch=real;}
+});
+
+test('SCARA source preference keeps exact cleanroom and shared manual links',()=>{
+ const root='https://inovancerobot.com/1_RobotModelSelect/';
+ const standard={url:root+'models/IR-S4-40Z15S-INT/'};
+ const clean={url:root+'Robot_CAD/SCARA/IR-S4-40/IR-S4-40Z12C-INT_3D.stp'};
+ const manual={url:'https://inovancerobot.com/6_Document/Hardware_manual/SCARA/IR-S4%26S7%26S10%20Series%20User%20Guide%20-%20Manipulator.pdf#page=20'};
+ const ask=(q,p='')=>[standard,clean,manual].filter(scaraReferenceRule(q,p,leadCatalog));
+ assert.deepEqual(ask('S4 스카라 CAD 도면'),[standard,manual]);
+ assert.deepEqual(ask('S4 클린형 CAD 도면'),[clean,manual]);
+ assert.deepEqual(ask('스카라 클린형 말고 일반형 도면'),[standard,manual]);
+ assert.deepEqual(ask('S4 non-cleanroom CAD'),[standard,manual]);
+ assert.deepEqual(ask('S4 비클린형 도면'),[standard,manual]);
+ assert.deepEqual(ask('S4 클린형과 일반형 비교'),[standard,clean,manual]);
+ assert.deepEqual(ask('클린형은?', 'S4 스카라 도면'),[clean,manual]);
+ assert.deepEqual(ask('클린형은?', 'IR-S4-40Z15S-INT 도면'),[clean,manual]);
+ assert.ok(ask('IR-S4-40Z12C-INT 도면').includes(clean));
+ assert.equal(formatGroundedClaims(['One']), 'One');
+ assert.equal(formatGroundedClaims(['First','Second','Third']), '1. First\n2. Second\n3. Third');
+ assert.equal(formatGroundedClaims(['Intro','1. First\n2. Second']), 'Intro\n\n1. First\n2. Second');
 });
 
 test('traffic, site AI budget and provider throttling are distinct with no rule fallback',async()=>{
@@ -267,6 +451,7 @@ test('answers cannot display invented evidence or a generic hub; PDF labels matc
    globalThis.fetch=async(_,init)=>{
      const input=JSON.parse(JSON.parse(init.body).input), good=input.sources.find(x=>x.url.includes('Teach%20Pendant')), hub=input.sources.find(x=>x.url.endsWith('/5_Software/'));
      const claims=[{text:'Invented requirement',sourceId:good.id,excerpt:'Connect an unlisted device first.'},{text:'Do not treat the hub as evidence.',sourceId:hub.id,excerpt:hub.body}];
+     claims.push({text:'IR-S7-50Z02S-INT uses an IRCB501-4MD-INT cabinet.',sourceId:good.id,excerpt:row.body});
      if(input.question.startsWith('Where'))claims.push({text:'The teach pendant displays the program list.',sourceId:good.id,excerpt:row.body});
      return Response.json({status:'completed',output:[{content:[{type:'output_text',text:JSON.stringify({claims,retryQuery:''})}]}]});
    };
@@ -359,5 +544,26 @@ test('an already grounded answer does not open the public site',async()=>{
    };
    const r=await worker.fetch(req(site,'Where can I download CAD files?','en'),{...env,LIVE_PUBLIC_LOOKUP:'1'});
    assert.equal(r.status,200);assert.equal(r.headers.get('X-Ino-Evidence'),null);assert.equal(calls,1);
+ }finally{globalThis.fetch=real;}
+});
+
+test('S4 screenshot returns exact certificate pages when Luna returns no claims',async()=>{
+ const real=globalThis.fetch;
+ try{
+  globalThis.fetch=async(url,init)=>{
+    assert.equal(url,'https://api.openai.com/v1/responses');
+    const parsed=JSON.parse(init.body);
+    assert.equal(parsed.model,'gpt-6-luna');
+    const input=JSON.parse(parsed.input);
+    assert.equal(input.sources[0].title,'IR-S4-40215S-INT.pdf');
+    return Response.json({status:'completed',output:[{content:[{type:'output_text',text:JSON.stringify({claims:[],retryQuery:''})}]}]});
+  };
+  const r=await worker.fetch(req('https://inovancerobot.com','S4 로봇 인증이 멀가 있어','ko'),env);
+  assert.equal(r.status,200);
+  const body=await r.json();
+  assert.match(body.answer,/일반형/);
+  assert.equal(body.sources.length,5);
+  assert.equal(body.sources[0].title,'IR-S4-40215S-INT.pdf');
+  assert.match(body.sources[0].url,/#page=1/);
  }finally{globalThis.fetch=real;}
 });

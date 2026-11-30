@@ -83,7 +83,9 @@ test('SCARA 카드는 두 형식의 Z축 길이와 사이클 시간을 열로 �
     await expect(page.locator('#modal-title')).toContainText(clean);
     await expect(page.locator('#modal-model-name')).toHaveText(clean);
     await expect(spec('클린 타입')).toContainText('ISO Class 4');
-    await expect(spec('허용 토크 (J4)')).toContainText('사양표 미기재');
+    await expect(spec('허용 토크 (J4)')).toHaveCount(0);
+    await expect(spec('허용 관성모멘트 (J4) · 정격')).toContainText('0.005 kg·m²');
+    await expect(spec('허용 관성모멘트 (J4) · 최대')).toContainText('0.05 kg·m²');
     await expect(spec('Z축 길이')).toContainText('120 mm');
     await expect(spec('표준 사이클 시간')).toContainText('0.352 s');
     await expect(spec('J3 사양')).toContainText('120 mm');
@@ -200,7 +202,10 @@ test('자바스크립트 없이도 모델 링크·사양·개별 제목과 canon
     await pair.getByRole('link', {name:'0.37 s',exact:true}).click();
     await expect(page.locator('h1')).toContainText('IR-S25-100Z36C-INT');
     await expect(page.locator('.model-static-specs')).toContainText('ISO Class 4');
-    await expect(page.locator('.model-static-specs')).toContainText('사양표 미기재');
+    const inertia = page.locator('.model-static-specs');
+    await expect(inertia).not.toContainText('허용 토크 (J4)');
+    await expect(inertia.getByText('0.5 kg·m²',{exact:true})).toBeVisible();
+    await expect(inertia.getByText('1.2 kg·m²',{exact:true})).toBeVisible();
     const id='IR-R4H-54S-INT';
     await page.goto(modelPath(id));
     await expect(page.locator('h1')).toContainText(id);
