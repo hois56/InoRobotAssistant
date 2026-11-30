@@ -39,7 +39,9 @@
                   "`[개선]` 구매·견적 문의에 확인된 국가별 지사 전화번호와 이노밴스 글로벌 링크를 함께 안내합니다.",
                   "`[개선]` 로봇 라인업을 번호 목록으로 표시하고, 스카라 참고 자료는 일반형을 기본으로 안내합니다.",
                   "`[수정]` 로봇 구성품은 하드웨어 매뉴얼 해당 페이지로, S4 인증은 모델·컨트롤러 조합에 맞는 원본 문서로 안내합니다.",
-                  "`[개선]` 로봇·컨트롤러 사양과 인증을 정확한 모델의 매뉴얼 페이지에서 찾고, 접두어가 없는 알람 코드도 검색합니다."
+                  "`[개선]` 로봇·컨트롤러 사양과 인증을 정확한 모델의 매뉴얼 페이지에서 찾고, 접두어가 없는 알람 코드도 검색합니다.",
+                  "`[개선]` 한국어 형번 안내에서 스카라와 6축 다관절의 전체 형번을 먼저 보여주고, 각 자리의 의미를 순서대로 설명합니다.",
+                  "`[수정]` 4 kg 다관절 인증 문의에 사양 대신 R4·R4H의 인증·시험 자료와 적용 조건, 원본 PDF를 안내합니다."
                 ]
               },
               {
@@ -1978,7 +1980,9 @@
                   "`[Improved]` Purchase and quote inquiries include verified local office phone numbers and INOVANCE Global links.",
                   "`[Improved]` Robot lineups are numbered, and SCARA references default to standard models.",
                   "`[Fixed]` Component questions link to the hardware manual page, and S4 certification links match the listed robot and controller configuration.",
-                  "`[Improved]` Technical questions and certifications use model-specific manual pages, and alarm codes can be entered without the prefix."
+                  "`[Improved]` Technical questions and certifications use model-specific manual pages, and alarm codes can be entered without the prefix.",
+                  "`[Improved]` Korean model-code answers now show full SCARA and six-axis examples and explain each segment in order.",
+                  "`[Fixed]` Korean certification questions about 4 kg articulated robots now receive applicable R4/R4H documents and original PDF links instead of specifications."
                 ]
               },
               {
@@ -3917,7 +3921,9 @@
                   "`[改进]` 购买和报价咨询会显示经核实的当地办事处电话及汇川技术全球网站链接。",
                   "`[改进]` 机器人型号列表分项编号，SCARA 参考资料默认指向标准机型。",
                   "`[修复]` 部件问题链接到硬件手册对应页面，S4 认证资料按机器人与控制器组合匹配。",
-                  "`[改进]` 技术和认证问题使用对应型号的手册页面，报警代码也可不带前缀查询。"
+                  "`[改进]` 技术和认证问题使用对应型号的手册页面，报警代码也可不带前缀查询。",
+                  "`[改进]` 韩语型号说明先展示 SCARA 和六轴机器人的完整型号，再逐段解释含义。",
+                  "`[修复]` 韩语 4 kg 六轴机器人认证咨询现提供 R4/R4H 的适用文件及原始 PDF 链接，不再误显示规格。"
                 ]
               },
               {
@@ -5856,7 +5862,9 @@
                   "`[Cải tiến]` Câu hỏi mua hàng và báo giá hiển thị số điện thoại văn phòng đã xác minh và liên kết INOVANCE Global.",
                   "`[Cải tiến]` Danh sách mẫu robot được đánh số; tài liệu tham khảo SCARA mặc định dùng mẫu tiêu chuẩn.",
                   "`[Sửa lỗi]` Câu hỏi về bộ phận dẫn đến đúng trang hướng dẫn phần cứng; chứng nhận S4 được đối chiếu theo tổ hợp robot và bộ điều khiển.",
-                  "`[Cải tiến]` Tra cứu thông số và chứng nhận theo trang hướng dẫn đúng mẫu; mã cảnh báo có thể bỏ tiền tố."
+                  "`[Cải tiến]` Tra cứu thông số và chứng nhận theo trang hướng dẫn đúng mẫu; mã cảnh báo có thể bỏ tiền tố.",
+                  "`[Cải tiến]` Câu trả lời bằng tiếng Hàn hiển thị mã đầy đủ của robot SCARA và robot sáu trục rồi giải thích từng phần.",
+                  "`[Sửa lỗi]` Câu hỏi bằng tiếng Hàn về chứng nhận robot sáu trục 4 kg nay nhận được tài liệu R4/R4H phù hợp và liên kết PDF gốc thay vì thông số."
                 ]
               },
               {
@@ -7795,7 +7803,9 @@
                   "`[İyileştirme]` Satın alma ve teklif sorularında doğrulanmış yerel ofis telefonu ile INOVANCE Global bağlantıları gösterilir.",
                   "`[İyileştirme]` Robot model listeleri numaralandırılır; SCARA kaynaklarında varsayılan olarak standart modeller gösterilir.",
                   "`[Düzeltildi]` Bileşen soruları donanım kılavuzunun ilgili sayfasına, S4 sertifikaları ise doğru robot ve kontrolör yapılandırmasına bağlanır.",
-                  "`[İyileştirme]` Teknik sorular ve sertifikalar doğru modelin kılavuz sayfasına bağlanır; alarm kodu öneksiz de aranabilir."
+                  "`[İyileştirme]` Teknik sorular ve sertifikalar doğru modelin kılavuz sayfasına bağlanır; alarm kodu öneksiz de aranabilir.",
+                  "`[İyileştirme]` Korece model kodu yanıtları, SCARA ve altı eksenli robotların tam model kodlarını gösterir ve her bölümü sırayla açıklar.",
+                  "`[Düzeltme]` 4 kg altı eksenli robotlara ilişkin Korece sertifika sorularına artık teknik özellikler yerine ilgili R4/R4H belgeleri ve özgün PDF bağlantıları verilir."
                 ]
               },
               {
@@ -9734,7 +9744,9 @@
                   "`[Улучшено]` Для вопросов о покупке и цене приводятся проверенные телефоны местных офисов и ссылки INOVANCE Global.",
                   "`[Улучшено]` Списки моделей пронумерованы; в справочных материалах SCARA по умолчанию показаны стандартные модели.",
                   "`[Исправлено]` Вопросы о компонентах ведут на нужную страницу руководства, а сертификаты S4 подбираются для указанной комбинации робота и контроллера.",
-                  "`[Улучшено]` Технические сведения и сертификаты привязаны к страницам нужной модели; коды ошибок можно искать без префикса."
+                  "`[Улучшено]` Технические сведения и сертификаты привязаны к страницам нужной модели; коды ошибок можно искать без префикса.",
+                  "`[Улучшение]` В ответах на корейском языке приводятся полные коды моделей SCARA и шестиосевых роботов с пояснением каждой части по порядку.",
+                  "`[Исправление]` На вопросы на корейском языке о сертификации шестиосевых роботов грузоподъёмностью 4 кг теперь выводятся применимые документы R4/R4H и ссылки на оригиналы PDF вместо характеристик."
                 ]
               },
               {

@@ -183,7 +183,7 @@
         const uiLabels={"ko":["관련 페이지","툴 선택기 열기","모드 D 바로 열기"],"en":["Related pages","Open Tool Selector","Open Mode D"],"zh-CN":["相关页面","打开工具选型器","打开模式 D"],"vi":["Trang liên quan","Mở công cụ chọn tải","Mở chế độ D"],"tr":["İlgili sayfalar","Takım seçiciyi aç","D modunu aç"],"ru":["Связанные страницы","Открыть подбор инструмента","Открыть режим D"]};
         const nav=uiLabels[locale()]||uiLabels.en;
         const groups=[[],[]];
-        for(const source of payload.sources.slice(0,5)){
+        for(const source of payload.sources.slice(0,payload.sourceListComplete===true?8:5)){
           let link;try{link=new URL(source.url);}catch{continue;}
           if(link.username||link.password||(link.origin!=='https://inovancerobot.com'&&!officialContacts.includes(link.href)))continue;
           const toolLanding=link.origin==='https://inovancerobot.com'&&/^\/3_ToolSelector\/?(?:index\.html)?$/i.test(link.pathname)&&!link.hash&&!link.search;

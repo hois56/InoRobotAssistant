@@ -6,7 +6,7 @@ import {salesContact} from './sales-contacts.mjs';
 import {formatGroundedClaims,scaraReferenceRule} from './answer-presentation.mjs';
 import leadCatalog from './lead-time-catalog.mjs';
 const corpusModule=new URL('./public-corpus.mjs',import.meta.url);
-const source=(await readFile(new URL('./worker.mjs',import.meta.url),'utf8')).replace("'./hardware-components.mjs'",JSON.stringify(new URL('./hardware-components.mjs',import.meta.url).href)).replace("'./public-corpus.mjs'",JSON.stringify(corpusModule.href)).replace("'./live-public.mjs'",JSON.stringify(new URL('./live-public.mjs',import.meta.url).href)).replace("'./lead-time-catalog.mjs'",JSON.stringify(new URL('./lead-time-catalog.mjs',import.meta.url).href)).replace("'./sales-contacts.mjs'",JSON.stringify(new URL('./sales-contacts.mjs',import.meta.url).href)).replace("'./answer-presentation.mjs'",JSON.stringify(new URL('./answer-presentation.mjs',import.meta.url).href)).replace("'./s4-certificate-evidence.mjs'",JSON.stringify(new URL('./s4-certificate-evidence.mjs',import.meta.url).href)).replace("'./scara-manual-evidence.mjs'",JSON.stringify(new URL('./scara-manual-evidence.mjs',import.meta.url).href)).replace("'./hardware-faq.mjs'",JSON.stringify(new URL('./hardware-faq.mjs',import.meta.url).href)).replace("'./family-certificate-evidence.mjs'",JSON.stringify(new URL('./family-certificate-evidence.mjs',import.meta.url).href)).replace("import { DurableObject } from 'cloudflare:workers';",'class DurableObject { constructor(ctx) {this.ctx=ctx;} }').replace("import servoCatalog from './servo-evidence.mjs';",'const servoCatalog='+JSON.stringify(servoCatalog)+';');
+const source=(await readFile(new URL('./worker.mjs',import.meta.url),'utf8')).replace("'./hardware-components.mjs'",JSON.stringify(new URL('./hardware-components.mjs',import.meta.url).href)).replace("'./public-corpus.mjs'",JSON.stringify(corpusModule.href)).replace("'./live-public.mjs'",JSON.stringify(new URL('./live-public.mjs',import.meta.url).href)).replace("'./lead-time-catalog.mjs'",JSON.stringify(new URL('./lead-time-catalog.mjs',import.meta.url).href)).replace("'./sales-contacts.mjs'",JSON.stringify(new URL('./sales-contacts.mjs',import.meta.url).href)).replace("'./answer-presentation.mjs'",JSON.stringify(new URL('./answer-presentation.mjs',import.meta.url).href)).replace("'./s4-certificate-evidence.mjs'",JSON.stringify(new URL('./s4-certificate-evidence.mjs',import.meta.url).href)).replace("'./scara-manual-evidence.mjs'",JSON.stringify(new URL('./scara-manual-evidence.mjs',import.meta.url).href)).replace("'./hardware-faq.mjs'",JSON.stringify(new URL('./hardware-faq.mjs',import.meta.url).href)).replace("'./family-certificate-evidence.mjs'",JSON.stringify(new URL('./family-certificate-evidence.mjs',import.meta.url).href)).replace("'./product-evidence.mjs'",JSON.stringify(new URL('./product-evidence.mjs',import.meta.url).href)).replace("import { DurableObject } from 'cloudflare:workers';",'class DurableObject { constructor(ctx) {this.ctx=ctx;} }').replace("import servoCatalog from './servo-evidence.mjs';",'const servoCatalog='+JSON.stringify(servoCatalog)+';');
 const {default:worker,evidenceFor,ChatBudget}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
 const q=[
   '4키로 스카라 도면','4 kg SCARA drawing','4公斤 SCARA 图纸','SCARA 4 kg bản vẽ','4 kg SCARA çizim','4 кг скара чертёж'
@@ -566,4 +566,17 @@ test('S4 screenshot returns exact certificate pages when Luna returns no claims'
   assert.equal(body.sources[0].title,'IR-S4-40215S-INT.pdf');
   assert.match(body.sources[0].url,/#page=1/);
  }finally{globalThis.fetch=real;}
+});
+test('actual screenshot questions route to complete verified documents from the API',async()=>{
+ const env={OPENAI_API_KEY:'test',PUBLIC_KNOWLEDGE:{},CHAT_BUDGET:{},VISITOR_RATE:{limit:async()=>({success:true})}};
+ const naming=await worker.fetch(req('https://inovancerobot.com','로봇 형번 뜻이 뭐야','ko'),env);
+ assert.equal(naming.headers.get('X-Ino-Answer-Mode'),'verified-docs');
+ assert.match((await naming.json()).answer,/IR-S7-50Z20S-INT[\s\S]*IR-R4H-54S-INT/);
+ const cert=await worker.fetch(req('https://inovancerobot.com','다관절 4kg짜리 인증이 뭐가 있어?','ko'),env);
+ const result=await cert.json();
+ assert.equal(cert.status,200);
+ assert.equal(result.sourceListComplete,true);
+ assert.equal(result.sources.length,6);
+ assert.ok(result.sources.some(s=>s.url.includes('/FS/')));
+ assert.doesNotMatch(result.answer,/최대 도달거리|반복정밀도/);
 });
