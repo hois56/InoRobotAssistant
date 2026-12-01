@@ -34,6 +34,12 @@
             "title": "InoRobot Assistant",
             "versions": [
               {
+                "title": "Ver 26.12.01",
+                "items": [
+                  "`[개선]` 방문 동선 대신 페이지·화면 언어별 조회 수와 체류 시간을 집계하도록 바꾸고, 개인정보처리방침에 반영했습니다."
+                ]
+              },
+              {
                 "title": "Ver 26.11.30",
                 "items": [
                   "`[개선]` 구매·견적 문의에 확인된 국가별 지사 전화번호와 이노밴스 글로벌 링크를 함께 안내합니다.",
@@ -1975,6 +1981,12 @@
           {
             "title": "InoRobot Assistant",
             "versions": [
+              {
+                "title": "Ver 26.12.01",
+                "items": [
+                  "`[Improved]` Page views and visible time are now grouped by page and site language instead of navigation paths. The Privacy Policy reflects this change."
+                ]
+              },
               {
                 "title": "Ver 26.11.30",
                 "items": [
@@ -3918,6 +3930,12 @@
             "title": "InoRobot Assistant",
             "versions": [
               {
+                "title": "Ver 26.12.01",
+                "items": [
+                  "`[改进]` 按页面和界面语言统计浏览量及可见时长，不再记录访问顺序，并更新了隐私政策。"
+                ]
+              },
+              {
                 "title": "Ver 26.11.30",
                 "items": [
                   "`[改进]` 购买和报价咨询会显示经核实的当地办事处电话及汇川技术全球网站链接。",
@@ -5859,6 +5877,12 @@
           {
             "title": "InoRobot Assistant",
             "versions": [
+              {
+                "title": "Ver 26.12.01",
+                "items": [
+                  "`[Cải tiến]` Thống kê lượt xem và thời gian hiển thị theo trang và ngôn ngữ giao diện thay cho lộ trình truy cập; đã cập nhật chính sách quyền riêng tư."
+                ]
+              },
               {
                 "title": "Ver 26.11.30",
                 "items": [
@@ -7802,6 +7826,12 @@
             "title": "InoRobot Assistant",
             "versions": [
               {
+                "title": "Ver 26.12.01",
+                "items": [
+                  "`[İyileştirme]` Gezinme sırası yerine sayfa ve arayüz diline göre görüntüleme sayısı ve görünür süre ölçülür. Gizlilik Politikası güncellendi."
+                ]
+              },
+              {
                 "title": "Ver 26.11.30",
                 "items": [
                   "`[İyileştirme]` Satın alma ve teklif sorularında doğrulanmış yerel ofis telefonu ile INOVANCE Global bağlantıları gösterilir.",
@@ -9743,6 +9773,12 @@
           {
             "title": "InoRobot Assistant",
             "versions": [
+              {
+                "title": "Ver 26.12.01",
+                "items": [
+                  "`[Улучшено]` Вместо маршрутов учитываются просмотры и время видимости по страницам и языкам интерфейса. Политика конфиденциальности обновлена."
+                ]
+              },
               {
                 "title": "Ver 26.11.30",
                 "items": [

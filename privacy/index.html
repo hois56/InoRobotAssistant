@@ -13,7 +13,7 @@
     <title>개인정보처리방침 | InoRobot Assistant</title>
     <script src="/analytics-config.js"></script>
     <script src="/analytics.js" defer></script>
-    <script src="/Language/runtime/locales-data.js?v=20dff4752f77"></script>
+    <script src="/Language/runtime/locales-data.js?v=a54a48557f8a"></script>
     <script src="/Language/runtime/i18n.js?v=32e3e6ff3849"></script>
     <style>
         :root {
@@ -71,7 +71,7 @@
             <h1 data-i18n="pages.privacy.heading">개인정보처리방침</h1>
             <div class="meta">
                 <strong data-i18n="pages.privacy.effectiveDateLabel">시행일:</strong>
-                <span data-i18n="pages.privacy.effectiveDate">2026년 11월 27일</span><br>
+                <span data-i18n="pages.privacy.effectiveDate">2026년 12월 1일</span><br>
                 <strong data-i18n="pages.privacy.scopeLabel">적용 대상:</strong>
                 <span data-i18n="pages.privacy.scope">https://inovancerobot.com/ 및 그 하위 페이지</span>
             </div>
@@ -93,8 +93,8 @@
         <p data-i18n="pages.privacy.analyticsParagraph1">사이트 이용 현황과 성능을 파악하기 위해 Cloudflare Web Analytics를 사용합니다. 분석 대상에는 방문한 페이지 경로, 유입 페이지, 방문 시각, 브라우저·운영체제·기기 유형, 국가 단위의 위치 정보 및 페이지 성능 정보가 포함될 수 있습니다.</p>
         <p data-i18n="pages.privacy.analyticsParagraph2">분석 기능은 쿠키, localStorage, sessionStorage 또는 IndexedDB를 사용하지 않도록 구성됩니다. Cloudflare는 분석 비콘 처리 과정에서 전달되는 IP 주소를 가까운 데이터센터에서 폐기하고 핵심 데이터베이스나 로그에 저장하지 않는다고 안내합니다.</p>
 
-        <h3 data-i18n="pages.privacy.visitorCountHeading">나. 누적 방문자 수</h3>
-        <p data-i18n="pages.privacy.visitorCountParagraph">홈페이지에 표시되는 기존 누적 방문자 수를 유지하기 위해 Cloudflare Worker와 SQLite 기반 Durable Object를 사용합니다. Worker는 IP 주소, 브라우저 정보(User-Agent), 언어 정보를 비밀키 기반 HMAC-SHA-256으로 변환하며 원본 값은 저장하지 않습니다. 방문자 조합 해시와 IP 기반 해시는 5분 동안 중복 방문 확인과 과도한 반복 요청 제한에 사용되고, 유효기간이 지난 행은 이후 요청 처리 중 삭제됩니다. 누적 방문자 수는 숫자 합계로만 저장됩니다. 전환 기간에는 기존 수치를 잃지 않도록 이전 Workers KV의 숫자 합계와 단기 중복 확인값을 일시적으로 대조합니다. 방문 통계에는 일별 IP 해시, 페이지 이동 순서, 화면 표시 시간을 사용합니다. 원본 IP와 입력값은 저장하지 않습니다. 서버의 임시 식별값과 동선은 최대 이틀 보관하며, 운영용 Google 시트에는 최근 집계일의 동선을 표시합니다. 시트 수정 기록은 Google의 보관 정책을 따릅니다.</p>
+        <h3 data-i18n="pages.privacy.visitorCountHeading">나. 누적 방문 수 및 페이지 이용 통계</h3>
+        <p data-i18n="pages.privacy.visitorCountParagraph">홈의 누적 방문 수는 중복 방문을 줄이기 위해 접속 정보를 잠시 처리한 뒤 숫자 합계로 표시합니다. 별도 이용 통계는 일별 고유 IP 수와 페이지·화면 언어별 조회 수 및 화면에 표시된 시간(숨겨진 탭 제외)을 집계합니다. 방문 순서, 원본 IP 주소, 입력 내용은 이 통계에 저장하지 않습니다. 운영용 Google 시트에는 집계값만 기록합니다.</p>
 
         <h3 data-i18n="pages.privacy.externalHeading">다. 외부 리소스 및 파일 다운로드</h3>
         <p data-i18n="pages.privacy.externalParagraph">사이트의 화면·기능·파일 제공을 위해 Google Fonts, cdnjs, unpkg, esm.sh, GitHub 및 Cloudflare Worker 등의 외부 서비스가 사용될 수 있습니다. 브라우저가 해당 리소스를 요청할 때 IP 주소, 브라우저 정보, 요청 URL 등 일반적인 접속 정보가 해당 서비스로 전달될 수 있으며, 각 서비스의 개인정보처리방침과 이용약관이 적용됩니다.</p>
@@ -115,7 +115,7 @@
         </ul>
 
         <h2 data-i18n="pages.privacy.retentionHeading">4. 보유 및 이용 기간</h2>
-        <p data-i18n="pages.privacy.retentionParagraph">사이트 운영자가 회원 데이터나 원본 IP 주소를 직접 수집하여 보관하지는 않습니다. 누적 방문자 수는 숫자 합계로 보관됩니다. 중복 확인과 반복 요청 제한에 쓰이는 HMAC 해시는 5분 동안만 유효하며, 만료된 행은 이후 요청 처리 중 삭제됩니다. 전환 기간의 이전 Workers KV 값은 누적 수치 승계 확인이 끝날 때까지만 사용합니다. Cloudflare Web Analytics의 분석 데이터는 Cloudflare의 서비스 정책과 보관 설정에 따라 처리되며, 사이트 운영자는 분석 결과를 사이트 개선 목적에 한하여 사용합니다.</p>
+        <p data-i18n="pages.privacy.retentionParagraph">사이트는 회원 데이터나 원본 IP 주소를 직접 보관하지 않습니다. 이 통계에 쓰는 일별 IP 해시와 조회별 표시 시간 측정용 임시 식별값은 최대 이틀 보관합니다. 운영용 Google 시트의 수정 기록은 Google의 보관 정책을 따릅니다. Cloudflare Web Analytics 데이터는 해당 서비스의 정책과 보관 설정에 따라 처리하며, 사이트 운영자는 통계를 사이트 개선에 사용합니다.</p>
 
         <h2 data-i18n="pages.privacy.sharingHeading">5. 제3자 제공 및 위탁</h2>
         <p data-i18n="pages.privacy.sharingParagraph">사이트는 방문자 정보를 판매하거나 광고 목적의 개인정보 목록으로 제공하지 않습니다. 다만 분석·호스팅·콘텐츠 전달·파일 제공에 필요한 범위에서 Cloudflare, GitHub 및 외부 CDN이 해당 서비스를 제공할 수 있습니다.</p>

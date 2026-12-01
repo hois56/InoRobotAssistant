@@ -17,15 +17,18 @@
         const track = () => {
             if (window.__inoDailyIpVisitSent) return;
             window.__inoDailyIpVisitSent = true;
-            let tab = '';
-            const visitKey = 'ino-daily-journey';
             const day = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
-            try {
-                const saved = sessionStorage.getItem(visitKey) || '';
-                tab = saved.startsWith(day + ':') ? saved.slice(11) : crypto.randomUUID();
-            } catch {}
+            const aliases = { kr:'ko', ko:'ko', en:'en', ru:'ru', tr:'tr', vi:'vi', vn:'vi', cn:'zh-CN', 'zh-cn':'zh-CN' };
+            const normalize = value => Object.hasOwn(aliases, String(value || '').toLowerCase())
+                ? aliases[String(value).toLowerCase()] : '';
             const segments = window.location.pathname.split('/').filter(Boolean);
-            if (/^(kr|ko|en|ru|tr|vi|vn|cn|zh-cn)$/i.test(segments[0] || '')) segments.shift();
+            const prefix = normalize(segments[0]);
+            if (prefix) segments.shift();
+            const explicit = normalize(new URLSearchParams(window.location.search).get('lang'));
+            let stored = '';
+            try { stored = normalize(localStorage.getItem('inorobot.locale')); } catch {}
+            const lang = explicit || prefix || normalize(window.InoRobotI18n?.locale)
+                || stored || normalize(document.documentElement?.lang) || 'unknown';
             const section = (segments[0] || '').toLowerCase();
             const publicSections = ['0_home', '1_robotmodelselect', '2_3dsimulation', '3_toolselector',
                 '4_projectgenerator', '5_software', '6_document', '7_debuggingtool', 'edu_vedio', 'servo', 'privacy'];
@@ -35,10 +38,10 @@
                 method: 'POST', body: JSON.stringify(body), cache: 'no-store',
                 credentials: 'omit', referrerPolicy: 'no-referrer', keepalive: true
             }).catch(() => {});
-            const send = id => {
-                try { if (id) sessionStorage.setItem(visitKey, day + ':' + id); } catch {}
-                const hit = id ? crypto.randomUUID() : '';
-                const tracked = post({ tab: id, page, hit });
+            const send = () => {
+                let hit = '';
+                try { hit = crypto.randomUUID(); } catch {}
+                const tracked = post({ page, lang, hit });
                 if (!hit || typeof document.addEventListener !== 'function' || !window.performance) return;
                 let elapsed = 0, reported = 0;
                 let since = document.visibilityState === 'visible' ? window.performance.now() : null;
@@ -48,7 +51,7 @@
                     if (ms <= reported) return;
                     reported = ms;
                     tracked.then(response => {
-                        if (response?.ok) post({ tab: id, hit, ms });
+                        if (response?.ok) post({ hit, ms });
                     });
                 };
                 const visibility = () => {
@@ -68,29 +71,19 @@
                     document.removeEventListener('visibilitychange', visibility);
                 }, { once: true });
             };
-            const locks = window.navigator?.locks;
-            if (!tab || !locks?.request) { send(tab); return; }
-            // A newly duplicated tab can inherit sessionStorage. If its original
-            // page still owns the tab lock, assign the new page a distinct ID.
-            let release;
-            const untilPageHide = new Promise(resolve => { release = resolve; });
-            window.addEventListener('pagehide', release, { once: true });
-            const reserve = (id, retry) => locks.request('ino-journey:' + id, { ifAvailable: true }, lock => {
-                if (!lock) return retry ? reserve(crypto.randomUUID(), false) : send('');
-                send(id);
-                return untilPageHide;
-            });
-            reserve(tab, true).catch(() => send(''));
+            send();
         };
         window.addEventListener('pageshow', event => {
             if (!event.persisted) return;
             // BFCache restores the same document after pagehide stopped its timer.
-            // Start a new view, retaining the tab identity for the same day.
+            // Start a new view, without linking it to the previous view.
             window.__inoDailyIpVisitSent = false;
             track();
         });
         if (document.prerendering) {
             document.addEventListener('prerenderingchange', track, { once: true });
+        } else if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', track, { once: true });
         } else {
             track();
         }
