@@ -1429,6 +1429,12 @@
             "title": "Debugging Tool",
             "versions": [
               {
+                "title": "Ver 26.12.02",
+                "items": [
+                  "`[개선]` 로그 분석기 V2.2는 코드 검색에서 로봇·서보 경고와 알람을 구분하고 분류 근거를 보여줍니다."
+                ]
+              },
+              {
                 "title": "Ver 26.11.25",
                 "items": [
                   "`[업데이트]` 로그 분석기 V2.1에서 반복 로그와 연쇄 알람을 건별로 볼 수 있고, 필요할 때 묶어 볼 수 있습니다."
@@ -3376,6 +3382,12 @@
           {
             "title": "Debugging Tool",
             "versions": [
+              {
+                "title": "Ver 26.12.02",
+                "items": [
+                  "`[Improved]` In Log Analyzer V2.2, code search distinguishes robot and servo warnings from alarms and explains the classification."
+                ]
+              },
               {
                 "title": "Ver 26.11.25",
                 "items": [
@@ -5325,6 +5337,12 @@
             "title": "Debugging Tool",
             "versions": [
               {
+                "title": "Ver 26.12.02",
+                "items": [
+                  "`[改进]` 日志分析器 V2.2 的代码搜索可区分机器人和伺服的警告与报警，并显示分类依据。"
+                ]
+              },
+              {
                 "title": "Ver 26.11.25",
                 "items": [
                   "`[更新]` 日志分析器 V2.1 默认逐条显示重复日志和连锁报警，可按需勾选分组。"
@@ -7272,6 +7290,12 @@
           {
             "title": "Debugging Tool",
             "versions": [
+              {
+                "title": "Ver 26.12.02",
+                "items": [
+                  "`[Cải tiến]` Tìm kiếm mã trong Log Analyzer V2.2 phân biệt cảnh báo với báo động của robot và servo, đồng thời hiển thị căn cứ phân loại."
+                ]
+              },
               {
                 "title": "Ver 26.11.25",
                 "items": [
@@ -9221,6 +9245,12 @@
             "title": "Debugging Tool",
             "versions": [
               {
+                "title": "Ver 26.12.02",
+                "items": [
+                  "`[İyileştirildi]` Log Analyzer V2.2, kod aramasında robot ve servo uyarılarını alarmlardan ayırır ve sınıflandırma nedenini gösterir."
+                ]
+              },
+              {
                 "title": "Ver 26.11.25",
                 "items": [
                   "`[Güncellendi]` Log Analyzer V2.1, yinelenen günlük kayıtlarını ve bir zincirdeki alarmları tek tek gösterir. İstenirse gruplama açılabilir."
@@ -11168,6 +11198,12 @@
           {
             "title": "Debugging Tool",
             "versions": [
+              {
+                "title": "Ver 26.12.02",
+                "items": [
+                  "`[Улучшено]` В Log Analyzer V2.2 поиск кодов различает предупреждения и аварийные сигналы робота и сервопривода и показывает основание классификации."
+                ]
+              },
               {
                 "title": "Ver 26.11.25",
                 "items": [
