@@ -31,4 +31,3 @@ for(let i=0;i<dict.length;i++){
   await save('terms-'+i,entries);
 }
 console.log(JSON.stringify({documents:docs.length,searchChunks:snippets.length,buckets:dict.length}));
-

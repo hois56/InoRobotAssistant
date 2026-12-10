@@ -183,7 +183,7 @@
         const uiLabels={"ko":["관련 페이지","툴 선택기 열기","모드 D 바로 열기"],"en":["Related pages","Open Tool Selector","Open Mode D"],"zh-CN":["相关页面","打开工具选型器","打开模式 D"],"vi":["Trang liên quan","Mở công cụ chọn tải","Mở chế độ D"],"tr":["İlgili sayfalar","Takım seçiciyi aç","D modunu aç"],"ru":["Связанные страницы","Открыть подбор инструмента","Открыть режим D"]};
         const nav=uiLabels[locale()]||uiLabels.en;
         const groups=[[],[]];
-        for(const source of payload.sources.slice(0,5)){
+        for(const source of payload.sources.slice(0,payload.sourceListComplete===true?8:5)){
           let link;try{link=new URL(source.url);}catch{continue;}
           if(link.username||link.password||(link.origin!=='https://inovancerobot.com'&&!officialContacts.includes(link.href)))continue;
           const toolLanding=link.origin==='https://inovancerobot.com'&&/^\/3_ToolSelector\/?(?:index\.html)?$/i.test(link.pathname)&&!link.hash&&!link.search;
@@ -194,7 +194,9 @@
             title=nav[cad?2:1];
             link=new URL('/3_ToolSelector/'+(cad?'?mode=cad':''),/^https:\/\/inovancerobot\.com$/.test(location.origin)?location.origin:([ 'localhost','127.0.0.1' ].includes(location.hostname)?location.origin:'https://inovancerobot.com'));
           }
-          groups[navigation?1:0].push({title,url:link.href});
+          const page=/\.pdf$/i.test(link.pathname)?link.hash.match(/^#page=(\d+)$/i)?.[1]:undefined;
+          const entries=groups[navigation?1:0];
+          if(!entries.some(entry=>entry.url===link.href))entries.push({title,url:link.href,page});
         }
         for(const [i,links] of groups.entries()){
           if(!links.length)continue;
@@ -202,6 +204,9 @@
           const list=el('ul',reply);
           for(const link of links){
             const a=el('a',el('li',list));a.href=link.url;a.textContent=link.title;
+            if(link.page&&links.some(other=>other!==link&&other.title===link.title&&other.page!==link.page)){
+              a.append(document.createTextNode(' · p. '+link.page));
+            }
             a.target='_blank';a.rel='noopener noreferrer';
           }
         }

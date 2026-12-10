@@ -1764,7 +1764,12 @@ document.addEventListener('DOMContentLoaded', () => {
     const initialCatalogUrl = new URL(window.location.href);
     if (initialCatalogUrl.pathname.startsWith(modelPages.routePrefix)) initialCatalogUrl.pathname = modelPages.catalogPath;
     initialCatalogUrl.searchParams.delete('model');
-    const catalogNavigationUrl = initialCatalogUrl.pathname + initialCatalogUrl.search + initialCatalogUrl.hash;
+    function catalogNavigationUrl() {
+        const target = new URL(initialCatalogUrl);
+        const locale = new URLSearchParams(window.location.search).get('lang');
+        if (locale) target.searchParams.set('lang', locale);
+        return target.pathname + target.search + target.hash;
+    }
 
     function updateModelPageMetadata(product) {
         const i18n = window.InoRobotI18n;
@@ -1806,12 +1811,15 @@ document.addEventListener('DOMContentLoaded', () => {
         const target = new URL(window.location.href);
         target.pathname = modelPages.modelPath(product.id);
         target.searchParams.delete('model');
-        target.hash = '';
-        if (target.pathname + target.search === window.location.pathname + window.location.search) return;
+        // Opening a new model drops the previous page's fragment, but a shared
+        // model permalink's existing fragment survives initial load and language changes.
+        if (!replace) target.hash = '';
+        const targetUrl = target.pathname + target.search + target.hash;
+        if (targetUrl === window.location.pathname + window.location.search + window.location.hash) return;
         const previous = history.state && typeof history.state === 'object' ? history.state : {};
         const nextState = {...previous};
-        if (!replace) nextState.inorobotModelModal = {listUrl: catalogNavigationUrl};
-        history[replace ? 'replaceState' : 'pushState'](nextState, '', target.pathname + target.search);
+        if (!replace) nextState.inorobotModelModal = {listUrl: catalogNavigationUrl()};
+        history[replace ? 'replaceState' : 'pushState'](nextState, '', targetUrl);
     }
 
     function restoreModelFromLocation() {
@@ -1952,16 +1960,16 @@ document.addEventListener('DOMContentLoaded', () => {
                 extraRows += `<tr style="border-bottom: 1px solid var(--tool-line);"><td style="padding:6px 0;"><strong>반복 정밀도</strong></td><td colspan="2" style="text-align:right;">${formatRepeatability(repeatability)}</td></tr>`;
             }
 
-            for (const [label, value] of modelPages.wristTorqueSpecs(product, uiText)) {
+            for (const [label, value] of [...modelPages.wristTorqueSpecs(product, uiText), ...modelPages.scaraInertiaSpecs(product, uiText)]) {
                 extraRows += `<tr style="border-bottom: 1px solid var(--tool-line);"><td style="padding:6px 0;"><strong>${escapeHtml(label)}</strong></td><td colspan="2" style="text-align:right;">${escapeHtml(value)}</td></tr>`;
             }
 
             // Inertia
-            const i4 = ds[dks.find(k => k.toLowerCase().includes('inertia') && k.toLowerCase().includes('j4'))];
-            if (i4) extraRows += `<tr style="border-bottom: 1px solid var(--tool-line);"><td style="padding:6px 0;"><strong>허용 관성 모멘트 (J4)</strong></td><td colspan="2" style="text-align:right;">${i4} kg·m²</td></tr>`;
             if (is6Axis) {
+                const i4 = ds[dks.find(k => k.toLowerCase().includes('inertia') && k.toLowerCase().includes('j4'))];
                 const i5 = ds[dks.find(k => k.toLowerCase().includes('inertia') && k.toLowerCase().includes('j5'))];
                 const i6 = ds[dks.find(k => k.toLowerCase().includes('inertia') && k.toLowerCase().includes('j6'))];
+                if (i4) extraRows += `<tr style="border-bottom: 1px solid var(--tool-line);"><td style="padding:6px 0;"><strong>허용 관성 모멘트 (J4)</strong></td><td colspan="2" style="text-align:right;">${i4} kg·m²</td></tr>`;
                 if (i5) extraRows += `<tr style="border-bottom: 1px solid var(--tool-line);"><td style="padding:6px 0;"><strong>허용 관성 모멘트 (J5)</strong></td><td colspan="2" style="text-align:right;">${i5} kg·m²</td></tr>`;
                 if (i6) extraRows += `<tr style="border-bottom: 1px solid var(--tool-line);"><td style="padding:6px 0;"><strong>허용 관성 모멘트 (J6)</strong></td><td colspan="2" style="text-align:right;">${i6} kg·m²</td></tr>`;
             }
@@ -2499,7 +2507,7 @@ document.addEventListener('DOMContentLoaded', () => {
         } else {
             const previous = history.state && typeof history.state === 'object' ? {...history.state} : {};
             delete previous.inorobotModelModal;
-            history.replaceState(previous, '', catalogNavigationUrl);
+            history.replaceState(previous, '', catalogNavigationUrl());
         }
     }
 

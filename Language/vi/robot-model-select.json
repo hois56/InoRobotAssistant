@@ -214,6 +214,8 @@
     "반복 정밀도 (J4)": "Độ lặp lại (J4)",
     "허용 토크": "Mô-men xoắn cho phép",
     "사양표 미기재": "Không ghi trong bảng thông số",
+    "허용 관성모멘트 (J4) · 정격": "Mô-men quán tính tải cho phép (J4) · định mức",
+    "허용 관성모멘트 (J4) · 최대": "Mô-men quán tính tải cho phép (J4) · tối đa",
     "허용 관성 모멘트 (J4)": "Mô-men quán tính cho phép (J4)",
     "허용 관성 모멘트 (J5)": "Mô-men quán tính cho phép (J5)",
     "허용 관성 모멘트 (J6)": "Mô-men quán tính cho phép (J6)",

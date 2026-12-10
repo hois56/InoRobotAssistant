@@ -28,4 +28,3 @@ $results=@(foreach($img in (Get-ChildItem -LiteralPath $Folder -Filter '*.png'))
  } catch { [PSCustomObject]@{page=[int]$img.BaseName; error=$_.Exception.Message} }
 })
 ConvertTo-Json -InputObject $results -Compress
-

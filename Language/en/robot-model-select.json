@@ -214,6 +214,8 @@
     "반복 정밀도 (J4)": "Repeatability (J4)",
     "허용 토크": "Allowable torque",
     "사양표 미기재": "Not listed in the specifications",
+    "허용 관성모멘트 (J4) · 정격": "Allowable J4 load inertia · rated",
+    "허용 관성모멘트 (J4) · 최대": "Allowable J4 load inertia · maximum",
     "허용 관성 모멘트 (J4)": "Allowable Inertia (J4)",
     "허용 관성 모멘트 (J5)": "Allowable Inertia (J5)",
     "허용 관성 모멘트 (J6)": "Allowable Inertia (J6)",

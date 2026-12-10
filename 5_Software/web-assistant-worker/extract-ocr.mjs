@@ -33,4 +33,3 @@ const combined=[...rows,...images].sort((a,b)=>a.url.localeCompare(b.url)||a.pag
 await fs.writeFile('corpus-ocr-rows.json',JSON.stringify(combined));
 await fs.writeFile('ocr-audit.json',JSON.stringify({recovered:images.length,errors},null,2));
 console.log('OCR completed',JSON.stringify({recovered:images.length,errors:errors.length,total:todo.reduce((n,v)=>n+v.imageOnly.length,0)}));
-

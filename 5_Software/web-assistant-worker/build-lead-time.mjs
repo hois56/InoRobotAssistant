@@ -33,4 +33,3 @@ for(const p of products){
 if(snapshot.length!==allowed.size||snapshot.some(x=>!['6w','7w','8w','10w','6m'].includes(x.estimate)))throw Error('Published model coverage or expected values changed: '+snapshot.length+'/'+allowed.size);
 await fs.writeFile('lead-time-catalog.mjs','// Generated from the published model selector and its matching Rust calculator.\nexport default '+JSON.stringify(snapshot)+';\n');
 console.log(snapshot.length,snapshot.filter(x=>/IR-S4-40Z15S|IR-S4-40Z12C|IR-R10-110/.test(x.model)));
-

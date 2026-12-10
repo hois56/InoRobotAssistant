@@ -146,12 +146,25 @@
     }
 
     function wristTorqueSpecs(product, translate = value => value) {
-        if (product.specs.Type === 'SCARA') return [];
-        const axes = ['J4', 'J5', 'J6'];
-        return axes.map(axis => {
+        const scara = product.specs.Type === 'SCARA';
+        const axes = scara ? ['J4'] : ['J4', 'J5', 'J6'];
+        return axes.flatMap(axis => {
             const value = product.detailSpecs?.[`Allowed wrist torque ${axis} (N·m)`];
             const torque = formatSpecWithUnit(value, 'N·m');
-            return [`${translate('허용 토크')} (${axis})`, torque === '-' ? translate('사양표 미기재') : torque];
+            // SCARA catalogs generally specify J4 load inertia, not wrist torque.
+            if (scara && torque === '-') return [];
+            return [[`${translate('허용 토크')} (${axis})`, torque === '-' ? translate('사양표 미기재') : torque]];
+        });
+    }
+
+    function scaraInertiaSpecs(product, translate = value => value) {
+        if (product.specs.Type !== 'SCARA') return [];
+        return [
+            ['허용 관성모멘트 (J4) · 정격', 'J4 Permissible inertia Rated (kg·m²)'],
+            ['허용 관성모멘트 (J4) · 최대', 'J4 Permissible inertia Max (kg·m²)']
+        ].flatMap(([label, key]) => {
+            const inertia = formatSpecWithUnit(product.detailSpecs?.[key], 'kg·m²');
+            return inertia === '-' ? [] : [[translate(label), inertia]];
         });
     }
 
@@ -204,5 +217,5 @@
     }
 
     return Object.freeze({catalogPath, routePrefix, modelPath, productFromUrl, displayName, imagePath, isHiddenProduct,
-        scaraCleanClass, escapeHtml, subtype, groupCatalogProducts, catalogCardHtml, formatSpecWithUnit, payloadSpecs, wristTorqueSpecs});
+        scaraCleanClass, escapeHtml, subtype, groupCatalogProducts, catalogCardHtml, formatSpecWithUnit, payloadSpecs, wristTorqueSpecs, scaraInertiaSpecs});
 });

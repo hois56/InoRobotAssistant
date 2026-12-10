@@ -214,6 +214,8 @@
     "반복 정밀도 (J4)": "Tekrarlanabilirlik (J4)",
     "허용 토크": "İzin verilen tork",
     "사양표 미기재": "Teknik özelliklerde belirtilmemiş",
+    "허용 관성모멘트 (J4) · 정격": "İzin verilen yük ataleti (J4) · nominal",
+    "허용 관성모멘트 (J4) · 최대": "İzin verilen yük ataleti (J4) · maksimum",
     "허용 관성 모멘트 (J4)": "İzin Verilen Atalet (J4)",
     "허용 관성 모멘트 (J5)": "İzin Verilen Atalet (J5)",
     "허용 관성 모멘트 (J6)": "İzin Verilen Atalet (J6)",

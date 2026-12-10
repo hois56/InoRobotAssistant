@@ -10,7 +10,7 @@ function run(url, { embeddedManual = false, alreadyLoaded = false } = {}) {
     const scripts = [], requests = [];
     const location = new URL(url);
     if (embeddedManual) location.search = '?embed=manual';
-    const window = { location, INOROBOT_ANALYTICS_CONFIG: { provider: 'cloudflare-web-analytics', token: 'test-token' } };
+    const window = { location, addEventListener() {}, INOROBOT_ANALYTICS_CONFIG: { provider: 'cloudflare-web-analytics', token: 'test-token' } };
     window.self = window;
     window.top = embeddedManual ? {} : window;
     const count = { textContent: 'visits 2,031' };

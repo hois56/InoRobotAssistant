@@ -89,7 +89,7 @@ test('browser enters directly on model selector; excludes iframe and preview, no
     const script = await readFile(new URL('../../analytics.js', import.meta.url),'utf8');
     let calls = [];
     function run(host, embedded) {
-        const window = {location:{protocol:'https:',hostname:host,pathname:'/en/1_RobotModelSelect/internal/private',search:'?secret=yes'}};
+        const window = {addEventListener(){},location:{protocol:'https:',hostname:host,pathname:'/en/1_RobotModelSelect/internal/private',search:'?secret=yes'}};
         window.self=window; window.top=embedded ? {} : window;
         const context = {window,document:{},URLSearchParams,crypto,sessionStorage:{getItem:()=>null,setItem(){}},
             fetch:(url, options) => { calls.push([url, options]); return Promise.resolve(); }};
@@ -126,7 +126,7 @@ test('front-end excludes hidden time and releases tab collision with a distinct 
         location:{protocol:'https:',hostname:'inovancerobot.com',pathname:'/vn/',search:''},
         navigator:{locks:{request:async (name,options,callback)=>callback(name.endsWith(tab) ? null : {})}},
         performance:{now:()=>now}, setInterval:f=>{timer=f;return 1;}, clearInterval(){},
-        addEventListener:(name,f)=>pageEvents.push(f)
+        addEventListener:(name,f)=>pageEvents.push([name,f])
     };
     window.self=window.top=window;
     vm.runInNewContext(script,{window,document,URLSearchParams,crypto,
@@ -137,7 +137,14 @@ test('front-end excludes hidden time and releases tab collision with a distinct 
     now=15000; document.visibilityState='hidden'; events.get('visibilitychange')();
     now=95000; timer();
     now=100000; document.visibilityState='visible'; events.get('visibilitychange')();
-    now=107000; pageEvents.forEach(f=>f());
+    now=107000; pageEvents.filter(([name])=>name==='pagehide').forEach(([,f])=>f({persisted:true}));
     await new Promise(resolve => setImmediate(resolve));
     assert.deepEqual(calls.slice(1).map(x=>[x.hit,x.ms]), [[calls[0].hit,15000],[calls[0].hit,22000]]);
+    const shown = pageEvents.find(([name])=>name==='pageshow')[1];
+    shown({persisted:false});
+    assert.equal(calls.length,3);
+    shown({persisted:true});
+    assert.equal(calls.length,4);
+    assert.equal(calls[3].tab,calls[0].tab);
+    assert.notEqual(calls[3].hit,calls[0].hit);
 });

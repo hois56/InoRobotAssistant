@@ -109,4 +109,3 @@ rows.sort((a,b)=>a.url.localeCompare(b.url)||a.page-b.page);
 await fs.writeFile('corpus-rows.json',JSON.stringify(rows));
 await fs.writeFile('corpus-audit.json',JSON.stringify({html:processed.size,files:list.length,checked,skips},null,2));
 console.log('Completed',rows.length,'rows',checked.length,'files',skips.length,'exceptions');
-
