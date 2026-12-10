@@ -7,6 +7,39 @@
     const catalogPath = '/1_RobotModelSelect/';
     const routePrefix = catalogPath + 'models/';
     const scaraCleanClass = 'ISO Class 4';
+    // Ratings: Robot Selection Guide EN A04, PDF pp. 11–19;
+    // clean-model exceptions use the SCARA manipulator guides (S4/S7/S10 pp. 23, 85, 139; S25/S35 pp. 25, 27).
+    // Do not infer a rating for a model not identified in these tables.
+    const ratedScaraPayload = Object.freeze({
+        'IR-TS4-35Z15S-INT': 2,
+        'IR-TS5-55Z15S-INT': 2,
+        'IR-S4-40Z15S-INT': 2,
+        'IR-S4-40Z12C-INT': 2,
+        'IR-S7-50Z20S-INT': 3,
+        'IR-S7-50Z17C-INT': 3,
+        'IR-S7-60Z20S-INT': 3,
+        'IR-S7-60Z17C-INT': 3,
+        'IR-S7-70Z20S-INT': 3,
+        'IR-S7-70Z17C-INT': 3,
+        'IR-S10-60Z20S-INT': 5,
+        'IR-S10-60Z17C-INT': 5,
+        'IR-S10-70Z20S-INT': 5,
+        'IR-S10-70Z17C-INT': 5,
+        'IR-S10-80Z20S-INT': 5,
+        'IR-S10-80Z17C-INT': 5,
+        'IR-S25-80Z42S-INT': 10,
+        'IR-S25-100Z42S-INT': 10,
+        'IR-S25-120Z42S-INT': 10,
+        'IR-S35-80Z42S-INT': 20,
+        'IR-S35-100Z42S-INT': 20,
+        'IR-S35-120Z42S-INT': 20,
+        'IR-S25-80Z36C-INT': 10,
+        'IR-S25-100Z36C-INT': 10,
+        'IR-S35-80Z35C-INT': 20,
+        'IR-S35-100Z35C-INT': 20,
+        'IR-S60-120Z40S-INT': 30,
+        'IR-GS60-120Z40S-INT': 30,
+    });
 
     function escapeHtml(value) {
         return String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[ch]));
@@ -102,9 +135,19 @@
         return text.endsWith(unit) ? text : `${text} ${unit}`;
     }
 
+    function payloadSpecs(product, translate = value => value) {
+        const scara = product.specs.Type === 'SCARA';
+        const max = formatSpecWithUnit(product.specs['Payload(kg)'], 'kg');
+        if (!scara) return [[translate('가반 하중'), max]];
+        const rated = ratedScaraPayload[product.id];
+        const rows = [[translate('최대 가반하중'), max]];
+        if (rated !== undefined) rows.push([translate('정격 가반하중'), formatSpecWithUnit(rated, 'kg')]);
+        return rows;
+    }
+
     function wristTorqueSpecs(product, translate = value => value) {
-        // SCARA manuals list J4 load inertia separately from base reaction and fastener torques.
-        const axes = product.specs.Type === 'SCARA' ? ['J4'] : ['J4', 'J5', 'J6'];
+        if (product.specs.Type === 'SCARA') return [];
+        const axes = ['J4', 'J5', 'J6'];
         return axes.map(axis => {
             const value = product.detailSpecs?.[`Allowed wrist torque ${axis} (N·m)`];
             const torque = formatSpecWithUnit(value, 'N·m');
@@ -112,7 +155,7 @@
         });
     }
 
-    function scaraComparisonHtml(variants, translate) {
+    function scaraComparisonHtml(variants, translate, showRatedByVariant) {
         const cell = (variant, text, heading = false) => {
             const value = escapeHtml(text);
             if (variants.length === 1) return value;
@@ -125,6 +168,7 @@
             return `<tr><th scope="row">${escapeHtml(translate(label))}</th>${values.join('')}</tr>`;
         };
         return `<table class="scara-comparison"><thead><tr><th scope="col">${escapeHtml(translate('사양'))}</th>${headers.join('')}</tr></thead><tbody>` +
+            (showRatedByVariant ? row('정격 가반하중', 'kg', variant => ratedScaraPayload[variant.id]) : '') +
             row('Z축 길이', 'mm', variant => variant.specs['Z axis Length(mm)']) +
             row('표준 사이클 시간', 's', variant => variant.detailSpecs?.['Standard cycle time (s)']) + '</tbody></table>';
     }
@@ -133,13 +177,17 @@
         const specs = product.specs;
         const paired = variants.length > 1;
         const row = (label, value) => `<div class="spec-row"><span>${escapeHtml(label)}</span><span class="spec-value">${escapeHtml(value || '-')}</span></div>`;
-        const rows = [
-            row(translate('가반 하중 (kg)'), specs['Payload(kg)']),
-            row(translate('리치 (mm)'), specs['Manipulator Length(mm)'])
-        ];
+        const rows = [];
         if (specs.Type === 'SCARA') {
-            rows.push(scaraComparisonHtml(variants, translate));
+            const rates = variants.map(variant => ratedScaraPayload[variant.id]);
+            const showRatedByVariant = variants.length > 1 && rates.some(rate => rate !== rates[0]);
+            const payload = payloadSpecs(product, translate);
+            rows.push(...(showRatedByVariant ? payload.slice(0, 1) : payload).map(([label, value]) => row(label, value)));
+            rows.push(row(translate('리치 (mm)'), specs['Manipulator Length(mm)']));
+            rows.push(scaraComparisonHtml(variants, translate, showRatedByVariant));
         } else {
+            rows.push(row(translate('가반 하중 (kg)'), specs['Payload(kg)']));
+            rows.push(row(translate('리치 (mm)'), specs['Manipulator Length(mm)']));
             const wrist = specs['Hollow Wrist'];
             const wristLabel = {Yes: '중공형', No: '비중공형'}[wrist] || wrist || '-';
             rows.push(row(translate('중공형'), translate(wristLabel)));
@@ -156,5 +204,5 @@
     }
 
     return Object.freeze({catalogPath, routePrefix, modelPath, productFromUrl, displayName, imagePath, isHiddenProduct,
-        scaraCleanClass, escapeHtml, subtype, groupCatalogProducts, catalogCardHtml, formatSpecWithUnit, wristTorqueSpecs});
+        scaraCleanClass, escapeHtml, subtype, groupCatalogProducts, catalogCardHtml, formatSpecWithUnit, payloadSpecs, wristTorqueSpecs});
 });

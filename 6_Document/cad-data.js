@@ -1,4 +1,4 @@
-// Customer CAD downloads from 1_RobotModelSelect/Robot_CAD.
+// Customer CAD downloads from 6_Document/Robot_CAD.
 // Keep DWG/DXF/STEP downloads and product variants in sync; omit renderer-only OBJ/MTL files.
 window.InoRobotDocumentCadData = [
     {
@@ -75,112 +75,176 @@ window.InoRobotDocumentCadData = [
     },
     {
         group: "scara",
-        model: "IR-GS60-120",
-        folder: "SCARA/IR-GS60-120",
-        files: ["IR-GS60-120Z40S-INT_2D.dwg", "IR-GS60-120Z40S-INT_3D.stp"]
-    },
-    {
-        group: "scara",
-        model: "IR-S10-60",
-        folder: "SCARA/IR-S10-60",
-        files: ["IR-S10-60Z20S-INT_2D.dwg", "IR-S10-60Z20S-INT_3D.stp"]
-    },
-    {
-        group: "scara",
-        model: "IR-S10-70",
-        folder: "SCARA/IR-S10-70",
-        files: ["IR-S10-70Z20S-INT_2D.dwg", "IR-S10-70Z20S-INT_3D.stp"]
-    },
-    {
-        group: "scara",
-        model: "IR-S10-80",
-        folder: "SCARA/IR-S10-80",
-        files: ["IR-S10-80Z20S-INT_2D.dwg", "IR-S10-80Z20S-INT_3D.stp"]
-    },
-    {
-        group: "scara",
-        model: "IR-S25-100",
-        folder: "SCARA/IR-S25-100",
-        files: [
-            "IR-S25-100Z42S_2D.dwg",
-            "IR-S25-100Z42S_3D.stp"
-        ]
-    },
-    {
-        group: "scara",
-        model: "IR-S25-120",
-        folder: "SCARA/IR-S25-120",
-        files: ["IR-S25-120Z42S-INT_2D.dwg", "IR-S25-120Z42S-INT_3D.stp"]
-    },
-    {
-        group: "scara",
-        model: "IR-S25-80",
-        folder: "SCARA/IR-S25-80",
-        files: [
-            "IR-S25-80Z42S_2D.dwg",
-            "IR-S25-80Z42S_3D.stp"
-        ]
-    },
-    {
-        group: "scara",
-        model: "IR-S35-100",
-        folder: "SCARA/IR-S35-100",
-        files: ["IR-S35-100Z42S-INT_2D.dwg", "IR-S35-100Z42S-INT_3D.stp"]
-    },
-    {
-        group: "scara",
-        model: "IR-S35-120",
-        folder: "SCARA/IR-S35-120",
-        files: ["IR-S35-120Z42S-INT_2D.dwg", "IR-S35-120Z42S-INT_3D.stp"]
-    },
-    {
-        group: "scara",
-        model: "IR-S35-80",
-        folder: "SCARA/IR-S35-80",
-        files: ["IR-S35-80Z42S-INT_2D.dwg", "IR-S35-80Z42S-INT_3D.stp"]
-    },
-    {
-        group: "scara",
-        model: "IR-S4-40",
+        model: "IR-S4-40Z15S-INT",
+        fit: "standard", payload: 4, reach: 400,
         folder: "SCARA/IR-S4-40",
         files: ["IR-S4-40Z15S-INT_2D.dwg", "IR-S4-40Z15S-INT_3D.stp"]
     },
     {
         group: "scara",
-        model: "IR-S60-120",
-        folder: "SCARA/IR-S60-120",
-        files: ["IR-S60-120Z40S-INT_2D.dwg", "IR-S60-120Z40S-INT_3D.stp"]
+        model: "IR-S4-40Z12C-INT",
+        fit: "clean", payload: 4, reach: 400,
+        folder: "SCARA/IR-S4-40",
+        date: "2026-12-03",
+        files: [{ name: "IR-S4-40Z12C3-WX_2D_EN.dwg", folder: "SCARA/IR-S4-40" }, "IR-S4-40Z12C-INT_3D.stp"]
     },
     {
         group: "scara",
-        model: "IR-S7-50",
+        model: "IR-S7-50Z20S-INT",
+        fit: "standard", payload: 7, reach: 500,
         folder: "SCARA/IR-S7-50",
         files: ["IR-S7-50Z20S-INT_2D.dwg", "IR-S7-50Z20S-INT_3D.stp"]
     },
     {
         group: "scara",
-        model: "IR-S7-60",
-        folder: "SCARA/IR-S7-60",
-        files: [
-            "IR-S7-60Z20S-INT_2D.dwg",
-            "IR-S7-60Z20S-INT_3D.stp"
-        ]
+        model: "IR-S7-50Z17C-INT",
+        fit: "clean", payload: 7, reach: 500,
+        folder: "SCARA/IR-S7-50",
+        date: "2026-12-03",
+        files: [{ name: "IR-S7-xxZ17C3-WX_2D_EN.dwg", folder: "SCARA/IR-S7-Clean" }, "IR-S7-50Z17C-INT_3D.stp"]
     },
     {
         group: "scara",
-        model: "IR-S7-70",
+        model: "IR-S7-60Z20S-INT",
+        fit: "standard", payload: 7, reach: 600,
+        folder: "SCARA/IR-S7-60",
+        files: ["IR-S7-60Z20S-INT_2D.dwg", "IR-S7-60Z20S-INT_3D.stp"]
+    },
+    {
+        group: "scara",
+        model: "IR-S7-60Z17C-INT",
+        fit: "clean", payload: 7, reach: 600,
+        folder: "SCARA/IR-S7-60",
+        date: "2026-12-03",
+        files: [{ name: "IR-S7-xxZ17C3-WX_2D_EN.dwg", folder: "SCARA/IR-S7-Clean" }, "IR-S7-60Z17C-INT_3D.stp"]
+    },
+    {
+        group: "scara",
+        model: "IR-S7-70Z20S-INT",
+        fit: "standard", payload: 7, reach: 700,
         folder: "SCARA/IR-S7-70",
         files: ["IR-S7-70Z20S-INT_2D.dwg", "IR-S7-70Z20S-INT_3D.stp"]
     },
     {
         group: "scara",
-        model: "IR-TS4-35",
+        model: "IR-S7-70Z17C-INT",
+        fit: "clean", payload: 7, reach: 700,
+        folder: "SCARA/IR-S7-70",
+        date: "2026-12-03",
+        files: [{ name: "IR-S7-xxZ17C3-WX_2D_EN.dwg", folder: "SCARA/IR-S7-Clean" }, "IR-S7-70Z17C-INT_3D.stp"]
+    },
+    {
+        group: "scara",
+        model: "IR-S10-60Z20S-INT",
+        fit: "standard", payload: 10, reach: 600,
+        folder: "SCARA/IR-S10-60",
+        files: ["IR-S10-60Z20S-INT_2D.dwg", "IR-S10-60Z20S-INT_3D.stp"]
+    },
+    {
+        group: "scara",
+        model: "IR-S10-60Z17C-INT",
+        fit: "clean", payload: 10, reach: 600,
+        folder: "SCARA/IR-S10-60",
+        date: "2026-12-03",
+        files: [{ name: "IR-S10-xxZ17C3-WX_2D_EN.dwg", folder: "SCARA/IR-S10-Clean" }, "IR-S10-60Z17C-INT_3D.stp"]
+    },
+    {
+        group: "scara",
+        model: "IR-S10-70Z20S-INT",
+        fit: "standard", payload: 10, reach: 700,
+        folder: "SCARA/IR-S10-70",
+        files: ["IR-S10-70Z20S-INT_2D.dwg", "IR-S10-70Z20S-INT_3D.stp"]
+    },
+    {
+        group: "scara",
+        model: "IR-S10-70Z17C-INT",
+        fit: "clean", payload: 10, reach: 700,
+        folder: "SCARA/IR-S10-70",
+        date: "2026-12-03",
+        files: [{ name: "IR-S10-xxZ17C3-WX_2D_EN.dwg", folder: "SCARA/IR-S10-Clean" }, "IR-S10-70Z17C-INT_3D.stp"]
+    },
+    {
+        group: "scara",
+        model: "IR-S10-80Z20S-INT",
+        fit: "standard", payload: 10, reach: 800,
+        folder: "SCARA/IR-S10-80",
+        files: ["IR-S10-80Z20S-INT_2D.dwg", "IR-S10-80Z20S-INT_3D.stp"]
+    },
+    {
+        group: "scara",
+        model: "IR-S10-80Z17C-INT",
+        fit: "clean", payload: 10, reach: 800,
+        folder: "SCARA/IR-S10-80",
+        date: "2026-12-03",
+        files: [{ name: "IR-S10-xxZ17C3-WX_2D_EN.dwg", folder: "SCARA/IR-S10-Clean" }, "IR-S10-80Z17C-INT_3D.stp"]
+    },
+    {
+        group: "scara",
+        model: "IR-S25-80Z42S-INT",
+        fit: "standard", payload: 25, reach: 800,
+        folder: "SCARA/IR-S25-80",
+        files: ["IR-S25-80Z42S_2D.dwg", "IR-S25-80Z42S_3D.stp"]
+    },
+    {
+        group: "scara",
+        model: "IR-S25-100Z42S-INT",
+        fit: "standard", payload: 25, reach: 1000,
+        folder: "SCARA/IR-S25-100",
+        files: ["IR-S25-100Z42S_2D.dwg", "IR-S25-100Z42S_3D.stp"]
+    },
+    {
+        group: "scara",
+        model: "IR-S25-120Z42S-INT",
+        fit: "standard", payload: 25, reach: 1200,
+        folder: "SCARA/IR-S25-120",
+        files: ["IR-S25-120Z42S-INT_2D.dwg", "IR-S25-120Z42S-INT_3D.stp"]
+    },
+    {
+        group: "scara",
+        model: "IR-S35-80Z42S-INT",
+        fit: "standard", payload: 35, reach: 800,
+        folder: "SCARA/IR-S35-80",
+        files: ["IR-S35-80Z42S-INT_2D.dwg", "IR-S35-80Z42S-INT_3D.stp"]
+    },
+    {
+        group: "scara",
+        model: "IR-S35-100Z42S-INT",
+        fit: "standard", payload: 35, reach: 1000,
+        folder: "SCARA/IR-S35-100",
+        files: ["IR-S35-100Z42S-INT_2D.dwg", "IR-S35-100Z42S-INT_3D.stp"]
+    },
+    {
+        group: "scara",
+        model: "IR-S35-120Z42S-INT",
+        fit: "standard", payload: 35, reach: 1200,
+        folder: "SCARA/IR-S35-120",
+        files: ["IR-S35-120Z42S-INT_2D.dwg", "IR-S35-120Z42S-INT_3D.stp"]
+    },
+    {
+        group: "scara",
+        model: "IR-GS60-120Z40S-INT",
+        fit: "standard", payload: 60, reach: 1200,
+        folder: "SCARA/IR-GS60-120",
+        files: ["IR-GS60-120Z40S-INT_2D.dwg", "IR-GS60-120Z40S-INT_3D.stp"]
+    },
+    {
+        group: "scara",
+        model: "IR-S60-120Z40S-INT",
+        fit: "standard", payload: 60, reach: 1200,
+        folder: "SCARA/IR-S60-120",
+        files: ["IR-S60-120Z40S-INT_2D.dwg", "IR-S60-120Z40S-INT_3D.stp"]
+    },
+    {
+        group: "scara",
+        model: "IR-TS4-35Z15S-INT",
+        fit: "ceiling", payload: 4, reach: 350,
         folder: "SCARA/IR-TS4-35",
         files: ["IR-TS4-35Z15S-INT_2D.dwg", "IR-TS4-35Z15S-INT_3D.stp"]
     },
     {
         group: "scara",
-        model: "IR-TS5-55",
+        model: "IR-TS5-55Z15S-INT",
+        fit: "ceiling", payload: 5, reach: 550,
         folder: "SCARA/IR-TS5-55",
         files: ["IR-TS5-55Z15S-INT_2D.dwg", "IR-TS5-55Z15S-INT_3D.stp"]
     },

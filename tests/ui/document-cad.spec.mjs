@@ -10,7 +10,7 @@ function cadRows(page,model){
 
 test('S7-60은 기본형 DWG·STEP 다운로드 한 세트만 표시한다',async({page})=>{
     await openDocuments(page);
-    const row=cadRows(page,'IR-S7-60');
+    const row=cadRows(page,'IR-S7-60Z20S-INT');
     await expect(row).toHaveCount(1);
     await expect(row.locator('button')).toHaveCount(2);
     await expect(row.locator('button').nth(0)).toHaveAttribute('title','IR-S7-60Z20S-INT_2D.dwg');
@@ -42,7 +42,7 @@ test('TP200은 보호 커버 유무로 행을 나누고 각 사양의 CAD를 연
             await expect(button).toHaveAttribute('title',file);
             await button.click();
             expect(await page.evaluate(()=>window.__cadDownloads.at(-1))).toEqual({
-                href:'../1_RobotModelSelect/Robot_CAD/IR-TP-200/'+file,name:file
+                href:'Robot_CAD/IR-TP-200/'+file,name:file
             });
         }
     }
@@ -107,4 +107,77 @@ test('하드웨어 전체 모델은 해당 분류의 매뉴얼만 모으고 CAD�
     await expect(cadCodes).toHaveCount(0);
     await expect(page.locator('#manualCountValue')).toHaveText(String(allManualIds.length));
     await expect(page.locator('.filter-btn[aria-pressed="true"]')).toHaveCount(1);
+});
+
+test('SCARA CAD는 추가 필터 없이 전체 형번과 유형·가반하중·리치를 표시한다',async({page})=>{
+    await openDocuments(page);
+    await page.locator('#filterToggleCad').click();
+    await page.locator('#cadFilters [data-cad="scara"]').click();
+    await expect(page.locator('#filterPanelCad select')).toHaveCount(0);
+    await expect(page.locator('#manualCountValue')).toHaveText('24');
+    const tags=page.locator('#manualList .manual-tag');
+    await expect(tags.filter({hasText:/^일반형$/})).toHaveCount(15);
+    await expect(tags.filter({hasText:/^클린형$/})).toHaveCount(7);
+    await expect(tags.filter({hasText:/^천장형$/})).toHaveCount(2);
+
+    const clean=cadRows(page,'IR-S7-60Z17C-INT');
+    const standard=cadRows(page,'IR-S7-60Z20S-INT');
+    await expect(clean.locator('.manual-extra')).toHaveText('7 kg · 600 mm');
+    await expect(standard.locator('.manual-extra')).toHaveText('7 kg · 600 mm');
+    await page.locator('#inorobot-language-select').selectOption('en');
+    await expect(clean.locator('.manual-tag')).toHaveText('Cleanroom SCARA');
+    await expect(standard.locator('.manual-tag')).toHaveText('Standard SCARA');
+    await expect(tags.filter({hasText:/^Ceiling-mounted SCARA$/})).toHaveCount(2);
+
+    await page.locator('#manualSearch').fill('IR-S7-60');
+    await expect(page.locator('#manualCountValue')).toHaveText('2');
+    await expect(clean).toBeVisible();
+    await expect(standard).toBeVisible();
+    await page.locator('#manualSearch').clear();
+    await page.locator('#cadFilters [data-cad="6axis"]').click();
+    await expect(clean).toHaveCount(0);
+    await page.locator('#cadFilters [data-cad="scara"]').click();
+    await expect(page.locator('#manualCountValue')).toHaveText('24');
+    await page.setViewportSize({width:360,height:800});
+    expect(await page.locator('.document-sidebar').evaluate(el=>el.scrollWidth-el.clientWidth)).toBe(0);
+});
+
+test('클린형 7개 형번의 STEP과 동일 계열 공용 DWG가 올바른 다운로드 경로를 제공한다',async({page,request})=>{
+    await openDocuments(page);
+    await page.locator('#filterToggleCad').click();
+    await page.locator('#cadFilters [data-cad="scara"]').click();
+    await page.evaluate(()=>{
+        window.__cleanDownloads=[];
+        HTMLAnchorElement.prototype.click=function(){
+            if(this.hasAttribute('download'))window.__cleanDownloads.push([this.getAttribute('href'),this.download]);
+        };
+    });
+    const canDownload=[
+        ['IR-S4-40Z12C-INT','IR-S4-40','IR-S4-40','IR-S4-40Z12C3-WX_2D_EN.dwg'],
+        ['IR-S7-50Z17C-INT','IR-S7-50','IR-S7-Clean','IR-S7-xxZ17C3-WX_2D_EN.dwg'],
+        ['IR-S7-60Z17C-INT','IR-S7-60','IR-S7-Clean','IR-S7-xxZ17C3-WX_2D_EN.dwg'],
+        ['IR-S7-70Z17C-INT','IR-S7-70','IR-S7-Clean','IR-S7-xxZ17C3-WX_2D_EN.dwg'],
+        ['IR-S10-60Z17C-INT','IR-S10-60','IR-S10-Clean','IR-S10-xxZ17C3-WX_2D_EN.dwg'],
+        ['IR-S10-70Z17C-INT','IR-S10-70','IR-S10-Clean','IR-S10-xxZ17C3-WX_2D_EN.dwg'],
+        ['IR-S10-80Z17C-INT','IR-S10-80','IR-S10-Clean','IR-S10-xxZ17C3-WX_2D_EN.dwg']
+    ];
+    const paths=new Map();
+    for(const [model,stepDir,dwgDir,dwg] of canDownload) {
+        const row=cadRows(page,model);
+        const step=model+'_3D.stp';
+        await expect(row.locator('button')).toHaveCount(2);
+        for(const [file,folder] of [[dwg,dwgDir],[step,stepDir]]) {
+            const button=row.locator('button[title="'+file+'"]');
+            await button.click();
+            const path='/6_Document/Robot_CAD/SCARA/'+folder+'/'+file;
+            expect(await page.evaluate(()=>window.__cleanDownloads.at(-1))).toEqual([path.slice('/6_Document/'.length),file]);
+            paths.set(path,file);
+        }
+    }
+    expect(paths.size).toBe(10);
+    for(const path of paths.keys()){
+        const response=await request.head(path);
+        expect(response.ok(),path).toBe(true);
+        expect(Number(response.headers()['content-length']),path).toBeGreaterThan(10000);
+    }
 });

@@ -64,6 +64,8 @@ test('서로 다른 소프트웨어 파일을 내려받아도 파일명과 내�
   const candidates = expectedDownloads.filter(version => !version.isLocked)
     .flatMap(version => version.downloads.map(download => download.path));
   const downloadRoutes = new Map();
+  // Exercise the public link as in a checkout without the optional local ZIP.
+  await page.route('**/5_Software/InoRobotKoreanInstaller/*.zip', route => route.fulfill({ status: 404 }));
   await page.route('https://github.com/hois56/InoRobotAssistant/releases/download/**', async route => {
     const url = new URL(route.request().url());
     const filename = decodeURIComponent(path.posix.basename(url.pathname));

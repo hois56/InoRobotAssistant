@@ -11,7 +11,7 @@ GOOGLE_SHEETS_DATA_START = "Daily!A2"
 
 [triggers]
 # 01:00 UTC = 10:00 KST. The Worker refreshes the previous three KST days.
-crons = ["0 1 * * *"]
+crons = ["0 0 * * *", "0 1 * * *"]
 
 [observability.logs]
 enabled = true
@@ -21,6 +21,15 @@ invocation_logs = true
 binding = "ANALYTICS_DB"
 database_name = "inorobot-analytics"
 database_id = "f05267aa-a3bb-4ba3-ad7b-70ef3975d408"
+
+[[services]]
+binding = "HOME_COUNTER"
+service = "inorobot-visitor-counter"
+
+[[services]]
+binding = "DAILY_IP_REPORTER"
+service = "inorobot-visitor-counter"
+entrypoint = "DailyIpReporter"
 
 # R2 is intentionally not required. The free D1 database stores the daily
 # metrics. /analytics.csv requires the ANALYTICS_CSV_TOKEN Worker secret.

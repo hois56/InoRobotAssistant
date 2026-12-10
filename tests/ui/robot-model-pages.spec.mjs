@@ -39,6 +39,19 @@ test('모델 카드는 고유 주소를 제공하고 뒤로·앞으로·닫기 �
     expect(await page.evaluate(()=>window.__sameModelDocument)).toBe(true);
 });
 
+test('R15H와 R20H의 클린형은 옵션과 사양에서 모두 Class 3으로 표시한다', async ({page}) => {
+    for (const id of ['IR-R15H-145S-K-INT', 'IR-R20H-120S-K-INT']) {
+        await page.goto(modelPath(id) + '?lang=ko');
+        const modal = page.locator('#modal-body');
+        const clean = modal.locator('[name="robotBodyOption"][value="clean"]');
+        await expect(modal.getByText('ISO Class 3', {exact:true})).toBeVisible();
+        await expect(modal.getByRole('row').filter({hasText:'클린 타입'}).last()).toContainText('Class 3');
+        await clean.check();
+        await expect(clean).toBeChecked();
+        await expect(modal.getByText('ISO Class 4', {exact:true})).toHaveCount(0);
+    }
+});
+
 test('6축·SCARA·클린형 주소를 직접 열거나 새로고침해도 해당 모델만 열고 장바구니를 자동 변경하지 않는다',async({page})=>{
     for(const id of ['IR-R4H-54S-INT','IR-S7-60Z20S-INT','IR-S25-100Z36C-INT']){
         await page.goto(modelPath(id));
@@ -57,6 +70,29 @@ test('6축·SCARA·클린형 주소를 직접 열거나 새로고침해도 해�
     }
 });
 
+for (const [model, folder, drawing] of [
+    ['IR-R16-210S-INT', 'IR-R16-210', 'IR-R16-210S-INT_2D.dwg'],
+    ['IR-R25-178S-INT', 'IR-R25-178', 'IR-R25-178S-INT_2D_CN.dwg']
+]) {
+    test(`${model} CAD ZIP은 문서 폴더의 로봇 도면과 컨트롤러를 받는다`, async ({page}) => {
+        await page.goto(modelPath(model));
+        const root = '/6_Document/Robot_CAD/';
+        const files = [
+            `6-axis/${folder}/${drawing}`,
+            `6-axis/${folder}/${model}_3D.stp`,
+            'Controller/IRCB501-6-axis-Highprotection/IRCB501-6-axis-Highprotection.dwg',
+            'Controller/IRCB501-6-axis-Highprotection/IRCB501-6-axis-Highprotection.stp'
+        ];
+        const responses = files.map(file => page.waitForResponse(response =>
+            new URL(response.url()).pathname === root + file && response.ok()));
+        const download = page.waitForEvent('download');
+        await page.locator('#download-cad-btn').click();
+        const [zip] = await Promise.all([download, ...responses]);
+        expect(zip.suggestedFilename()).toBe(`Inovance_CAD_${model}.zip`);
+        expect(await zip.failure()).toBeNull();
+    });
+}
+
 test('SCARA 카드는 두 형식의 Z축 길이와 사이클 시간을 열로 비교하고 선택한 형번의 사양을 사용한다', async ({page}) => {
     const standard = 'IR-S4-40Z15S-INT';
     const clean = 'IR-S4-40Z12C-INT';
@@ -64,6 +100,9 @@ test('SCARA 카드는 두 형식의 Z축 길이와 사이클 시간을 열로 �
     await page.locator('button[data-option-id="SCARA"]').click();
     await expect(page.locator('#product-container .product-card')).toHaveCount(17);
     const card = modelCard(page, standard);
+    await expect(page.locator('.filter-row[data-filter-id="Payload(kg)"] .filter-label')).toHaveText('최대 가반하중 (kg)');
+    await expect(card.locator('.spec-row').filter({hasText:'최대 가반하중'})).toContainText('4 kg');
+    await expect(card.locator('.spec-row').filter({hasText:'정격 가반하중'})).toContainText('2 kg');
     await expectScaraColumns(card, ['일반형','클린형'], ['150 mm','120 mm'], ['0.342 s','0.352 s']);
     await card.click();
 
@@ -83,7 +122,10 @@ test('SCARA 카드는 두 형식의 Z축 길이와 사이클 시간을 열로 �
     await expect(page.locator('#modal-title')).toContainText(clean);
     await expect(page.locator('#modal-model-name')).toHaveText(clean);
     await expect(spec('클린 타입')).toContainText('ISO Class 4');
-    await expect(spec('허용 토크 (J4)')).toContainText('사양표 미기재');
+    await expect(spec('최대 가반하중')).toContainText('4 kg');
+    await expect(spec('정격 가반하중')).toContainText('2 kg');
+    await expect(spec('허용 토크 (J4)')).toHaveCount(0);
+    await expect(spec('허용 관성모멘트 (J4)')).toHaveCount(1);
     await expect(spec('Z축 길이')).toContainText('120 mm');
     await expect(spec('표준 사이클 시간')).toContainText('0.352 s');
     await expect(spec('J3 사양')).toContainText('120 mm');
@@ -157,13 +199,22 @@ test('기존 model 매개변수도 지원하고 잘못된 모델·숨겨진 모�
     expect(new URL(page.url()).pathname).toBe(catalog);
 });
 
-test('통계 비콘이 감지하는 경로 변경은 모델을 열 때 한 번이며 언어·옵션 변경에는 중복되지 않는다',async({page})=>{
-    await page.route('https://static.cloudflareinsights.com/beacon.min.js',route=>route.fulfill({
-        contentType:'application/javascript',
-        body:'window.__modelPageViews=[];const originalPush=history.pushState;history.pushState=function(...args){const out=originalPush.apply(this,args);window.__modelPageViews.push(location.pathname);return out;};'
-    }));
+test('로컬 모델 경로 변경은 한 번만 일어나고 운영 통계 비콘은 전송하지 않는다',async({page})=>{
+    const productionAnalyticsRequests=[];
+    await page.route('https://static.cloudflareinsights.com/**',route=>{
+        productionAnalyticsRequests.push(route.request().url());
+        return route.abort();
+    });
+    await page.addInitScript(()=>{
+        window.__modelPageViews=[];
+        const originalPush=history.pushState;
+        history.pushState=function(...args){
+            const out=originalPush.apply(this,args);
+            window.__modelPageViews.push(location.pathname);
+            return out;
+        };
+    });
     await page.goto(catalog);
-    await expect.poll(()=>page.evaluate(()=>Array.isArray(window.__modelPageViews))).toBe(true);
     const id='IR-R15H-145S-K-INT';
     await modelCard(page,id).click();
     await expect(page.locator('#options-modal')).toBeVisible();
@@ -172,7 +223,8 @@ test('통계 비콘이 감지하는 경로 변경은 모델을 열 때 한 번�
     await expect(page).toHaveURL(new RegExp(modelPath(id)+'$'));
     await expect(page.locator('#modal-model-name')).toHaveText(id);
     expect(await page.evaluate(()=>window.__modelPageViews)).toEqual([modelPath(id)]);
-    await expect(page.locator('[data-inorobot-cloudflare-analytics]')).toHaveCount(1);
+    await expect(page.locator('[data-inorobot-cloudflare-analytics]')).toHaveCount(0);
+    expect(productionAnalyticsRequests).toEqual([]);
 });
 
 test('자바스크립트 없이도 모델 링크·사양·개별 제목과 canonical을 제공한다',async({browser})=>{
@@ -190,7 +242,7 @@ test('자바스크립트 없이도 모델 링크·사양·개별 제목과 canon
     await pair.getByRole('link', {name:'0.37 s',exact:true}).click();
     await expect(page.locator('h1')).toContainText('IR-S25-100Z36C-INT');
     await expect(page.locator('.model-static-specs')).toContainText('ISO Class 4');
-    await expect(page.locator('.model-static-specs')).toContainText('사양표 미기재');
+    await expect(page.locator('.model-static-specs')).not.toContainText('허용 토크 (J4)');
     const id='IR-R4H-54S-INT';
     await page.goto(modelPath(id));
     await expect(page.locator('h1')).toContainText(id);

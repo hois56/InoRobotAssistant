@@ -52,6 +52,7 @@ test('모델 목록은 JS 없이도 모든 공개 모델 주소를 링크하고 
         assert.ok(page.resources.some(resource=>resource.label==='하드웨어 매뉴얼'));
         for(const resource of page.resources){
             assert.ok(!resource.path.includes('..'));
+            if (resource.download) assert.ok(resource.path.startsWith('/6_Document/Robot_CAD/'), resource.path);
             assert.ok(fs.existsSync(path.join(root,decodeURIComponent(resource.path.slice(1)))));
         }
     }
@@ -75,14 +76,29 @@ test('모델 주소 해석은 실제 공개 ID만 허용하고 잘못된 값은 
     assert.throws(()=>routes.modelPath('../outside'));
 });
 
-test('정적 사양에 모델별 손목 허용 토크와 미기재 여부를 표시한다',()=>{
+test('정적 사양은 6축 손목 허용 토크를 유지하고 SCARA는 표시하지 않는다',()=>{
     const page = id => generated.pages.find(page => page.id === id).html;
     for (const [id, values] of [['IR-R4H-54S-INT',['8.86','8.86','4.9']], ['IR-R25-178S-INT',['50','50','30']]]) {
         values.forEach((value,i) => assert.ok(page(id).includes('<dt>허용 토크 (J'+(4+i)+')</dt><dd>'+value+' N·m</dd>')));
     }
     for (const id of ['IR-S4-40Z15S-INT','IR-S4-40Z12C-INT','IR-TS5-55Z15S-INT']) {
-        assert.ok(page(id).includes('<dt>허용 토크 (J4)</dt><dd>사양표 미기재</dd>'));
+        assert.ok(!page(id).includes('<dt>허용 토크 (J4)</dt>'));
     }
+});
+
+test('SCARA 정격 및 최대 가반하중이 정적 상세와 구조화 데이터에 각각 표시된다', () => {
+    for (const [id, rated, max] of [
+        ['IR-S4-40Z15S-INT', 2, 4], ['IR-S4-40Z12C-INT', 2, 4],
+        ['IR-S7-60Z20S-INT', 3, 7], ['IR-S10-70Z20S-INT', 5, 10],
+        ['IR-S25-100Z36C-INT', 10, 25], ['IR-S35-100Z35C-INT', 20, 35],
+        ['IR-S60-120Z40S-INT', 30, 60], ['IR-TS5-55Z15S-INT', 2, 5]
+    ]) {
+        const html = generated.pages.find(page => page.id === id).html;
+        assert.ok(html.includes('<dt>최대 가반하중</dt><dd>'+max+' kg</dd>'), id);
+        assert.ok(html.includes('<dt>정격 가반하중</dt><dd>'+rated+' kg</dd>'), id);
+        assert.ok(html.includes('"name":"정격 가반하중","value":"'+rated+' kg"'), id);
+    }
+    assert.ok(!generated.pages.find(page => page.id === 'IR-R4H-54S-INT').html.includes('<dt>정격 가반하중</dt>'));
 });
 
 test('반복 생성해도 목록과 상세 페이지의 내용이 바뀌지 않으며 사이트맵에 모든 실제 주소를 포함한다',()=>{

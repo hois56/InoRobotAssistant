@@ -47,6 +47,7 @@ const subpageSeoDefinitions = [
     { file: '4_ProjectGenerator/index.html', route: '/4_ProjectGenerator/', pageKey: 'projectGenerator' },
     { file: '5_Software/index.html', route: '/5_Software/', pageKey: 'software' },
     { file: '6_Document/index.html', route: '/6_Document/', pageKey: 'manual' },
+    { file: 'Edu_Vedio/index.html', route: '/Edu_Vedio/', pageKey: 'videoGuides' },
     { file: '7_DebuggingTool/index.html', route: '/7_DebuggingTool/', pageKey: 'debugging' },
     { file: '7_DebuggingTool/ZeroCalibration/index.html', route: '/7_DebuggingTool/ZeroCalibration/', pageKey: 'zeroCalibration' }
 ];

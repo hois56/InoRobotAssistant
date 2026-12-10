@@ -70,6 +70,9 @@
     <link rel="stylesheet" href="/shared/astryx-theme.css?v=20261120-headings">
     <link rel="stylesheet" href="/0_Home/home.css?v=20261120-headings">
     <link rel="stylesheet" href="/0_Home/site-card-history.css?v=20261121-font">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600;700;800&amp;display=swap">
+    <link rel="stylesheet" href="/0_Home/robot-chat.css?v=6">
+    <script src="/0_Home/robot-chat.js?v=9" defer></script>
 </head>
 
 <body data-design-page="home">
@@ -228,13 +231,17 @@
                             <button type="button" class="history-button" data-history-card="debuggingTool" aria-label="Debugging Tool 버전 기록 보기">버전 기록</button>
                         </div>
                     </article>
-                    <article class="tool-card">
-                        <a id="motion-card" href="/Servo/" class="tool-link" aria-labelledby="motion-card-title">
-                            <span class="tool-icon" aria-hidden="true"><svg viewBox="0 0 24 24" data-lucide="activity"><path d="M2 12h5l3-8 4 16 3-8h5"/></svg></span>
+                    <article class="tool-card" data-groups="resources">
+                        <a href="/Edu_Vedio/" class="tool-link" aria-labelledby="tool-videos">
+                            <span class="tool-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m10 8 6 4-6 4z"/></svg></span>
                             <span class="open-arrow" aria-hidden="true">↗</span>
-                            <h2 id="motion-card-title">Servo System Solution</h2>
-                            <p>서보의 PC 기반 Ethernet 모션 제어 구성과 주요 사양을 확인하세요.</p>
+                            <h2 id="tool-videos">동영상 가이드</h2>
+                            <p>스카라 로봇의 설치 및 배선, 볼 스플라인 스크류 유지보수 절차를 영상으로 확인하세요.</p>
                         </a>
+                        <div class="tool-meta">
+                            <span data-site-card-version="videoGuides">Ver</span>
+                            <button type="button" class="history-button" data-history-card="videoGuides" aria-labelledby="tool-videos video-guides-history-label"><span id="video-guides-history-label">버전 기록</span></button>
+                        </div>
                     </article>
                 </div>
             </div>
@@ -306,7 +313,7 @@
     <script src="/0_Home/site-card-versions.js?v=20260728-1"></script>
     <script src="/0_Home/site-card-history-data.js?v=20260730-2"></script>
     <script src="/0_Home/site-card-history.js?v=20261119-rust"></script>
-    <script src="/0_Home/tool-guide.js?v=20261117-guide-2"></script>
+    <script src="/0_Home/tool-guide.js?v=20261203-cart-export"></script>
     <script>
         // Keep the main-site card versions in one place.
         const siteCardVersions = window.SITE_CARD_VERSIONS || {};

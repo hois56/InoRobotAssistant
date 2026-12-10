@@ -7,13 +7,13 @@
     <meta name="description" content="InoRobot Assistant 개인정보처리방침">
     <meta name="referrer" content="strict-origin-when-cross-origin">
     <meta http-equiv="Content-Security-Policy"
-        content="default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; connect-src 'self' https://cloudflareinsights.com https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; base-uri 'self'; form-action 'self'">
+        content="default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; connect-src 'self' https://cloudflareinsights.com https://static.cloudflareinsights.com https://inorobot-visitor-counter.hois56.workers.dev; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; base-uri 'self'; form-action 'self'">
     <link rel="canonical" href="https://inovancerobot.com/privacy/">
     <link rel="stylesheet" href="/Language/runtime/i18n.css?v=20261121-header-font">
     <title>개인정보처리방침 | InoRobot Assistant</title>
     <script src="/analytics-config.js"></script>
     <script src="/analytics.js" defer></script>
-    <script src="/Language/runtime/locales-data.js?v=d801e3646157"></script>
+    <script src="/Language/runtime/locales-data.js?v=8f1a39c7dfd8"></script>
     <script src="/Language/runtime/i18n.js"></script>
     <style>
         :root {
@@ -79,7 +79,7 @@
 
         <p data-i18n="pages.privacy.intro">INOVANCE Robot Assistant(이하 “사이트”)는 방문자의 개인정보를 중요하게 생각합니다. 이 방침은 사이트가 어떤 정보를 어떤 목적으로 처리하는지 설명합니다.</p>
 
-        <div class="notice" data-i18n="pages.privacy.notice">사이트는 회원가입, 로그인, 결제 또는 문의 입력폼을 제공하지 않습니다. 방문자의 이름, 전화번호, 이메일 주소와 같은 정보를 사이트에서 직접 입력받아 저장하지 않습니다.</div>
+        <div class="notice" data-i18n="pages.privacy.notice">사이트는 회원가입, 로그인 또는 결제 기능을 제공하지 않습니다. AI 챗봇을 사용할 때는 이름, 전화번호, 이메일 주소, 고객사 정보 등 개인정보나 기밀정보를 입력하지 마세요.</div>
 
         <h2 data-i18n="pages.privacy.operatorHeading">1. 운영자 및 문의</h2>
         <p>
@@ -94,10 +94,16 @@
         <p data-i18n="pages.privacy.analyticsParagraph2">분석 기능은 쿠키, localStorage, sessionStorage 또는 IndexedDB를 사용하지 않도록 구성됩니다. Cloudflare는 분석 비콘 처리 과정에서 전달되는 IP 주소를 가까운 데이터센터에서 폐기하고 핵심 데이터베이스나 로그에 저장하지 않는다고 안내합니다.</p>
 
         <h3 data-i18n="pages.privacy.visitorCountHeading">나. 누적 방문자 수</h3>
-        <p data-i18n="pages.privacy.visitorCountParagraph">홈페이지에 표시되는 기존 누적 방문자 수를 유지하기 위해 Cloudflare Worker와 SQLite 기반 Durable Object를 사용합니다. Worker는 IP 주소, 브라우저 정보(User-Agent), 언어 정보를 비밀키 기반 HMAC-SHA-256으로 변환하며 원본 값은 저장하지 않습니다. 방문자 조합 해시와 IP 기반 해시는 5분 동안 중복 방문 확인과 과도한 반복 요청 제한에 사용되고, 유효기간이 지난 행은 이후 요청 처리 중 삭제됩니다. 누적 방문자 수는 숫자 합계로만 저장됩니다. 전환 기간에는 기존 수치를 잃지 않도록 이전 Workers KV의 숫자 합계와 단기 중복 확인값을 일시적으로 대조합니다.</p>
+        <p data-i18n="pages.privacy.visitorCountParagraph">홈페이지에 표시되는 기존 누적 방문자 수를 유지하기 위해 Cloudflare Worker와 SQLite 기반 Durable Object를 사용합니다. Worker는 IP 주소, 브라우저 정보(User-Agent), 언어 정보를 비밀키 기반 HMAC-SHA-256으로 변환하며 원본 값은 저장하지 않습니다. 방문자 조합 해시와 IP 기반 해시는 5분 동안 중복 방문 확인과 과도한 반복 요청 제한에 사용되고, 유효기간이 지난 행은 이후 요청 처리 중 삭제됩니다. 누적 방문자 수는 숫자 합계로만 저장됩니다. 전환 기간에는 기존 수치를 잃지 않도록 이전 Workers KV의 숫자 합계와 단기 중복 확인값을 일시적으로 대조합니다. 방문 통계에는 일별 IP 해시, 페이지 이동 순서, 화면 표시 시간을 사용합니다. 원본 IP와 입력값은 저장하지 않습니다. 서버의 임시 식별값과 동선은 최대 이틀 보관하며, 운영용 Google 시트에는 최근 집계일의 동선을 표시합니다. 시트 수정 기록은 Google의 보관 정책을 따릅니다.</p>
 
         <h3 data-i18n="pages.privacy.externalHeading">다. 외부 리소스 및 파일 다운로드</h3>
         <p data-i18n="pages.privacy.externalParagraph">사이트의 화면·기능·파일 제공을 위해 Google Fonts, cdnjs, unpkg, esm.sh, GitHub 및 Cloudflare Worker 등의 외부 서비스가 사용될 수 있습니다. 브라우저가 해당 리소스를 요청할 때 IP 주소, 브라우저 정보, 요청 URL 등 일반적인 접속 정보가 해당 서비스로 전달될 수 있으며, 각 서비스의 개인정보처리방침과 이용약관이 적용됩니다.</p>
+
+        <h3 data-i18n="pages.privacy.chatHeading">라. AI 챗봇</h3>
+        <p data-i18n="pages.privacy.chatProcessing">AI 챗봇에서 질문을 보내면 답변을 생성하기 위해 질문 내용, 직전 질문(있는 경우), 선택한 언어가 Cloudflare Workers를 거쳐 OpenAI API로 전달됩니다. Cloudflare는 챗봇에 대한 과도한 요청을 제한하기 위해 접속 IP 주소를 처리합니다.</p>
+        <p data-i18n="pages.privacy.chatRetention">사이트는 OpenAI API의 응답 저장 옵션을 끕니다. OpenAI는 명시적으로 동의한 경우를 제외하고 API 데이터를 모델 학습에 사용하지 않습니다. 다만 기본 설정에서는 질문과 답변이 악용 방지 로그에 최대 30일 보관될 수 있으며, 법적 의무나 안전상 필요한 경우 더 오래 보관될 수 있습니다.</p>
+        <p data-i18n="pages.privacy.chatChoice">챗봇은 선택 기능입니다. 질문 전송을 원하지 않으면 챗봇을 사용하지 않고 사이트와 공개 자료를 열람할 수 있습니다.</p>
+        <p><a href="https://developers.openai.com/api/docs/guides/your-data" data-i18n="pages.privacy.chatProviderLink">OpenAI의 API 데이터 처리 안내</a></p>
 
         <h2 data-i18n="pages.privacy.purposeHeading">3. 처리 목적</h2>
         <ul>

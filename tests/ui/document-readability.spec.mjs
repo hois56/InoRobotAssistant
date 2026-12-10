@@ -88,8 +88,10 @@ test('미리보기와 다운로드는 해당 문서를 연결하고 CAD는 2D·3
     const calls = await page.evaluate(() => ({opened: window.__opened, downloads: window.__downloads}));
     expect(calls.opened).toHaveLength(1);
     expect(calls.opened[0][1]).toBe('_blank');
-    expect(decodeURIComponent(calls.opened[0][0])).toContain(title);
-    expect(calls.downloads).toEqual([[calls.opened[0][0], title]]);
+    expect(calls.opened[0][0]).toBe('pdf-preview.html?id=scara_s_guide');
+    expect(calls.downloads).toHaveLength(1);
+    expect(decodeURIComponent(calls.downloads[0][0])).toContain(title);
+    expect(calls.downloads[0][1]).toBe(title);
 
     await page.locator('#filterToggleCad').click();
     await page.locator('#cadFilters [data-cad="scara"]').click();
@@ -261,4 +263,55 @@ test('밝은 화면은 외부 UI CDN 없이 동작하고 글자 크기·대비·
         for (const title of await page.locator('.manual-title').evaluateAll(nodes => nodes.slice(0, 5).map(node => node.scrollWidth <= node.clientWidth + 1))) expect(title).toBe(true);
     }
     expect(errors).toEqual([]);
+});
+
+test('문서 분류별 전체 버튼은 해당 분류만 표시한다', async ({page}) => {
+    await openDocuments(page);
+    const ids = () => page.locator('#manualList [data-action="download"]').evaluateAll(
+        buttons => buttons.map(button => button.dataset.id)
+    );
+    const pick = async (panel, group, selector) => {
+        const toggle = page.locator('#filterToggle' + panel);
+        if (await toggle.getAttribute('aria-expanded') !== 'true') await toggle.click();
+        const button = page.locator('#' + group + ' ' + selector);
+        await button.click();
+        await expect(button).toHaveAttribute('aria-pressed', 'true');
+        await expect(page.locator('.filter-btn[aria-pressed="true"]')).toHaveCount(1);
+    };
+    const cases = [
+        ['Software', 'catFilters', '[data-cat="all"]', ['lab_user_guide', 'tp_user_guide', 'api_guide'], ['edu_intro_1', 'profile_ethercat_ircb501', 'scara_s_guide', 'api_sdk_r24c4_cpp']],
+        ['Training', 'eduFilters', '[data-cat="all"]', ['edu_intro_1', 'edu_basic_1', 'edu_advanced_api', 'edu_disp_1'], ['lab_user_guide', 'profile_ethercat_ircb501', 'scara_s_guide']],
+        ['Profile', 'profileFilters', '[data-cat="commProfile"]', ['profile_ethercat_ircb501', 'profile_profinet_ircb501', 'api_sdk_r24c4_cpp', 'api_sdk_r24c4_csharp'], ['lab_user_guide', 'edu_intro_1', 'scara_s_guide', 'api_guide']],
+        ['Certificate', 'certFilters', '[data-cat="all"]', [], ['lab_user_guide', 'edu_intro_1', 'profile_ethercat_ircb501', 'scara_s_guide']],
+        ['Hardware', 'typeFilters', '[data-type="all"]', ['scara_s_guide', 'ctrl_501_guide', 'sel_guide'], ['lab_user_guide', 'edu_intro_1', 'profile_ethercat_ircb501']]
+    ];
+    for (const [panel, group, selector, includes, excludes] of cases) {
+        await pick(panel, group, selector);
+        const active = await ids();
+        for (const id of includes) expect(active, panel).toContain(id);
+        for (const id of excludes) expect(active, panel).not.toContain(id);
+        await expect(page.locator('#manualList .manual-code').filter({hasText: /^CAD$/})).toHaveCount(0);
+        if (panel === 'Certificate') {
+            expect(active.length).toBeGreaterThan(1);
+            expect(active.every(id => id.startsWith('cert_'))).toBe(true);
+            await pick(panel, group, '[data-cat="cert-kc"]');
+            expect((await ids()).length).toBeLessThan(active.length);
+            await page.locator('#manualSearch').fill('User Guide');
+            await expect(page.locator('#manualCountValue')).toHaveText('0');
+            await page.locator('#manualSearch').fill('');
+        }
+    }
+    await pick('Cad', 'cadFilters', '[data-cad="cad"]');
+    const cadCodes = await page.locator('#manualList .manual-code').allTextContents();
+    expect(cadCodes.length).toBeGreaterThan(1);
+    expect(cadCodes.every(text => text === 'CAD')).toBe(true);
+});
+
+test('PDF preview takes its visible title from the file name, not the PDF metadata', async ({page}) => {
+    await openDocuments(page);
+    const button = page.locator('[data-action="view"][data-id="lab_user_guide"]');
+    const [preview] = await Promise.all([page.waitForEvent('popup'), button.click()]);
+    await expect(preview).toHaveTitle('InoRobotLab User Guide.pdf');
+    await expect(preview.getByRole('heading', {name: 'InoRobotLab User Guide.pdf', exact: true})).toBeVisible();
+    await expect(preview.locator('iframe')).toHaveAttribute('src', /Software_manual\/InoRobotLab%20User%20Guide\.pdf$/);
 });

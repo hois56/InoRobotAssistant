@@ -19,7 +19,7 @@ function facts(product) {
     const detail = product.detailSpecs || {};
     return [
         ['로봇 유형', specs.Type === '6-Axis' ? '6축 로봇' : specs.Type],
-        ['가반 하중', specs['Payload(kg)'] && specs['Payload(kg)'] + ' kg'],
+        ...routes.payloadSpecs(product),
         ['리치', specs['Manipulator Length(mm)'] && specs['Manipulator Length(mm)'] + ' mm'],
         ['Z축 길이', specs['Z axis Length(mm)'] && specs['Z axis Length(mm)'] + ' mm'],
         ['클린 사양', specs.Type === 'SCARA' && specs['Clean Type'] === 'Yes'
@@ -60,7 +60,7 @@ function publicResources(root, product, cad, manuals) {
         resources.push({path: '/' + encodePath(relative.replaceAll('\\','/')), label, download});
     };
     if (threeD) {
-        const cadPath = '1_RobotModelSelect/' + threeD;
+        const cadPath = threeD.slice(1);
         const twoD = cadPath.replace(/_3D[^/]*\.(stp|step)$/i, '_2D.dwg');
         if (twoD !== cadPath && fs.existsSync(path.join(root, twoD))) add(twoD, '2D CAD', true);
         add(cadPath, '3D CAD', true);
@@ -100,7 +100,7 @@ function createModelPages(root) {
         const url = routes.modelPath(product.id);
         const name = routes.displayName(product);
         const title = name + ' 로봇 사양 및 구성 | INOVANCE';
-        const description = name + ', 가반 하중 ' + product.specs['Payload(kg)'] + ' kg, 리치 ' + product.specs['Manipulator Length(mm)'] + ' mm. 로봇 사양과 CAD·하드웨어 매뉴얼을 확인하고 옵션을 구성하세요.';
+        const description = name + (product.specs.Type === 'SCARA' ? ', 최대 가반하중 ' : ', 가반 하중 ') + product.specs['Payload(kg)'] + ' kg, 리치 ' + product.specs['Manipulator Length(mm)'] + ' mm. 로봇 사양과 CAD·하드웨어 매뉴얼을 확인하고 옵션을 구성하세요.';
         const properties = facts(product);
         const resources = publicResources(root, product, cad, manuals);
         const variants = groups.find(group => group.includes(product));

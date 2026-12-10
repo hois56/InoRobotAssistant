@@ -43,6 +43,8 @@
     "CAD 파일 없음": "CAD Dosyası Kullanılamıyor",
     "로봇 스펙 정보": "Robot Özellikleri",
     "가반 하중(Payload)": "Yük",
+        "최대 가반하중": "Azami taşıma kapasitesi",
+        "정격 가반하중": "Nominal taşıma kapasitesi",
     "리치(Reach)": "Ulaş",
     "로봇 타입": "Robot Türü",
     "Z축 길이": "Z ekseni Uzunluğu",

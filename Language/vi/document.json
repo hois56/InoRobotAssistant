@@ -93,6 +93,9 @@
     ,"펼치기": "Mở rộng"
     ,"접기": "Thu gọn"
     ,"항목은 모두 유지되어 있으며, 그룹을 접거나 패널 안에서 스크롤할 수 있습니다.": "Tất cả mục vẫn được giữ lại; có thể thu gọn nhóm hoặc cuộn trong bảng để duyệt."
+    ,"Standard SCARA": "Loại tiêu chuẩn"
+    ,"Cleanroom SCARA": "Loại phòng sạch"
+    ,"Ceiling-mounted SCARA": "Loại treo trần"
   },
   "patterns": []
 }

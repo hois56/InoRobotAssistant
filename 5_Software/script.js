@@ -74,11 +74,11 @@ const softwareGroups = [
         icon: "languages",
         versions: [
             {
-                tagName: "V1.0.2",
+                tagName: "V2.0.0",
                 description: "InoRobotLab·InoRobotTP R24C4 계열 표준·디스플레이 버전용 한글 패치기",
-                date: "2026-11-25",
+                date: "2026-12-04",
                 downloads: [
-                    { label: "Download Install", type: "install", size: "79MB", path: "InoRobotKoreanInstaller/InoRobotKoreanInstaller_V1.0.2.zip", url: "https://github.com/hois56/InoRobotAssistant/releases/download/inorobot-korean-installer-v1.0.2/InoRobotKoreanInstaller_V1.0.2.zip" }
+                    { label: "Download Install", type: "install", size: "79MB", path: "InoRobotKoreanInstaller/InoRobotKoreanInstaller_V2.0.0.zip", previewLocal: true, url: "https://github.com/hois56/InoRobotAssistant/releases/download/inorobot-korean-installer-v2.0.0/InoRobotKoreanInstaller_V2.0.0.zip" }
                 ]
             }
         ]
@@ -98,10 +98,10 @@ function init() {
     document.querySelectorAll('.filter-btn').forEach(button => {
         button.addEventListener('click', () => selectSoftwareFilter(button.dataset.type));
     });
-    document.getElementById('softwareList').addEventListener('click', event => {
+    document.getElementById('softwareList').addEventListener('click', async event => {
         const button = event.target.closest('button[data-download-key]');
         if (button && button.getAttribute('aria-disabled') !== 'true') {
-            downloadFile(decodeURIComponent(button.dataset.downloadKey));
+            downloadFile(await resolveDownloadUrl(button));
         }
     });
     const updateResults = () => renderSoftwareList(document.querySelector('.filter-btn.active')?.dataset.type || 'all');
@@ -125,6 +125,23 @@ function selectSoftwareFilter(type) {
         button.setAttribute('aria-pressed', String(active));
     });
     renderSoftwareList(type);
+}
+
+async function resolveDownloadUrl(button) {
+    const releaseUrl = decodeURIComponent(button.dataset.downloadKey);
+    const preview = button.dataset.previewDownload;
+    if (!preview) return releaseUrl;
+    const localPath = decodeURIComponent(preview);
+    if (location.protocol === 'file:') return localPath;
+    if (['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)) {
+        try {
+            const response = await fetch(localPath, { method: 'HEAD' });
+            if (response.ok) return localPath;
+        } catch {
+            // A checkout may not include the binary.
+        }
+    }
+    return releaseUrl;
 }
 
 function downloadFile(url, fileName = '') {

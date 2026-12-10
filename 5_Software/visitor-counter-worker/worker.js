@@ -1,3 +1,25 @@
+import { WorkerEntrypoint } from 'cloudflare:workers';
+import { DailyIpCounter, dailyIpHash, dayKst, validDay, validPublicPage, validJourneyId } from './daily-ip.mjs';
+
+export { DailyIpCounter };
+
+function dailyIpRequest(action, payload = {}) {
+    return new Request('https://daily-ip.internal/', {
+        method: 'POST', body: JSON.stringify({ action, ...payload })
+    });
+}
+
+// This entrypoint is only called through a Cloudflare service binding.
+export class DailyIpReporter extends WorkerEntrypoint {
+    async fetch(request) {
+        const path = new URL(request.url);
+        const report = path.pathname === '/journeys'
+            ? dailyIpRequest('journeys', { date: path.searchParams.get('date') })
+            : dailyIpRequest('report');
+        return this.env.DAILY_IP_COUNTER.getByName('site-daily-ip-v1').fetch(report);
+    }
+}
+
 const VISITOR_START_COUNT = 1800;
 const VISITOR_MIGRATION_FLOOR = 2031;
 const VISITOR_WINDOW_SECONDS = 5 * 60;
@@ -10,6 +32,30 @@ export default {
     async fetch(request, env) {
         const origin = getAllowedOrigin(request, env);
         const url = new URL(request.url);
+
+        if (url.pathname === '/daily-ip') {
+            if (!origin || request.method !== 'POST') return new Response(null, { status: 403 });
+            const at = Date.now();
+            const day = dayKst(at);
+            const ip = request.headers.get('CF-Connecting-IP');
+            const headers = { ...corsHeaders(origin), 'Cache-Control': 'no-store' };
+            if (!validDay(env.DAILY_IP_START_DATE) || day < env.DAILY_IP_START_DATE
+                || !ip || request.cf?.botManagement?.verifiedBot) return new Response(null, { status: 204, headers });
+            if (!env.DAILY_IP_COUNTER || !env.VISITOR_HASH_SECRET) return new Response(null, { status: 503, headers });
+            const { tab, page, hit, ms } = await readTrackBody(request);
+            const tabHash = validJourneyId(tab)
+                ? await dailyIpHash(env.VISITOR_HASH_SECRET, day, 'tab:' + tab) : null;
+            if (Number.isInteger(ms)) {
+                if (!tabHash || !validJourneyId(hit) || ms < 0 || ms > 86400000) return new Response(null, { status: 400, headers });
+                const result = await env.DAILY_IP_COUNTER.getByName('site-daily-ip-v1').fetch(
+                    dailyIpRequest('duration', { at, tabHash, hit, ms }));
+                return new Response(null, { status: result.status, headers });
+            }
+            const hash = await dailyIpHash(env.VISITOR_HASH_SECRET, day, ip);
+            const result = await env.DAILY_IP_COUNTER.getByName('site-daily-ip-v1').fetch(
+                dailyIpRequest('track', { at, hash, tabHash, page: tabHash && validPublicPage(page) ? page : null, hit }));
+            return new Response(null, { status: result.status, headers });
+        }
 
         if (url.pathname !== '/visit') {
             return json({ ok: false, message: 'Not Found' }, 404, origin);
@@ -391,4 +437,22 @@ function json(data, status = 200, origin = null) {
             ...(origin ? corsHeaders(origin) : {})
         }
     });
+}
+
+async function readTrackBody(request) {
+    if (!request.body) return {};
+    const reader = request.body.getReader();
+    const decoder = new TextDecoder();
+    let length = 0, text = '';
+    try {
+        for (;;) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            length += value.byteLength;
+            if (length > 256) { await reader.cancel(); return {}; }
+            text += decoder.decode(value, { stream: true });
+        }
+        const value = JSON.parse(text + decoder.decode());
+        return value && typeof value === 'object' ? value : {};
+    } catch { return {}; }
 }

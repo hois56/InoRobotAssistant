@@ -8,7 +8,8 @@
         projectGenerator: 'Project Generator',
         software: 'Software',
         manual: 'Document',
-        debuggingTool: 'Debugging Tool'
+        debuggingTool: 'Debugging Tool',
+        videoGuides: 'Video Guides'
     };
 
     const modal = document.getElementById('version-history-modal');
@@ -21,6 +22,7 @@
     if (!modal || !dialog || !title || !currentVersion || !body || !closeButton) return;
 
     function getLocalizedCardHeading(cardKey) {
+        if (cardKey === 'videoGuides') return window.InoRobotI18n?.translate('동영상 가이드') || '동영상 가이드';
         const heading = cardHeadings[cardKey];
         return window.InoRobotI18n?.translate(heading) || heading;
     }

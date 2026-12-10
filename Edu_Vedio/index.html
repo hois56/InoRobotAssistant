@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html data-design-system="astryx" lang="ko">
+<head>
+    <link rel="icon" type="image/png" sizes="512x512" href="/favicon.png?v=20260813">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Video guides | InoRobot Assistant</title>
+    <meta name="description" content="Watch how to install and wire a SCARA robot and maintain its ball spline screw.">
+    <link rel="stylesheet" href="/Language/runtime/i18n.css?v=20261121-header-font">
+    <link rel="stylesheet" href="/shared/astryx-theme.css?v=20261120-headings">
+    <link rel="stylesheet" href="/shared/brand-colors.css?v=20261120-blue">
+    <link rel="stylesheet" href="/shared/tool-colors.css?v=20261120-blue">
+    <link rel="stylesheet" href="/Edu_Vedio/guides.css">
+    <script src="/analytics-config.js"></script>
+    <script src="/analytics.js" defer></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script src="/Language/runtime/locales-data.js?v=8f1a39c7dfd8" defer></script>
+    <script src="/Language/runtime/i18n.js" defer></script>
+    <script src="/Language/runtime/icon-fallback.js" defer></script>
+    <!-- SUBPAGE-SEO:START -->
+    <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
+    <link rel="canonical" href="https://inovancerobot.com/Edu_Vedio/">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="InoRobot Assistant">
+    <meta property="og:title" content="Video guides | InoRobot Assistant">
+    <meta property="og:description" content="Watch how to install and wire a SCARA robot and maintain its ball spline screw.">
+    <meta property="og:url" content="https://inovancerobot.com/Edu_Vedio/">
+    <meta property="og:locale" content="ko_KR">
+    <meta name="twitter:card" content="summary">
+    <meta name="twitter:title" content="Video guides | InoRobot Assistant">
+    <meta name="twitter:description" content="Watch how to install and wire a SCARA robot and maintain its ball spline screw.">
+    <!-- SUBPAGE-SEO:END -->
+</head>
+<body data-design-page="video-guides">
+    <header class="inorobot-responsive-header">
+        <div class="inorobot-header-brand">
+            <a class="logo-link" href="/" data-i18n-home-link title="메인 페이지로"><img src="/1_RobotModelSelect/INOVANCE_Logo.png" alt="INOVANCE" width="180" height="60"></a>
+            <h1 data-i18n="pages.videoGuides.heading">동영상 가이드</h1>
+        </div>
+        <div class="inorobot-header-actions" data-i18n-language-slot></div>
+    </header>
+    <main class="video-library">
+        <div class="library-header">
+            <h2 data-i18n="pages.videoGuides.robot">스카라 로봇</h2>
+            <span data-i18n="pages.videoGuides.captions">한국어 자막</span>
+        </div>
+        <div class="guide-grid">
+            <article>
+                <video controls playsinline preload="none" width="1920" height="1080" aria-labelledby="installation-title"
+                    poster="/8_VideoGuide/SCARA/KR/scara-installation-ko-v1.1.webp" src="/8_VideoGuide/SCARA/KR/scara-installation-ko-v1.1.mp4"
+                    data-english-src="/8_VideoGuide/SCARA/EN/Scara%20Robot-Installation%20and%20wiring_V1.0.mp4"></video>
+                <div class="guide-caption">
+                    <h3 id="installation-title" data-i18n="pages.videoGuides.installation">설치 및 배선</h3>
+                    <time datetime="PT48S">0:48</time>
+                </div>
+            </article>
+            <article>
+                <video controls playsinline preload="none" width="1920" height="1080" aria-labelledby="maintenance-title"
+                    poster="/8_VideoGuide/SCARA/KR/scara-ball-spline-ko-v1.1.webp" src="/8_VideoGuide/SCARA/KR/scara-ball-spline-ko-v1.1.mp4"
+                    data-english-src="/8_VideoGuide/SCARA/EN/Scara%20Robot-Maintenance%20of%20ball%20spline%20screw-EN_V1.0.mp4"></video>
+                <div class="guide-caption">
+                    <h3 id="maintenance-title" data-i18n="pages.videoGuides.maintenance">볼 스플라인 스크류 유지보수</h3>
+                    <time datetime="PT42S">0:42</time>
+                </div>
+            </article>
+        </div>
+    </main>
+    <script>
+        const guides = document.querySelectorAll('.guide-grid video');
+        const koreanSources = new Map();
+        const koreanCaptions = document.querySelector('[data-i18n="pages.videoGuides.captions"]');
+        for (const guide of guides) {
+            koreanSources.set(guide, guide.getAttribute('src'));
+            guide.addEventListener('play', () => {
+                for (const other of guides) {
+                    if (other !== guide) other.pause();
+                }
+            });
+        }
+
+        function updateGuideLanguage({ detail: { locale } }) {
+            const isKorean = locale === 'ko';
+            koreanCaptions.hidden = !isKorean;
+            for (const [guide, koreanSrc] of koreanSources) {
+                const src = isKorean ? koreanSrc : guide.dataset.englishSrc;
+                if (guide.getAttribute('src') !== src) guide.src = src;
+            }
+        }
+
+        document.addEventListener('inorobot:i18nready', updateGuideLanguage);
+        document.addEventListener('inorobot:languagechange', updateGuideLanguage);
+    </script>
+</body>
+</html>

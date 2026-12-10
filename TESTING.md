@@ -1,50 +1,45 @@
 # 자동 검사 사용법
 
-## 수정하면서 검사하기
+작업별 검증 기준은 [AGENTS.md](AGENTS.md)를 따릅니다. 아래 명령은 저장소 루트에서 실행합니다.
 
-저장한 코드나 데이터가 바뀔 때 빠른 회귀 검사를 자동으로 다시 실행하려면 저장소 루트에서 다음 명령을 켜 둡니다.
+## 변경 범위 확인
 
-```powershell
-npm run test:watch
-```
+| 상황 | 명령 |
+| --- | --- |
+| 작업 중 빠른 검사와 변경 JavaScript 구문 확인 | `npm run test:changed -- <수정한 원본 파일...>` |
+| 기능·버그·화면 수정 완료 | `npm run verify:changed -- <수정한 원본 파일...>` |
+| 변경 검사 실행 대상 미리 보기 | 위 변경 검사 명령의 경로 앞에 `--list` 추가 |
+| 특정 Playwright 검사만 실행 | `npm run test:ui -- <테스트 파일 경로>` |
+| 전체 빠른 회귀 검사 | `npm run test:fast` |
+| 컨트롤러 브리지 동작 검사 | `npm run test:bridge` |
+| 외부 C# 생성기 출력 비교 | `npm run test:dotnet-generator` |
 
-Codex 작업은 `AGENTS.md` 지침에 따라 의미 있는 수정 단위마다 `npm run test:fast`를 실행합니다. 저장 감시기는 빠른 검사를 자동 실행하고, 주요 화면·언어 공통 코드를 바꾸면 브라우저 검사를, C# 코드를 바꾸면 빌드를 추가 실행합니다. 빠른 검사는 현재 모델별 케이블 구매 코드, 소프트웨어 다운로드 연결, CAD 매니페스트 파일 존재 여부, 주요 화면의 로컬 스크립트·스타일 연결, 대표 프로젝트 생성 결과를 확인합니다.
+변경 검사에서 경로를 생략하면 스테이징된 변경, 작업 트리 변경, Git이 무시하지 않는 새 파일을 모읍니다. 기존 작업이 섞여 있으면 이번에 수정한 원본 경로를 직접 지정합니다. 버전 기록을 갱신했다면 `0_Home/version-history.json`을 포함해 기록 일관성 검사 대상에 넣습니다.
 
-브라우저 흐름만 확인할 때는 다음 명령을 사용합니다.
-
-```powershell
-npm run test:ui
-```
-
-### 시뮬레이션 우클릭 메뉴
-
-`tests/ui/simulation-context-menu.spec.mjs`는 브라우저 UI 검사에 자동 포함됩니다.
-
-- 실제 우클릭 드래그로 카메라를 이동한 뒤 버튼을 놓아도 브라우저 기본 메뉴가 뜨지 않아야 합니다.
-- 3D 화면 위의 표시 요소와 모델 트리·프로그램 패널의 공백에서도 기본 메뉴를 차단해야 합니다.
-- 카메라 이동 후 모델 트리와 프로그램 행을 우클릭하면 각각의 앱 메뉴가 열려야 합니다.
-- 프로그램 메뉴의 위치 값 확인 명령이 동작하고, 이전 드래그 상태가 남아 있어도 패널의 앱 메뉴를 막지 않아야 합니다.
-
-기본 메뉴 차단은 이벤트의 `defaultPrevented`로 확인하고, 앱 메뉴 표시·명령 실행은 별도로 확인합니다. 브라우저 메뉴만 막고 앱 메뉴까지 사라지는 경우도 실패로 처리합니다.
-
-## 작업 완료 검사
+다음 명령으로 웹 프로젝트 생성기 변경에 적용되는 출력 비교와 화면 검사 대상을 확인할 수 있습니다.
 
 ```powershell
-npm run verify:full
+npm run verify:changed -- --list 4_ProjectGenerator/generator.js
 ```
 
-이 명령은 빠른 회귀 검사, 저장소 JavaScript 구문 검사, 가상 컨트롤러 브리지 빌드, 외부 C# 생성기의 대표 출력 비교, 브라우저 회귀 검사를 실행합니다. GitHub Actions는 외부 C# 생성기 소스가 저장소에 포함되지 않아 `npm run verify:ci`를 실행합니다.
+`verify:changed`는 컨트롤러 브리지 경로를 감지하면 Rust 동작 검사와 릴리스 빌드를 실행합니다. 저장소 밖의 C# 생성기만 수정한 경우에는 `npm run verify:changed -- --generator`로 출력 비교를 지정할 수 있습니다. 이 검사에는 외부 `InoRobot_Proejct_Gen_for_SDC` 소스와 템플릿이 필요합니다.
+
+## 저장 감시
+
+- `npm run test:watch`는 저장한 파일을 모아 빠른 검사와 변경 JavaScript 구문 검사를 실행합니다. 시작 직후 전체 검사를 실행하지 않으며, 연속 저장과 검사 중 들어온 후속 저장은 각각 한 번으로 묶습니다.
+- `npm run test:watch -- --ui`는 변경 범위에 맞는 화면 검사도 실행하며, 외부 C# 생성기 소스가 있으면 해당 변경을 감시합니다.
+- 감시를 끝낼 때는 `Ctrl+C`를 누릅니다.
+
+## 전체 검증
+
+- `npm run verify:full`은 빠른 검사, 저장소 JavaScript 구문 검사, Rust 브리지 동작 검사와 릴리스 빌드, 외부 C# 생성기 출력 비교, Playwright 검사를 실행합니다.
+- `npm run verify:ci`는 저장소만 체크아웃한 환경에서 쓸 수 있으며, 외부 C# 생성기 출력 비교를 제외한 전체 검사를 실행합니다.
 
 ## 기준 결과 갱신
 
-구매 코드, 다운로드 대상 또는 생성 프로그램 결과를 의도적으로 바꾼 경우에는 테스트가 보여 주는 차이를 먼저 확인합니다. 값이 승인된 원본과 일치할 때만 기준 파일을 함께 변경합니다.
+의도한 출력 변경은 기존 결과 및 승인된 원본과 대조한 뒤 해당 기준 파일만 갱신합니다. 기준 파일의 내용은 [tests/fixtures/README.md](tests/fixtures/README.md)에 설명되어 있습니다.
 
-생성기 기준 결과는 다음 명령으로 다시 기록할 수 있습니다. 변경 내용을 검토하기 전에 실행하지 마세요.
-
-```powershell
-npm run test:dotnet-generator:update-baseline
-```
-
-웹 프로젝트 생성기의 예상 결과는 `tests/fixtures/project-generator/`에 텍스트로 보관합니다. 변경 후 테스트가 실패하면 생성 결과 차이를 검토한 다음, 의도된 경우에만 `npm run test:project-generator:update-baseline`으로 갱신합니다.
-
-추가로 실행되는 C# 생성기 하네스는 현재 저장소 바깥의 `InoRobot_Proejct_Gen_for_SDC` 소스와 템플릿을 사용합니다. 기준 결과를 갱신하려면 `npm run test:dotnet-generator:update-baseline`을 사용합니다. 해당 폴더가 없는 환경에서는 검사를 통과 처리하지 않습니다. 저장소만 사용하는 CI에서는 이 외부 생성기 검사를 실행할 수 없습니다.
+| 대상 | 갱신 명령 |
+| --- | --- |
+| 웹 프로젝트 생성기 출력 | `npm run test:project-generator:update-baseline` |
+| 외부 C# 생성기 출력 | `npm run test:dotnet-generator:update-baseline` |

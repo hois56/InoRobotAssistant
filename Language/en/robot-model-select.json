@@ -43,6 +43,8 @@
     "CAD 파일 없음": "CAD File Unavailable",
     "로봇 스펙 정보": "Robot Specifications",
     "가반 하중(Payload)": "Payload",
+        "최대 가반하중": "Maximum payload",
+        "정격 가반하중": "Rated payload",
     "리치(Reach)": "Reach",
     "로봇 타입": "Robot Type",
     "Z축 길이": "Z-axis Length",

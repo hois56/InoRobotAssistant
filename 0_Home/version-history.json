@@ -22,6 +22,9 @@
     },
     "debuggingTool": {
       "section": "Debugging Tool"
+    },
+    "videoGuides": {
+      "section": "Video Guides"
     }
   },
   "locales": {
@@ -33,6 +36,44 @@
           {
             "title": "InoRobot Assistant",
             "versions": [
+              {
+                "title": "Ver 26.12.01",
+                "items": [
+                  "`[개선]` 방문 동선 대신 페이지·화면 언어별 조회 수와 체류 시간을 집계하도록 바꾸고, 개인정보처리방침에 반영했습니다."
+                ]
+              },
+              {
+                "title": "Ver 26.11.30",
+                "items": [
+                  "`[개선]` 구매·견적 문의에 확인된 국가별 지사 전화번호와 이노밴스 글로벌 링크를 함께 안내합니다.",
+                  "`[개선]` 로봇 라인업을 번호 목록으로 표시하고, 스카라 참고 자료는 일반형을 기본으로 안내합니다.",
+                  "`[수정]` 로봇 구성품은 하드웨어 매뉴얼 해당 페이지로, S4 인증은 모델·컨트롤러 조합에 맞는 원본 문서로 안내합니다.",
+                  "`[개선]` 로봇·컨트롤러 사양과 인증을 정확한 모델의 매뉴얼 페이지에서 찾고, 접두어가 없는 알람 코드도 검색합니다.",
+                  "`[개선]` 한국어 형번 안내에서 스카라와 6축 다관절의 전체 형번을 먼저 보여주고, 각 자리의 의미를 순서대로 설명합니다.",
+                  "`[수정]` 4 kg 다관절 인증 문의에 사양 대신 R4·R4H의 인증·시험 자료와 적용 조건, 원본 PDF를 안내합니다.",
+                  "`[수정]` 한국어 R4·R4H 인증 문의에서 컨트롤러 형번이 일치하지 않으면 다른 형번의 인증서를 대신 안내하지 않습니다."
+                ]
+              },
+              {
+                "title": "Ver 26.11.29",
+                "items": [
+                  "`[변경]` 개인정보처리방침에 방문 통계 항목과 보관 기간을 안내합니다."
+                ]
+              },
+              {
+                "title": "Ver 26.11.27",
+                "items": [
+                  "`[수정]` 로컬 테스트와 미리보기에서 발생한 방문은 운영 사이트 통계에 포함되지 않습니다.",
+                  "`[추가]` 홈에서 AI 챗봇으로 로봇 모델, 알람 코드, CAD와 매뉴얼을 질문하고 답변의 출처를 열 수 있습니다.",
+                  "`[개선]` AI 챗봇 질문 처리 방식과 보관 안내를 개인정보처리방침에 추가했습니다."
+                ]
+              },
+              {
+                "title": "Ver 26.11.26",
+                "items": [
+                  "`[개선]` 공유한 도구 링크를 열면 링크에 지정된 언어가 유지됩니다."
+                ]
+              },
               {
                 "title": "Ver 26.11.21",
                 "items": [
@@ -119,9 +160,32 @@
             "title": "Robot Model Select",
             "versions": [
               {
+                "title": "Ver 26.12.10",
+                "items": [
+                  "`[수정]` SCARA의 최대·정격 가반하중을 구분해 표시하고, 상세 사양의 J4 허용 토크 항목을 제거했습니다.",
+                  "`[수정]` R15H 및 R20H의 클린형 옵션과 사양을 ISO Class 3으로 정정했습니다.",
+                  "`[개선]` 모델 선정 가이드에서 구성을 담고 구성 목록에서 엑셀을 내려받는 절차를 안내합니다. 가이드를 재생해도 저장한 구성은 유지됩니다.",
+                  "`[개선]` 모델 선정과 문서에서 같은 CAD 파일을 내려받을 수 있도록 다운로드 경로를 통합했습니다."
+                ]
+              },
+              {
+                "title": "Ver 26.11.30",
+                "items": [
+                  "`[수정]` 스카라 모델 상세에서 미기재 J4 토크 대신 사양표에 있는 J4 허용 부하 관성의 정격·최대값을 표시합니다."
+                ]
+              },
+              {
+                "title": "Ver 26.11.27",
+                "items": [
+                  "`[수정]` 클린형 로봇의 예상 납기를 10주로 업데이트했습니다."
+                ]
+              },
+              {
                 "title": "Ver 26.11.26",
                 "items": [
-                  "`[추가]` 옵션 옆 정보 아이콘에서 부품 사진과 연결 도면을 미리 볼 수 있습니다. IP67 로봇 바디 옵션에는 IP54 High-protection 컨트롤러로 변경되는 안내를 표시합니다."
+                  "`[추가]` 옵션 옆 정보 아이콘을 누르면 해당 옵션의 상세 정보를 확인할 수 있습니다.",
+                  "`[추가]` IP67 로봇 바디를 선택하면 IP54 고방진(High-protection) 컨트롤러가 적용된다는 안내가 표시됩니다.",
+                  "`[변경]` 모델 상세에서 담은 구성은 구성 목록에서만 엑셀로 내려받을 수 있습니다."
                 ]
               },
               {
@@ -129,7 +193,9 @@
                 "items": [
                   "`[개선]` SCARA 일반형과 클린형의 Z축 길이와 표준 사이클 시간을 나란히 비교하고, 형식별 형번과 상세 사양을 확인할 수 있습니다. 클린형에는 ISO Class 4를 표시합니다. 다관절 카드에 반복 정밀도를, 상세 사양에 축별 허용 토크를 추가했습니다.",
                   "`[개선]` 상세 구성에서 로봇 수량이 적용되는 본체·기본 케이블과 수량을 따로 지정하는 옵션을 구분했습니다. 다관절 I/O 케이블은 선택한 경우에만 구성에 포함됩니다. PROFINET이나 CC-Link를 선택하면 해당 확장 카드가 자동으로 체크되고 두 곳의 수량이 연동됩니다.",
-                  "`[개선]` 타입을 선택하지 않으면 모델 아래에 유료 하드웨어 옵션이 표시됩니다. 로봇 없이도 옵션을 구성 목록에 담고 수량을 조정할 수 있습니다. 각 카드의 품목을 용도별로 묶고 확장 카드는 통신·입출력·안전 확장으로 구분했습니다. R7H 전용 영점 보정 툴의 구매 코드를 반영했습니다. 펜던트 연장 케이블은 펜던트와 기타 액세서리 두 카드에서 담을 수 있습니다. 품목 행을 눌러 선택할 수 있고, SCARA J3 보호 커버는 S4·S7·S10의 일반형과 클린형에 맞춰 표시됩니다.",
+                  "`[개선]` 로봇을 선택하지 않아도 유료 하드웨어 옵션을 구성 목록에 담고 수량을 조정할 수 있습니다. 로봇 타입 필터를 선택하지 않으면 모델 목록 아래에 옵션이 표시되며, 품목 행을 누르면 선택됩니다.",
+                  "`[개선]` 품목을 용도별로 묶고, 확장 카드는 통신·입출력·안전으로 구분했습니다. R7H 전용 영점 보정 도구의 구매 코드를 반영했으며, 펜던트 연장 케이블은 펜던트와 기타 액세서리 양쪽에서 담을 수 있습니다.",
+                  "`[개선]` SCARA J3 보호 커버는 S4·S7·S10 모델의 일반형과 클린형에 맞춰 표시합니다.",
                   "`[개선]` 엑셀 구성서에 구성 수와 로봇 대수를 표시하고, 같은 구매 코드의 주문 수량을 한 줄로 합산합니다.",
                   "`[개선]` 밝은 패널에 파란색으로 버튼과 선택 항목을 표시합니다.",
                   "`[추가]` 모델별 고유 주소와 검색 가능한 상세 페이지를 제공하고, 주소 공유·새로고침·뒤로 가기로 해당 모델의 구성을 다시 열 수 있습니다.",
@@ -152,7 +218,7 @@
                 "title": "Ver 26.09.24",
                 "items": [
                   "`[변경]` 모델 셀렉트의 구성 요소와 구성 내역을 엑셀 파일로 다운로드하도록 변경했습니다.",
-                  "`[변경]` 엑셀 구성 목록에 타입 열을 추가해 로봇·펜던트·악세서리·케이블을 구분하도록 했습니다.",
+                  "`[변경]` 엑셀 구성 목록에 타입 열을 추가해 로봇·펜던트·액세서리·케이블을 구분하도록 했습니다.",
                   "`[변경]` 엑셀 목록에서 다관절·SCARA 로봇 종류와 Arm I/O 연결 위치를 구분하고, 로봇 상세정보에 파워/엔코더 케이블의 가동형·비가동형과 길이를 표시하도록 변경했습니다."
                 ]
               },
@@ -320,9 +386,16 @@
             "title": "3D Simulation",
             "versions": [
               {
+                "title": "Ver 26.12.10",
+                "items": [
+                  "`[개선]` 웹 가상 비전은 가상 컨트롤러의 최신 관절 위치를 반영해 InoRobotLab 캘리브레이션의 촬영 요청을 처리합니다. 컨트롤러 연결이 끊기면 촬영 연결을 해제합니다."
+                ]
+              },
+              {
                 "title": "Ver 26.11.26",
                 "items": [
-                  "`[지원]` 웹 시뮬레이션에서 브리지 V2.2를 통해 가상 비전을 컨트롤러에 Socket 또는 EtherNet/IP로 연결할 수 있습니다. 브리지 ZIP에는 실행 파일 하나만 들어 있습니다."
+                  "`[지원]` 웹 시뮬레이션에서 브리지 V2.2를 통해 가상 비전을 컨트롤러에 Socket 또는 EtherNet/IP로 연결할 수 있습니다. 브리지 ZIP에는 실행 파일 하나만 들어 있습니다.",
+                  "`[개선]` 3D 시뮬레이션을 불러오지 못하면 선택한 언어로 안내가 표시됩니다. ‘다시 시도’를 눌러 다시 열 수 있습니다."
                 ]
               },
               {
@@ -832,6 +905,12 @@
             "title": "Robot Tool Selector",
             "versions": [
               {
+                "title": "Ver 26.12.10",
+                "items": [
+                  "`[개선]` AI 챗봇의 CAD 분석 링크를 열면 툴 셀렉트의 CAD 탭으로 바로 이동합니다."
+                ]
+              },
+              {
                 "title": "Ver 26.11.22",
                 "items": [
                   "`[개선]` 큰 STEP 모델의 외곽선 표시를 약 5배 빠르게 계산합니다."
@@ -922,7 +1001,7 @@
               {
                 "title": "Ver 26.11.21",
                 "items": [
-                  "`[개선]` 화면 스타일과 아이콘을 사이트에 포함하고 가이드 이미지는 가이드를 열 때 불러와, 첫 화면이 외부 스크립트 없이 더 빨리 열립니다. 프로젝트 옵션 창의 설명 영역과 가이드 창의 배경을 다른 창과 같은 밝은 화면으로 표시합니다.",
+                  "`[개선]` 사용 방법을 열 때 가이드 이미지를 불러오도록 바꿔 첫 화면에서 내려받는 데이터를 줄였습니다. 프로젝트 옵션 설명과 사용 가이드도 다른 창과 같은 밝은 화면으로 통일했습니다.",
                   "`[수정]` 중국어·베트남어·터키어·러시아어에서 프로세스 목록의 번호 열 이름이 '없음'을 뜻하는 단어로 표시되던 문제를 수정했습니다."
                 ]
               },
@@ -1057,10 +1136,19 @@
             "title": "Software",
             "versions": [
               {
+                "title": "Ver 26.12.10",
+                "items": [
+                  "`[업데이트]` 한글 패치기 V2.0.0은 R24C4 표준형과 F121 디스플레이형의 InoRobotLab·Windows InoRobotTP에 K15에서 검수한 한국어를 적용합니다. 시스템 I/O와 필드버스, 에너지 절감, 브레이크, 독립 축, 부하 식별과 그립 툴 보정 화면의 용어와 누락 문구를 정리했습니다.",
+                  "`[개선]` InoRobotLab 도움말 메뉴에 소프트웨어, 명령어, 원격 I/O, 원격 이더넷 한국어 도움말을 연결했습니다.",
+                  "`[개선]` 한 설치기에서 제품과 판형을 선택해 기존 패치 위에 다시 설치하거나 백업한 이전 상태로 복원할 수 있습니다. F121 로봇랩은 패치 후 첫 실행에서 사용할 언어를 선택할 수 있습니다.",
+                  "`[수정]` Windows InoRobotTP의 메시지 창에서 알람과 작업 이력에 남던 미번역 문구를 보완했습니다."
+                ]
+              },
+              {
                 "title": "Ver 26.11.26",
                 "items": [
-                  "`[업데이트]` SPC25K15 R9에서 로봇랩 비전 캘리브레이션을 웹 가상 비전에 연결했습니다. 통신 테스트에서 같은 카메라 설정을 저장해도 연결이 유지되고, 종료 문자가 비어 있어도 전송 문자열을 보냅니다.",
-                  "`[업데이트]` InoRobotLab·InoRobotTP SPC25K15 R8에서 웹 3D 시뮬레이션이 브릿지 V2.1로 가상 컨트롤러에 연결할 때 발생하던 -255 오류를 수정했습니다."
+                  "`[업데이트]` SPC25K15 R9에서 InoRobotLab의 비전 캘리브레이션을 웹 시뮬레이터의 가상 비전에 연결할 수 있습니다. 통신 테스트에서는 같은 카메라 설정을 다시 저장해도 연결이 끊기지 않으며, 종료 문자를 지정하지 않아도 트리거 문자열을 보냅니다.",
+                  "`[업데이트]` InoRobotLab·InoRobotTP SPC25K15 R8에서 웹 3D 시뮬레이션이 브리지 V2.1로 가상 컨트롤러에 연결할 때 발생하던 -255 오류를 수정했습니다."
                 ]
               },
               {
@@ -1194,6 +1282,23 @@
           {
             "title": "Document",
             "versions": [
+              {
+                "title": "Ver 26.12.10",
+                "items": [
+                  "`[추가]` 클린형 SCARA 7개 형번에 2D 도면과 3D CAD를 추가했습니다. CAD 목록에서 형번별 일반형·클린형·천장형 구분과 가반하중·최대 도달 거리를 확인할 수 있습니다.",
+                  "`[추가]` 통신 프로파일에 IMC100 API SDK R24C4를 추가했습니다. Windows x86·x64용 C#과 C/C++ 패키지를 각각 제공합니다.",
+                  "`[수정]` 문서 유형별 전체 필터가 해당 유형만 표시하도록 수정하고 전체 인증서 항목을 추가했습니다.",
+                  "`[개선]` 모델 선정과 문서에서 같은 CAD 파일을 내려받을 수 있도록 다운로드 경로를 통합했습니다.",
+                  "`[개선]` PDF 미리보기에서 실제 파일명을 확인하고 같은 화면에서 PDF를 다운로드할 수 있습니다.",
+                  "`[업데이트]` 컨트롤러 매뉴얼 2종(IRCB501 표준·고방진)과 기능 안전, 통신 설정, InoRobotLab, 명령어 가이드 PDF를 교체했습니다."
+                ]
+              },
+              {
+                "title": "Ver 26.11.27",
+                "items": [
+                  "`[수정]` 티치 펜던트 매뉴얼의 PDF 표시 제목을 실제 파일명과 맞췄습니다."
+                ]
+              },
               {
                 "title": "Ver 26.11.25",
                 "items": [
@@ -1368,6 +1473,12 @@
             "title": "Debugging Tool",
             "versions": [
               {
+                "title": "Ver 26.12.02",
+                "items": [
+                  "`[개선]` 로그 분석기 V2.2는 코드 검색에서 로봇·서보 경고와 알람을 구분하고 분류 근거를 보여줍니다."
+                ]
+              },
+              {
                 "title": "Ver 26.11.25",
                 "items": [
                   "`[업데이트]` 로그 분석기 V2.1에서 반복 로그와 연쇄 알람을 건별로 볼 수 있고, 필요할 때 묶어 볼 수 있습니다."
@@ -1376,7 +1487,7 @@
               {
                 "title": "Ver 26.11.21",
                 "items": [
-                  "`[업데이트]` 디버깅 도구 6종을 업데이트했습니다. 각 ZIP에는 Windows에서 실행할 EXE 파일 하나가 들어 있습니다. Communication Tester V5.0 · Label Generator V2.0 · Trace V2.0 · Log Analyzer V2.0 · Project Compare V3.0 · CAD Lightweight V2.0",
+                  "`[업데이트]` 디버깅 도구 6종을 업데이트했습니다. ZIP의 압축을 푼 뒤 Windows 실행 파일을 열면 됩니다. Trace는 함께 들어 있는 IMC100API.dll을 실행 파일과 같은 폴더에 두세요. Communication Tester V5.0 · Label Generator V2.0 · Trace V2.0 · Log Analyzer V2.0 · Project Compare V3.0 · CAD Lightweight V2.0",
                   "`[개선]` 디버깅 툴과 영점 보정 화면의 스타일과 아이콘을 사이트에 포함해 외부 스크립트 없이 더 빨리 열립니다. 영점 보정 입력칸은 축과 항목 이름으로 읽힙니다."
                 ]
               },
@@ -1532,6 +1643,17 @@
                 "items": [
                   "`[추가]` Communication Tester V2.2 다운로드를 추가했습니다.",
                   "`[추가]` Project Compare V2.0 다운로드를 추가했습니다."
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Video Guides",
+            "versions": [
+              {
+                "title": "Ver 26.12.10",
+                "items": [
+                  "`[추가]` 홈의 동영상 가이드에서 SCARA 설치·배선과 볼 스플라인 스크류 유지보수 영상 2편을 볼 수 있습니다. 한국어 화면에서는 한국어 자막판을, 다른 언어 화면에서는 영어 원본을 재생합니다."
                 ]
               }
             ]
@@ -1841,6 +1963,12 @@
             "title": "logAnalyzer",
             "versions": [
               {
+                "title": "Ver 2.2 (2026.12.02)",
+                "items": [
+                  "`[개선]` 코드 검색 결과에 로봇·서보 코드가 경고인지 알람인지와 분류 근거를 표시합니다. 로봇 코드는 열린 진단 로그의 시스템 이력을 우선 확인합니다."
+                ]
+              },
+              {
                 "title": "Ver 2.1 (2026.11.25)",
                 "items": [
                   "`[추가]` 프로젝트 변수의 이전 값과 변경 값, 진단 시작 시점의 I/O 상태, 커널 네트워크 링크의 복구 시간, 알람 직전의 스레드 주기를 확인할 수 있습니다.",
@@ -1920,6 +2048,44 @@
           {
             "title": "InoRobot Assistant",
             "versions": [
+              {
+                "title": "Ver 26.12.01",
+                "items": [
+                  "`[Improved]` Page views and visible time are now grouped by page and site language instead of navigation paths. The Privacy Policy reflects this change."
+                ]
+              },
+              {
+                "title": "Ver 26.11.30",
+                "items": [
+                  "`[Improved]` Purchase and quote inquiries include verified local office phone numbers and INOVANCE Global links.",
+                  "`[Improved]` Robot lineups are numbered, and SCARA references default to standard models.",
+                  "`[Fixed]` Component questions link to the hardware manual page, and S4 certification links match the listed robot and controller configuration.",
+                  "`[Improved]` Technical questions and certifications use model-specific manual pages, and alarm codes can be entered without the prefix.",
+                  "`[Improved]` Korean model-code answers now show full SCARA and six-axis examples and explain each segment in order.",
+                  "`[Fixed]` Korean certification questions about 4 kg articulated robots now receive applicable R4/R4H documents and original PDF links instead of specifications.",
+                  "`[Fixed]` Korean R4/R4H certification answers no longer cite certificates for a different controller model."
+                ]
+              },
+              {
+                "title": "Ver 26.11.29",
+                "items": [
+                  "`[Changed]` The privacy policy now explains what site visit statistics measure and how long the data is kept."
+                ]
+              },
+              {
+                "title": "Ver 26.11.27",
+                "items": [
+                  "`[Fixed]` Visits from local tests and previews are no longer included in production site statistics.",
+                  "`[Added]` Ask the homepage AI chatbot about robot models, alarms, CAD files, and manuals, and open the sources behind its answers.",
+                  "`[Improved]` The privacy policy now explains how the AI chatbot handles and retains submitted questions."
+                ]
+              },
+              {
+                "title": "Ver 26.11.26",
+                "items": [
+                  "`[Improved]` Shared tool links open in the language specified in the link."
+                ]
+              },
               {
                 "title": "Ver 26.11.21",
                 "items": [
@@ -2006,9 +2172,32 @@
             "title": "Robot Model Select",
             "versions": [
               {
+                "title": "Ver 26.12.10",
+                "items": [
+                  "`[Fixed]` SCARA models distinguish maximum and rated payload, and no longer list a J4 allowable torque row.",
+                  "`[Fixed]` Corrected the R15H and R20H clean option and specifications to ISO Class 3.",
+                  "`[Improved]` The model selection guide shows how to add a configuration and export the list to Excel. Playing the guide preserves your saved configurations.",
+                  "`[Improved]` Model Select and Documents now download the same CAD files from a shared location."
+                ]
+              },
+              {
+                "title": "Ver 26.11.30",
+                "items": [
+                  "`[Fixed]` SCARA model details show rated and maximum J4 allowable load inertia where specified, instead of an undocumented torque row."
+                ]
+              },
+              {
+                "title": "Ver 26.11.27",
+                "items": [
+                  "`[Fixed]` Updated the estimated lead time for cleanroom robots to 10 weeks."
+                ]
+              },
+              {
                 "title": "Ver 26.11.26",
                 "items": [
-                  "`[Added]` Preview option photos and wiring diagrams from the info icons. The IP67 robot body option explains the switch to the IP54 High-protection controller."
+                  "`[Added]` Click the info icon next to an option to see its details.",
+                  "`[Added]` When you select the IP67 robot body, the details explain the switch to an IP54 high-protection controller.",
+                  "`[Changed]` Add configurations from the model details, then download them as Excel only from the configuration list."
                 ]
               },
               {
@@ -2016,7 +2205,9 @@
                 "items": [
                   "`[Improved]` SCARA cards compare Z-axis stroke and standard cycle time side by side for standard and cleanroom versions. Each version opens its own model and specifications, with ISO Class 4 shown for cleanroom models. Articulated robot cards show repeatability, and the detail view lists allowable wrist torque by axis.",
                   "`[Improved]` The robot body and standard cable use the robot quantity. Optional components have their own quantities, and articulated robot I/O cables are included only when selected. Selecting PROFINET or CC-Link also selects its expansion card and keeps both quantities in sync.",
-                  "`[Improved]` When no type is selected, hardware options appear below the robot models. They can be added to the configuration list on their own, with editable quantities. Each card groups its items by function. Expansion cards are grouped by communication, I/O and safety, and the R7H calibration tool has its own order code. Teach pendant extension cables can be added from both the Pendant and Other Accessories cards. Click a hardware item row to select it. SCARA J3 covers are available for standard and clean S4, S7 and S10 models.",
+                  "`[Improved]` Add paid hardware options to the configuration list and adjust their quantities without selecting a robot. With no robot type filter selected, the options appear below the model list. Click an item row to select it.",
+                  "`[Improved]` Items are grouped by purpose, with expansion cards grouped by communication, I/O and safety. The R7H zero-calibration tool has its order code, and teach pendant extension cables can be added from either the Pendant or Other Accessories card.",
+                  "`[Improved]` SCARA J3 covers are shown for the matching standard or cleanroom versions of the S4, S7 and S10.",
                   "`[Improved]` Excel exports show configuration and robot totals and combine order quantities into one row per purchase code.",
                   "`[Improved]` Buttons and selected items appear in blue on light panels.",
                   "`[Added]` Each robot now has a searchable detail page and unique address that supports sharing, reload and browser history while preserving configuration.",
@@ -2207,9 +2398,16 @@
             "title": "3D Simulation",
             "versions": [
               {
+                "title": "Ver 26.12.10",
+                "items": [
+                  "`[Improved]` Web virtual vision uses the virtual controller’s latest joint positions when responding to InoRobotLab calibration capture requests. The capture session closes if the controller disconnects."
+                ]
+              },
+              {
                 "title": "Ver 26.11.26",
                 "items": [
-                  "`[Support]` The web simulator can connect virtual vision to controllers over Socket or EtherNet/IP using bridge V2.2. The bridge ZIP contains a single executable."
+                  "`[Support]` The web simulator can connect virtual vision to controllers over Socket or EtherNet/IP using bridge V2.2. The bridge ZIP contains a single executable.",
+                  "`[Improved]` If the 3D simulator fails to load, it shows a message in your selected language. Select Try again to reopen it."
                 ]
               },
               {
@@ -2719,6 +2917,12 @@
             "title": "Robot Tool Selector",
             "versions": [
               {
+                "title": "Ver 26.12.10",
+                "items": [
+                  "`[Improved]` The AI chatbot’s CAD analysis link opens the CAD tab directly in Tool Selector."
+                ]
+              },
+              {
                 "title": "Ver 26.11.22",
                 "items": [
                   "`[Improved]` Outlines of large STEP models are calculated about 5 times faster."
@@ -2809,7 +3013,7 @@
               {
                 "title": "Ver 26.11.21",
                 "items": [
-                  "`[Improved]` Styles and icons are now part of the site and guide images load only when the guide opens, so the generator opens faster without external scripts. The Project Options description area and the guide backdrop match the other light dialogs.",
+                  "`[Improved]` Guide images now load when you open the guide, so the initial page loads less. Project Options descriptions and the guide use the same light styling as other dialogs.",
                   "`[Fixed]` The number column in the process list no longer shows a word meaning \"none\" in Chinese, Vietnamese, Turkish and Russian."
                 ]
               },
@@ -2944,10 +3148,19 @@
             "title": "Software",
             "versions": [
               {
+                "title": "Ver 26.12.10",
+                "items": [
+                  "`[Updated]` Korean Patcher V2.0.0 brings the Korean translations reviewed for K15 to the standard and F121 display editions of R24C4 InoRobotLab and Windows InoRobotTP. It updates terminology and fills gaps in system I/O, fieldbus, energy saving, brake controls, independent axes, load identification and gripper calibration.",
+                  "`[Improved]` The InoRobotLab Help menu now links to Korean help for the software, instructions, remote I/O and remote Ethernet.",
+                  "`[Improved]` One installer lets you choose the product and edition, update an existing patch or restore the backed-up files. F121 RobotLab lets you choose a language on the first launch after patching.",
+                  "`[Fixed]` Filled in missing Korean translations for alarms and operation history in the Windows InoRobotTP message pane."
+                ]
+              },
+              {
                 "title": "Ver 26.11.26",
                 "items": [
                   "`[Updated]` SPC25K15 R9 connects RobotLab vision calibration to web virtual vision. The communication test keeps the connection when saving the same camera endpoint and sends the trigger even with an empty terminator.",
-                  "`[Updated]` InoRobotLab and InoRobotTP SPC25K15 R8 fixes error -255 when the web 3D simulator connects to a virtual controller through Bridge V2.1."
+                  "`[Updated]` InoRobotLab and InoRobotTP SPC25K15 R8 resolve error -255 when the web 3D simulator connects to a virtual controller through Bridge V2.1."
                 ]
               },
               {
@@ -3081,6 +3294,23 @@
           {
             "title": "Document",
             "versions": [
+              {
+                "title": "Ver 26.12.10",
+                "items": [
+                  "`[Added]` Added 2D drawings and 3D CAD for seven cleanroom SCARA models. The CAD list shows the standard, cleanroom or ceiling-mounted type, payload and reach for each model.",
+                  "`[Added]` Added IMC100 API SDK R24C4 to Communication Profile, with separate C# and C/C++ packages for Windows x86 and x64.",
+                  "`[Fixed]` Each document section’s All filter now shows only that section, and Certificates has an All option.",
+                  "`[Improved]` Model Select and Documents now download the same CAD files from a shared location.",
+                  "`[Improved]` The PDF preview shows the actual filename and lets you download the PDF from the same page.",
+                  "`[Updated]` Replaced six PDFs covering the standard and high-protection IRCB501 controllers, functional safety, communication settings, InoRobotLab and instructions."
+                ]
+              },
+              {
+                "title": "Ver 26.11.27",
+                "items": [
+                  "`[Fixed]` The teach pendant manual’s PDF title now matches its filename."
+                ]
+              },
               {
                 "title": "Ver 26.11.25",
                 "items": [
@@ -3255,6 +3485,12 @@
             "title": "Debugging Tool",
             "versions": [
               {
+                "title": "Ver 26.12.02",
+                "items": [
+                  "`[Improved]` In Log Analyzer V2.2, code search distinguishes robot and servo warnings from alarms and explains the classification."
+                ]
+              },
+              {
                 "title": "Ver 26.11.25",
                 "items": [
                   "`[Updated]` Log Analyzer V2.1 shows repeated log entries and alarms in a chain individually, with optional grouping."
@@ -3263,7 +3499,7 @@
               {
                 "title": "Ver 26.11.21",
                 "items": [
-                  "`[Updated]` Updated six debugging tools. Each ZIP contains one Windows executable. Communication Tester V5.0 · Label Generator V2.0 · Trace V2.0 · Log Analyzer V2.0 · Project Compare V3.0 · CAD Lightweight V2.0",
+                  "`[Updated]` Six debugging tools were updated. Extract the ZIP, then open the Windows executable. For Trace, keep the included IMC100API.dll next to the executable. Communication Tester V5.0 · Label Generator V2.0 · Trace V2.0 · Log Analyzer V2.0 · Project Compare V3.0 · CAD Lightweight V2.0",
                   "`[Improved]` The Debugging Tool and Zero Calibration pages include their styles and icons, so they open faster without external scripts. Zero Calibration inputs are announced with their axis and column names."
                 ]
               },
@@ -3422,6 +3658,17 @@
                 ]
               }
             ]
+          },
+          {
+            "title": "Video Guides",
+            "versions": [
+              {
+                "title": "Ver 26.12.10",
+                "items": [
+                  "`[Added]` Video Guides on the home page offers two SCARA videos on installation and wiring, and ball spline screw maintenance. The Korean interface plays versions with Korean captions, while other languages play the English originals."
+                ]
+              }
+            ]
           }
         ]
       },
@@ -3573,10 +3820,10 @@
               {
                 "title": "Ver 2.2.0",
                 "items": [
-                  "`[수정]` Excel 라벨 영역의 행 높이를 18로 통일했습니다.",
-                  "`[수정]` 일부 라벨명이 파란색으로 표시되던 문제를 해결하고 글자색을 검은색으로 통일했습니다.",
-                  "`[수정]` 비트 라벨 영역의 셀 테두리가 사라지던 문제를 해결했습니다.",
-                  "`[수정]` 라벨명과 설명의 정렬이 서로 다르게 표시되던 문제를 해결하고, 왼쪽 정렬과 세로 가운데 정렬로 통일했습니다."
+                  "`[Fixed]` Standardized row heights in the Excel label area at 18.",
+                  "`[Fixed]` Fixed some label names appearing in blue. All label text is now black.",
+                  "`[Fixed]` Fixed missing cell borders in the bit label area.",
+                  "`[Fixed]` Fixed inconsistent alignment between label names and descriptions. Both are now left-aligned and vertically centered."
                 ]
               },
               {
@@ -3728,6 +3975,12 @@
             "title": "logAnalyzer",
             "versions": [
               {
+                "title": "Ver 2.2 (2026.12.02)",
+                "items": [
+                  "`[Improved]` Code search identifies robot and servo codes as warnings or alarms and shows the basis for the classification. For robot codes, it checks the system history of the open diagnostic log first."
+                ]
+              },
+              {
                 "title": "Ver 2.1 (2026.11.25)",
                 "items": [
                   "`[Added]` View previous and updated project variable values, I/O states at the start of diagnostics, kernel network link recovery times, and thread periods recorded just before an alarm.",
@@ -3760,38 +4013,38 @@
               {
                 "title": "Ver 1.3 (2026.11.03)",
                 "items": [
-                  "`[추가]` 포함한 부품을 색상·배치·좌표계를 유지한 GLB 파일로 내보낼 수 있도록 했습니다. 합친 부품은 하나의 메시로 저장하며, 현재 미리보기 품질을 적용합니다.",
-                  "`[추가]` 선택한 여러 부품을 위치·색상·정밀 형상을 유지한 하나의 부품으로 합치고 STEP으로 저장할 수 있도록 했습니다.",
-                  "`[개선]` 모델 트리에서 부품·그룹을 이동하거나 이름을 바꾸고, 편집한 트리 구조를 STEP 저장에 반영할 수 있도록 했습니다."
+                  "`[Added]` Added GLB export for included parts, preserving colors, placement, and coordinate systems. Merged parts are saved as a single mesh at the current preview quality.",
+                  "`[Added]` Added the option to merge selected parts into a single part and save it as STEP while preserving their positions, colors, and precise geometry.",
+                  "`[Improved]` Parts and groups can now be moved or renamed in the model tree, and the edited hierarchy is preserved when saving to STEP."
                 ]
               },
               {
                 "title": "Ver 1.2 (2026.10.30)",
                 "items": [
-                  "`[추가]` 영점 좌표축을 모델의 면·직선 모서리에 평행 또는 수직으로 맞추고, X+/X−/Y+/Y−/Z+/Z− 방향을 지정할 수 있도록 했습니다.",
-                  "`[개선]` 여러 축의 맞춤 조건을 유지하면서 기준 방향·반대 방향을 즉시 적용하고, 고정된 맞춤을 확인하거나 해제할 수 있도록 했습니다.",
-                  "`[개선]` 영점·좌표계를 적용하면 선택한 위치가 새 0,0,0이 되며, 여러 번 적용한 변경도 STEP 저장에 반영되도록 했습니다. 면 스냅을 지원하고 대용량 모델의 일부 부품에서 스냅이 제한되던 문제를 해결했습니다.",
-                  "`[추가]` Ctrl+Z·Ctrl+Y로 부품 숨김·표시, 전체 포함·제외, 영점·좌표계 변경을 되돌리거나 다시 실행하고, Delete 키로 선택한 부품을 숨길 수 있도록 했습니다.",
-                  "`[추가]` 드래그 선택 버튼과 Alt+왼쪽 드래그로 사각형 선택을 지원합니다. 드래그 방향에 따라 완전히 포함된 부품 또는 일부가 걸친 부품을 선택할 수 있습니다.",
-                  "`[개선]` 숨긴 부품을 선택한 동안에는 3D 화면에 임시로 표시하고, 선택을 해제하면 다시 숨기도록 했습니다. 임시 표시는 STEP 내보내기 포함 상태를 바꾸지 않습니다.",
-                  "`[개선]` 그룹을 자동으로 펼치지 않고 선택 부품이 포함된 상위 그룹을 표시하며, 여러 항목을 선택한 뒤 한 번에 숨길 수 있도록 했습니다.",
-                  "`[수정]` STEP 가져오기와 부품 제외·원점·축 방향 변경 후 저장할 때 원본 부품·면 색상이 바뀌거나 누락되던 문제를 해결했습니다. 색상 정보가 없는 부품은 회색으로 표시합니다.",
-                  "`[수정]` STEP을 그대로 저장하거나 부품 제외·원점·축 방향 변경 후 저장할 때 파일 크기가 불필요하게 증가하던 문제를 해결했습니다."
+                  "`[Added]` Added the ability to align origin axes parallel or perpendicular to model faces or straight edges and set their direction to X+/X−/Y+/Y−/Z+/Z−.",
+                  "`[Improved]` Apply the reference or opposite direction immediately while retaining alignment constraints on multiple axes. Locked alignments can also be inspected or released.",
+                  "`[Improved]` Applying a new origin and coordinate system makes the selected point the new (0, 0, 0). STEP export now reflects successive changes. Face snapping is supported, and a snapping limitation on some parts in large models was fixed.",
+                  "`[Added]` Added Ctrl+Z and Ctrl+Y to undo and redo showing or hiding parts, including or excluding all parts, and changing the origin and coordinate system. Press Delete to hide selected parts.",
+                  "`[Added]` Added box selection using the drag-selection button or Alt+left-drag. The drag direction determines whether to select only fully enclosed parts or also parts that intersect the box.",
+                  "`[Improved]` Hidden parts appear temporarily in the 3D view while selected and are hidden again when deselected. This temporary display does not change whether they are included in STEP export.",
+                  "`[Improved]` The parent group containing the selected part is indicated without expanding it automatically. Multiple selected items can now be hidden together.",
+                  "`[Fixed]` Fixed missing or altered original part and face colors when importing STEP or saving after excluding parts or changing the origin or axis directions. Parts without color information are shown in gray.",
+                  "`[Fixed]` Fixed unnecessary growth in STEP file size when saving unchanged files or after excluding parts or changing the origin or axis directions."
                 ]
               },
               {
                 "title": "Ver 1.1 (2026.10.23)",
                 "items": [
-                  "`[추가]` 하위 항목들을 그룹으로 묶어 관리할 수 있도록 그룹 만들기 기능을 추가했습니다.",
-                  "`[수정]` 다운로드한 ZIP 파일을 빈 압축파일로 인식하던 문제를 해결했습니다."
+                  "`[Added]` Added a Create Group feature to organize child items into groups.",
+                  "`[Fixed]` Fixed downloaded ZIP files being recognized as empty archives."
                 ]
               },
               {
                 "title": "Ver 1.0 (2026.07.25)",
                 "items": [
-                  "`[신규]` 대용량 STEP/STP 파일을 PC에서 직접 불러와 부품별로 확인할 수 있는 경량 CAD 도구를 추가했습니다.",
-                  "`[추가]` 선택한 부품만 STEP 파일로 저장할 수 있도록 지원합니다.",
-                  "`[추가]` 파일의 영점 위치를 수정할 수 있습니다."
+                  "`[New]` Introduced a lightweight CAD tool that opens large STEP and STP files directly on the PC and lets you inspect individual parts.",
+                  "`[Added]` Added the option to save only selected parts as a STEP file.",
+                  "`[Added]` Added the ability to change the origin of the file."
                 ]
               }
             ]
@@ -3807,6 +4060,44 @@
           {
             "title": "InoRobot Assistant",
             "versions": [
+              {
+                "title": "Ver 26.12.01",
+                "items": [
+                  "`[改进]` 按页面和界面语言统计浏览量及可见时长，不再记录访问顺序，并更新了隐私政策。"
+                ]
+              },
+              {
+                "title": "Ver 26.11.30",
+                "items": [
+                  "`[改进]` 购买和报价咨询会显示经核实的当地办事处电话及汇川技术全球网站链接。",
+                  "`[改进]` 机器人型号列表分项编号，SCARA 参考资料默认指向标准机型。",
+                  "`[修复]` 部件问题链接到硬件手册对应页面，S4 认证资料按机器人与控制器组合匹配。",
+                  "`[改进]` 技术和认证问题使用对应型号的手册页面，报警代码也可不带前缀查询。",
+                  "`[改进]` 韩语型号说明先展示 SCARA 和六轴机器人的完整型号，再逐段解释含义。",
+                  "`[修复]` 韩语 4 kg 六轴机器人认证咨询现提供 R4/R4H 的适用文件及原始 PDF 链接，不再误显示规格。",
+                  "`[修复]` 韩语 R4/R4H 认证答复不再引用其他控制器型号的证书。"
+                ]
+              },
+              {
+                "title": "Ver 26.11.29",
+                "items": [
+                  "`[变更]` 隐私政策现已说明访问统计所用的数据及其保留期限。"
+                ]
+              },
+              {
+                "title": "Ver 26.11.27",
+                "items": [
+                  "`[修复]` 本地测试和预览产生的访问不再计入正式网站统计。",
+                  "`[新增]` 可在首页向 AI 聊天助手咨询机器人型号、报警代码、CAD 文件和手册，并打开回答所引用的资料。",
+                  "`[改进]` 隐私政策补充了 AI 聊天助手的问题处理和保留说明。"
+                ]
+              },
+              {
+                "title": "Ver 26.11.26",
+                "items": [
+                  "`[改进]` 打开分享的工具链接时会保留链接指定的语言。"
+                ]
+              },
               {
                 "title": "Ver 26.11.21",
                 "items": [
@@ -3893,9 +4184,32 @@
             "title": "Robot Model Select",
             "versions": [
               {
+                "title": "Ver 26.12.10",
+                "items": [
+                  "`[修复]` 区分显示 SCARA 最大负载和额定负载，并移除 J4 允许扭矩项目。",
+                  "`[修复]` 将 R15H 和 R20H 洁净型选项及规格修正为 ISO Class 3。",
+                  "`[改进]` 选型指南演示如何添加配置并从配置列表导出 Excel。播放指南会保留已保存的配置。",
+                  "`[改进]` 选型和文档页面统一了 CAD 下载路径，两个页面均可下载同一份文件。"
+                ]
+              },
+              {
+                "title": "Ver 26.11.30",
+                "items": [
+                  "`[修复]` SCARA 型号详情以规格表中的 J4 额定和最大允许负载惯量代替未注明的扭矩行。"
+                ]
+              },
+              {
+                "title": "Ver 26.11.27",
+                "items": [
+                  "`[修正]` 洁净型机器人的预计交期更新为 10 周。"
+                ]
+              },
+              {
                 "title": "Ver 26.11.26",
                 "items": [
-                  "`[新增]` 通过选项旁的信息图标预览部件照片和接线图。IP67 机器人本体选项会提示更换为IP54 高防护控制器。"
+                  "`[新增]` 点击选项旁的信息图标，即可查看该选项的详细信息。",
+                  "`[新增]` 选择 IP67 机器人本体时，详情会提示配套使用的 IP54 高防护控制器。",
+                  "`[变更]` 在型号详情页将配置加入列表后，只能从配置列表下载 Excel 文件。"
                 ]
               },
               {
@@ -3903,7 +4217,9 @@
                 "items": [
                   "`[改进]` SCARA 卡片并列显示标准型和洁净型的 Z 轴行程及标准循环时间。选择版本可查看对应型号和详细规格，洁净型标注为 ISO Class 4。多关节机器人卡片新增重复定位精度，详细规格新增各腕轴的允许扭矩。",
                   "`[改进]` 配置详情中，机器人本体和基本电缆使用机器人数量，各选配件可单独设置数量。多关节机器人仅在选中时才添加 I/O 电缆。选择 PROFINET 或 CC-Link 时会自动勾选对应的扩展卡，两处的数量同步更新。",
-                  "`[改进]` 未选择类型时，付费硬件选件显示在机器人型号下方。可单独将选件加入配置列表并调整数量。各卡片内的选件按用途分组，其中扩展卡分为通信、输入/输出和安全扩展，并更新了 R7H 专用零点校准工具的订货代码。示教器延长电缆可在“示教器”和“其他附件”两张卡片中选购。点击硬件行即可选择该项。SCARA J3 防护罩适用于 S4、S7 和 S10 的标准型和洁净型。",
+                  "`[改进]` 无需选择机器人，也可以将付费硬件选件加入配置列表并调整数量。未选择机器人类型筛选条件时，选件显示在型号列表下方。点击对应行即可选择该选件。",
+                  "`[改进]` 选件按用途分组，扩展卡分为通信、输入/输出和安全三类。已补充 R7H 专用零点校准工具的订货代码，示教器延长电缆可从“示教器”或“其他附件”卡片中添加。",
+                  "`[改进]` SCARA J3 防护罩按 S4、S7、S10 的标准型和洁净型分别显示。",
                   "`[改进]` Excel 配置清单显示配置总数和机器人总数，并将相同订货代码的数量合并到一行。",
                   "`[改进]` 浅色面板上的按钮和选中项以蓝色突出显示。",
                   "`[新增]` 每个机器人型号均提供独立地址及可搜索的详情页，支持分享、刷新和浏览器历史记录，并保留原有配置流程。",
@@ -4094,9 +4410,16 @@
             "title": "3D Simulation",
             "versions": [
               {
+                "title": "Ver 26.12.10",
+                "items": [
+                  "`[改进]` 网页虚拟视觉使用虚拟控制器的最新关节位置响应 InoRobotLab 标定拍摄请求。控制器断开时会结束拍摄会话。"
+                ]
+              },
+              {
                 "title": "Ver 26.11.26",
                 "items": [
-                  "`[支持]` 网页模拟器可通过 V2.2 桥接程序使用 Socket 或 EtherNet/IP 将虚拟视觉连接到控制器。 桥接程序 ZIP 包中仅包含一个可执行文件。"
+                  "`[支持]` 网页模拟器可通过 V2.2 桥接程序使用 Socket 或 EtherNet/IP 将虚拟视觉连接到控制器。 桥接程序 ZIP 包中仅包含一个可执行文件。",
+                  "`[改进]` 如果 3D 仿真未能加载，页面会以所选语言显示提示。点击“重试”可重新打开仿真。"
                 ]
               },
               {
@@ -4606,6 +4929,12 @@
             "title": "Robot Tool Selector",
             "versions": [
               {
+                "title": "Ver 26.12.10",
+                "items": [
+                  "`[改进]` 通过 AI 聊天助手的 CAD 分析链接，可直接打开工具选型的 CAD 选项卡。"
+                ]
+              },
+              {
                 "title": "Ver 26.11.22",
                 "items": [
                   "`[改进]` 大型 STEP 模型的轮廓线计算速度提升约 5 倍。"
@@ -4696,7 +5025,7 @@
               {
                 "title": "Ver 26.11.21",
                 "items": [
-                  "`[改进]` 页面样式和图标已内置于网站，指南图片在打开指南时才加载，生成器无需外部脚本即可更快打开。项目选项窗口的说明区域和指南窗口的背景与其他浅色对话框保持一致。",
+                  "`[改进]` 指南图片改为在打开指南时加载，以减少首屏加载内容。项目选项说明和使用指南也统一采用与其他对话框一致的浅色样式。",
                   "`[修复]` 修复了中文、越南语、土耳其语和俄语中流程列表的序号列标题显示为“无”的问题。"
                 ]
               },
@@ -4830,6 +5159,15 @@
           {
             "title": "Software",
             "versions": [
+              {
+                "title": "Ver 26.12.10",
+                "items": [
+                  "`[更新]` 韩语补丁工具 V2.0.0 将经过 K15 审校的韩语翻译应用于 R24C4 标准版和 F121 显示版的 InoRobotLab 与 Windows InoRobotTP，统一系统 I/O、现场总线、节能、制动器、独立轴、负载辨识和夹具标定界面的术语，并补齐漏译。",
+                  "`[改进]` InoRobotLab 的帮助菜单可打开软件、指令、远程 I/O 和远程以太网的韩语帮助。",
+                  "`[改进]` 可在同一安装程序中选择产品和版本、覆盖更新已有补丁或恢复备份文件。F121 版 RobotLab 打补丁后首次启动时可选择界面语言。",
+                  "`[修复]` 补齐了 Windows InoRobotTP 消息窗口中报警及操作记录的韩语翻译。"
+                ]
+              },
               {
                 "title": "Ver 26.11.26",
                 "items": [
@@ -4968,6 +5306,23 @@
           {
             "title": "Document",
             "versions": [
+              {
+                "title": "Ver 26.12.10",
+                "items": [
+                  "`[新增]` 为 7 款洁净型 SCARA 机器人新增 2D 图纸和 3D CAD。CAD 列表按型号显示标准型、洁净型或吊装型，以及负载和臂展。",
+                  "`[新增]` 通信配置文件新增 IMC100 API SDK R24C4，为 Windows x86 和 x64 分别提供 C# 与 C/C++ 软件包。",
+                  "`[修复]` 各文档分区的“全部”筛选只显示本分区的资料，并新增“全部认证文件”选项。",
+                  "`[改进]` 选型和文档页面统一了 CAD 下载路径，两个页面均可下载同一份文件。",
+                  "`[改进]` PDF 预览会显示实际文件名，并可直接在预览页面下载 PDF。",
+                  "`[更新]` 更换了 6 份 PDF，涵盖 IRCB501 标准型和高防护型控制器、功能安全、通信设置、InoRobotLab 和指令。"
+                ]
+              },
+              {
+                "title": "Ver 26.11.27",
+                "items": [
+                  "`[修正]` 示教器手册的 PDF 显示标题与实际文件名一致。"
+                ]
+              },
               {
                 "title": "Ver 26.11.25",
                 "items": [
@@ -5142,6 +5497,12 @@
             "title": "Debugging Tool",
             "versions": [
               {
+                "title": "Ver 26.12.02",
+                "items": [
+                  "`[改进]` 日志分析器 V2.2 的代码搜索可区分机器人和伺服的警告与报警，并显示分类依据。"
+                ]
+              },
+              {
                 "title": "Ver 26.11.25",
                 "items": [
                   "`[更新]` 日志分析器 V2.1 默认逐条显示重复日志和连锁报警，可按需勾选分组。"
@@ -5150,7 +5511,7 @@
               {
                 "title": "Ver 26.11.21",
                 "items": [
-                  "`[更新]` 更新了六款调试工具。每个 ZIP 仅包含一个 Windows 可执行文件。 Communication Tester V5.0 · Label Generator V2.0 · Trace V2.0 · Log Analyzer V2.0 · Project Compare V3.0 · CAD Lightweight V2.0",
+                  "`[更新]` 已更新六款调试工具。解压 ZIP 后运行 Windows 可执行文件。使用 Trace 时，请将随附的 IMC100API.dll 与可执行文件放在同一目录。 Communication Tester V5.0 · Label Generator V2.0 · Trace V2.0 · Log Analyzer V2.0 · Project Compare V3.0 · CAD Lightweight V2.0",
                   "`[改进]` 调试工具和零点校准页面已内置样式和图标，无需外部脚本即可更快打开。零点校准输入框会以轴名和列名进行朗读。"
                 ]
               },
@@ -5309,6 +5670,17 @@
                 ]
               }
             ]
+          },
+          {
+            "title": "Video Guides",
+            "versions": [
+              {
+                "title": "Ver 26.12.10",
+                "items": [
+                  "`[新增]` 首页的视频指南提供两段 SCARA 视频，分别介绍安装与接线以及滚珠花键丝杠维护。韩语界面播放韩语字幕版，其他语言界面播放英语原版。"
+                ]
+              }
+            ]
           }
         ]
       },
@@ -5460,10 +5832,10 @@
               {
                 "title": "Ver 2.2.0",
                 "items": [
-                  "`[수정]` Excel 라벨 영역의 행 높이를 18로 통일했습니다.",
-                  "`[수정]` 일부 라벨명이 파란색으로 표시되던 문제를 해결하고 글자색을 검은색으로 통일했습니다.",
-                  "`[수정]` 비트 라벨 영역의 셀 테두리가 사라지던 문제를 해결했습니다.",
-                  "`[수정]` 라벨명과 설명의 정렬이 서로 다르게 표시되던 문제를 해결하고, 왼쪽 정렬과 세로 가운데 정렬로 통일했습니다."
+                  "`[修复]` 将 Excel 标签区域的行高统一为 18。",
+                  "`[修复]` 修复了部分标签名称显示为蓝色的问题，文字统一使用黑色。",
+                  "`[修复]` 修复了位标签区域的单元格边框丢失的问题。",
+                  "`[修复]` 修复了标签名称与说明对齐方式不一致的问题，统一为左对齐、垂直居中。"
                 ]
               },
               {
@@ -5615,6 +5987,12 @@
             "title": "logAnalyzer",
             "versions": [
               {
+                "title": "Ver 2.2 (2026.12.02)",
+                "items": [
+                  "`[改进]` 代码搜索结果会标明机器人及伺服代码属于警告还是报警，并显示分类依据。机器人代码优先核对当前诊断日志的系统历史记录。"
+                ]
+              },
+              {
                 "title": "Ver 2.1 (2026.11.25)",
                 "items": [
                   "`[新增]` 可查看项目变量变更前后的值、诊断开始时的 I/O 状态、内核网络链路恢复所用时间以及报警前记录的线程周期。",
@@ -5647,38 +6025,38 @@
               {
                 "title": "Ver 1.3 (2026.11.03)",
                 "items": [
-                  "`[추가]` 포함한 부품을 색상·배치·좌표계를 유지한 GLB 파일로 내보낼 수 있도록 했습니다. 합친 부품은 하나의 메시로 저장하며, 현재 미리보기 품질을 적용합니다.",
-                  "`[추가]` 선택한 여러 부품을 위치·색상·정밀 형상을 유지한 하나의 부품으로 합치고 STEP으로 저장할 수 있도록 했습니다.",
-                  "`[개선]` 모델 트리에서 부품·그룹을 이동하거나 이름을 바꾸고, 편집한 트리 구조를 STEP 저장에 반영할 수 있도록 했습니다."
+                  "`[新增]` 可将纳入的零件导出为 GLB 文件，同时保留颜色、位置和坐标系。合并后的零件保存为单个网格，并采用当前预览质量。",
+                  "`[新增]` 可将选中的多个零件合并为一个零件并保存为 STEP，同时保留位置、颜色及精确几何形状。",
+                  "`[改进]` 可在模型树中移动零件或组并为其重命名，编辑后的树结构会在保存 STEP 时保留。"
                 ]
               },
               {
                 "title": "Ver 1.2 (2026.10.30)",
                 "items": [
-                  "`[추가]` 영점 좌표축을 모델의 면·직선 모서리에 평행 또는 수직으로 맞추고, X+/X−/Y+/Y−/Z+/Z− 방향을 지정할 수 있도록 했습니다.",
-                  "`[개선]` 여러 축의 맞춤 조건을 유지하면서 기준 방향·반대 방향을 즉시 적용하고, 고정된 맞춤을 확인하거나 해제할 수 있도록 했습니다.",
-                  "`[개선]` 영점·좌표계를 적용하면 선택한 위치가 새 0,0,0이 되며, 여러 번 적용한 변경도 STEP 저장에 반영되도록 했습니다. 면 스냅을 지원하고 대용량 모델의 일부 부품에서 스냅이 제한되던 문제를 해결했습니다.",
-                  "`[추가]` Ctrl+Z·Ctrl+Y로 부품 숨김·표시, 전체 포함·제외, 영점·좌표계 변경을 되돌리거나 다시 실행하고, Delete 키로 선택한 부품을 숨길 수 있도록 했습니다.",
-                  "`[추가]` 드래그 선택 버튼과 Alt+왼쪽 드래그로 사각형 선택을 지원합니다. 드래그 방향에 따라 완전히 포함된 부품 또는 일부가 걸친 부품을 선택할 수 있습니다.",
-                  "`[개선]` 숨긴 부품을 선택한 동안에는 3D 화면에 임시로 표시하고, 선택을 해제하면 다시 숨기도록 했습니다. 임시 표시는 STEP 내보내기 포함 상태를 바꾸지 않습니다.",
-                  "`[개선]` 그룹을 자동으로 펼치지 않고 선택 부품이 포함된 상위 그룹을 표시하며, 여러 항목을 선택한 뒤 한 번에 숨길 수 있도록 했습니다.",
-                  "`[수정]` STEP 가져오기와 부품 제외·원점·축 방향 변경 후 저장할 때 원본 부품·면 색상이 바뀌거나 누락되던 문제를 해결했습니다. 색상 정보가 없는 부품은 회색으로 표시합니다.",
-                  "`[수정]` STEP을 그대로 저장하거나 부품 제외·원점·축 방향 변경 후 저장할 때 파일 크기가 불필요하게 증가하던 문제를 해결했습니다."
+                  "`[新增]` 可使原点坐标轴与模型的面或直边平行或垂直，并指定 X+/X−/Y+/Y−/Z+/Z− 方向。",
+                  "`[改进]` 保留多根轴的对齐约束时，可立即应用参考方向或反方向，也可查看或解除已锁定的对齐。",
+                  "`[改进]` 应用原点和坐标系后，所选位置成为新的 (0, 0, 0)。连续多次应用的更改会反映在保存的 STEP 文件中。支持面吸附，并修复了大型模型中部分零件无法正常吸附的问题。",
+                  "`[新增]` 通过 Ctrl+Z 和 Ctrl+Y 可撤销或重做零件的显示与隐藏、全部纳入或排除以及原点与坐标系修改。按 Delete 可隐藏选中的零件。",
+                  "`[新增]` 可通过拖动选择按钮或按住 Alt 并用鼠标左键拖动进行框选。拖动方向决定是只选择完全位于框内的零件，还是也选择与选框相交的零件。",
+                  "`[改进]` 已隐藏的零件在选中时会暂时显示在 3D 视图中，取消选择后再次隐藏。临时显示不会改变该零件是否纳入 STEP 导出。",
+                  "`[改进]` 无需自动展开组，即可标示所选零件所属的上级组；选中多个项目后可一次性隐藏。",
+                  "`[修复]` 修复了导入 STEP 时，以及排除零件或修改原点、轴方向后保存时，原有的零件或面的颜色发生变化或丢失的问题。无颜色信息的零件显示为灰色。",
+                  "`[修复]` 修复了直接保存 STEP 时，以及排除零件或修改原点、轴方向后保存时，文件体积无谓增大的问题。"
                 ]
               },
               {
                 "title": "Ver 1.1 (2026.10.23)",
                 "items": [
-                  "`[추가]` 하위 항목들을 그룹으로 묶어 관리할 수 있도록 그룹 만들기 기능을 추가했습니다.",
-                  "`[수정]` 다운로드한 ZIP 파일을 빈 압축파일로 인식하던 문제를 해결했습니다."
+                  "`[新增]` 新增创建组功能，可将下级项目归组管理。",
+                  "`[修复]` 修复了下载的 ZIP 文件被识别为空压缩包的问题。"
                 ]
               },
               {
                 "title": "Ver 1.0 (2026.07.25)",
                 "items": [
-                  "`[신규]` 대용량 STEP/STP 파일을 PC에서 직접 불러와 부품별로 확인할 수 있는 경량 CAD 도구를 추가했습니다.",
-                  "`[추가]` 선택한 부품만 STEP 파일로 저장할 수 있도록 지원합니다.",
-                  "`[추가]` 파일의 영점 위치를 수정할 수 있습니다."
+                  "`[新增]` 推出轻量级 CAD 工具，可在电脑上直接打开大型 STEP 或 STP 文件，并逐个查看零件。",
+                  "`[新增]` 支持仅将选中的零件保存为 STEP 文件。",
+                  "`[新增]` 支持修改文件的原点位置。"
                 ]
               }
             ]
@@ -5694,6 +6072,44 @@
           {
             "title": "InoRobot Assistant",
             "versions": [
+              {
+                "title": "Ver 26.12.01",
+                "items": [
+                  "`[Cải tiến]` Thống kê lượt xem và thời gian hiển thị theo trang và ngôn ngữ giao diện thay cho lộ trình truy cập; đã cập nhật chính sách quyền riêng tư."
+                ]
+              },
+              {
+                "title": "Ver 26.11.30",
+                "items": [
+                  "`[Cải tiến]` Câu hỏi mua hàng và báo giá hiển thị số điện thoại văn phòng đã xác minh và liên kết INOVANCE Global.",
+                  "`[Cải tiến]` Danh sách mẫu robot được đánh số; tài liệu tham khảo SCARA mặc định dùng mẫu tiêu chuẩn.",
+                  "`[Sửa lỗi]` Câu hỏi về bộ phận dẫn đến đúng trang hướng dẫn phần cứng; chứng nhận S4 được đối chiếu theo tổ hợp robot và bộ điều khiển.",
+                  "`[Cải tiến]` Tra cứu thông số và chứng nhận theo trang hướng dẫn đúng mẫu; mã cảnh báo có thể bỏ tiền tố.",
+                  "`[Cải tiến]` Câu trả lời bằng tiếng Hàn hiển thị mã đầy đủ của robot SCARA và robot sáu trục rồi giải thích từng phần.",
+                  "`[Sửa lỗi]` Câu hỏi bằng tiếng Hàn về chứng nhận robot sáu trục 4 kg nay nhận được tài liệu R4/R4H phù hợp và liên kết PDF gốc thay vì thông số.",
+                  "`[Sửa lỗi]` Câu trả lời bằng tiếng Hàn về chứng nhận R4/R4H không còn dẫn chứng chỉ của mẫu bộ điều khiển khác."
+                ]
+              },
+              {
+                "title": "Ver 26.11.29",
+                "items": [
+                  "`[Thay đổi]` Chính sách quyền riêng tư nêu rõ dữ liệu dùng để thống kê lượt truy cập và thời hạn lưu trữ."
+                ]
+              },
+              {
+                "title": "Ver 26.11.27",
+                "items": [
+                  "`[Đã sửa]` Lượt truy cập từ môi trường thử nghiệm cục bộ và bản xem trước không còn được tính vào thống kê của trang chính thức.",
+                  "`[Bổ sung]` Hỏi chatbot AI ở trang chủ về mẫu robot, mã cảnh báo, tệp CAD và tài liệu, rồi mở nguồn tham khảo trong câu trả lời.",
+                  "`[Cải tiến]` Chính sách quyền riêng tư giải thích cách chatbot AI xử lý và lưu giữ câu hỏi."
+                ]
+              },
+              {
+                "title": "Ver 26.11.26",
+                "items": [
+                  "`[Cải tiến]` Liên kết công cụ được chia sẻ sẽ mở bằng ngôn ngữ đã chỉ định trong liên kết."
+                ]
+              },
               {
                 "title": "Ver 26.11.21",
                 "items": [
@@ -5780,9 +6196,32 @@
             "title": "Robot Model Select",
             "versions": [
               {
+                "title": "Ver 26.12.10",
+                "items": [
+                  "`[Sửa lỗi]` Hiển thị riêng tải trọng tối đa và tải trọng định mức của SCARA, đồng thời bỏ mục mô-men cho phép của J4.",
+                  "`[Sửa lỗi]` Sửa tùy chọn và thông số phiên bản sạch R15H và R20H thành ISO Class 3.",
+                  "`[Cải tiến]` Hướng dẫn chọn mẫu minh họa cách thêm cấu hình và xuất danh sách sang Excel. Các cấu hình đã lưu được giữ nguyên khi xem hướng dẫn.",
+                  "`[Cải tiến]` Trang Chọn mẫu và Tài liệu dùng chung đường dẫn tải xuống cho cùng một bộ tệp CAD."
+                ]
+              },
+              {
+                "title": "Ver 26.11.30",
+                "items": [
+                  "`[Sửa lỗi]` Chi tiết SCARA hiển thị mômen quán tính tải J4 cho phép ở mức danh định và tối đa khi có thông số, thay cho dòng mômen xoắn không được công bố."
+                ]
+              },
+              {
+                "title": "Ver 26.11.27",
+                "items": [
+                  "`[Đã sửa]` Cập nhật thời gian giao hàng dự kiến của robot phòng sạch thành 10 tuần."
+                ]
+              },
+              {
                 "title": "Ver 26.11.26",
                 "items": [
-                  "`[Thêm]` Xem ảnh phụ kiện và sơ đồ đấu nối từ biểu tượng thông tin cạnh tùy chọn. Tùy chọn thân robot IP67 giải thích việc chuyển sang bộ điều khiển High-protection IP54."
+                  "`[Thêm]` Bấm biểu tượng thông tin bên cạnh tùy chọn để xem chi tiết của tùy chọn đó.",
+                  "`[Thêm]` Khi chọn thân robot IP67, phần chi tiết sẽ cho biết bộ điều khiển IP54 loại bảo vệ cao đi kèm.",
+                  "`[Thay đổi]` Thêm cấu hình từ trang chi tiết mẫu robot, sau đó chỉ tải tệp Excel từ danh sách cấu hình."
                 ]
               },
               {
@@ -5790,7 +6229,9 @@
                 "items": [
                   "`[Cải tiến]` Thẻ SCARA hiển thị song song hành trình trục Z và thời gian chu kỳ tiêu chuẩn của phiên bản tiêu chuẩn và phòng sạch. Khi chọn phiên bản, thẻ mở đúng mã mẫu và thông số. Các mẫu phòng sạch được ghi là ISO Class 4. Thẻ robot khớp nối hiển thị độ lặp lại và phần thông số chi tiết có mô-men xoắn cho phép của từng trục cổ tay.",
                   "`[Cải tiến]` Thân robot và cáp tiêu chuẩn dùng số lượng robot đã nhập. Các tùy chọn có số lượng riêng. Cáp I/O của robot khớp nối chỉ được thêm khi được chọn. Khi chọn PROFINET hoặc CC-Link, card mở rộng tương ứng cũng được chọn và số lượng ở hai mục được đồng bộ.",
-                  "`[Cải tiến]` Khi chưa chọn loại, các tùy chọn phần cứng trả phí xuất hiện bên dưới danh sách mẫu robot. Có thể thêm riêng từng tùy chọn vào danh sách cấu hình và điều chỉnh số lượng. Các mục trong mỗi thẻ được nhóm theo chức năng. Card mở rộng được chia thành truyền thông, I/O và an toàn. Dụng cụ hiệu chuẩn điểm 0 cho R7H có mã đặt hàng riêng. Có thể thêm cáp nối dài tay dạy từ cả hai thẻ Tay dạy và Phụ kiện khác. Nhấn vào hàng để chọn phụ kiện. Vỏ bảo vệ J3 cho SCARA dùng được với cả bản tiêu chuẩn và bản phòng sạch của S4, S7 và S10.",
+                  "`[Cải tiến]` Bạn có thể thêm và chỉnh số lượng tùy chọn phần cứng trả phí trong danh sách cấu hình mà không cần chọn robot. Khi chưa lọc theo loại robot, các tùy chọn nằm dưới danh sách mẫu. Bấm vào dòng tương ứng để chọn.",
+                  "`[Cải tiến]` Các mục được nhóm theo công dụng. Card mở rộng được chia thành nhóm truyền thông, I/O và an toàn. Mã đặt hàng của dụng cụ hiệu chỉnh zero cho R7H đã được bổ sung. Có thể thêm cáp nối dài tay dạy từ mục Tay dạy hoặc Phụ kiện khác.",
+                  "`[Cải tiến]` Nắp bảo vệ J3 của SCARA được hiển thị theo phiên bản tiêu chuẩn hoặc phòng sạch tương ứng của S4, S7 và S10.",
                   "`[Cải tiến]` Bảng Excel hiển thị tổng số cấu hình và robot, đồng thời cộng số lượng đặt hàng có cùng mã vào một dòng.",
                   "`[Cải thiện]` Các nút và mục đang chọn được tô xanh dương trên nền sáng.",
                   "`[Thêm]` Mỗi mẫu robot có địa chỉ và trang chi tiết có thể tìm kiếm, hỗ trợ chia sẻ, tải lại và lịch sử trình duyệt với quy trình cấu hình hiện có.",
@@ -5981,9 +6422,16 @@
             "title": "3D Simulation",
             "versions": [
               {
+                "title": "Ver 26.12.10",
+                "items": [
+                  "`[Cải tiến]` Thị giác ảo trên web dùng vị trí khớp mới nhất từ bộ điều khiển ảo khi xử lý yêu cầu chụp ảnh hiệu chuẩn của InoRobotLab. Phiên chụp kết thúc khi bộ điều khiển mất kết nối."
+                ]
+              },
+              {
                 "title": "Ver 26.11.26",
                 "items": [
-                  "`[Hỗ trợ]` Trình mô phỏng web có thể kết nối thị giác ảo với bộ điều khiển qua Socket hoặc EtherNet/IP bằng cầu nối V2.2. Tệp ZIP của cầu nối chỉ chứa một tệp thực thi."
+                  "`[Hỗ trợ]` Trình mô phỏng web có thể kết nối thị giác ảo với bộ điều khiển qua Socket hoặc EtherNet/IP bằng cầu nối V2.2. Tệp ZIP của cầu nối chỉ chứa một tệp thực thi.",
+                  "`[Cải tiến]` Nếu không tải được mô phỏng 3D, trang sẽ hiện thông báo bằng ngôn ngữ đã chọn. Bấm Thử lại để mở lại."
                 ]
               },
               {
@@ -6493,6 +6941,12 @@
             "title": "Robot Tool Selector",
             "versions": [
               {
+                "title": "Ver 26.12.10",
+                "items": [
+                  "`[Cải tiến]` Liên kết phân tích CAD trong chatbot AI mở trực tiếp thẻ CAD của công cụ chọn tải."
+                ]
+              },
+              {
                 "title": "Ver 26.11.22",
                 "items": [
                   "`[Cải tiến]` Đường viền của mô hình STEP lớn được tính nhanh hơn khoảng 5 lần."
@@ -6583,7 +7037,7 @@
               {
                 "title": "Ver 26.11.21",
                 "items": [
-                  "`[Cải tiến]` Kiểu hiển thị và biểu tượng nay có sẵn trong trang, hình ảnh hướng dẫn chỉ tải khi mở hướng dẫn, nên trình tạo mở nhanh hơn mà không cần script bên ngoài. Vùng mô tả của cửa sổ Tùy chọn dự án và nền cửa sổ hướng dẫn đồng bộ với các hộp thoại sáng khác.",
+                  "`[Cải tiến]` Hình ảnh chỉ được tải khi mở hướng dẫn để giảm lượng dữ liệu tải ở màn hình đầu tiên. Phần mô tả tùy chọn dự án và hướng dẫn dùng giao diện sáng như các hộp thoại khác.",
                   "`[Sửa lỗi]` Cột số thứ tự của danh sách quy trình không còn hiển thị từ mang nghĩa “không” trong tiếng Trung, tiếng Việt, tiếng Thổ Nhĩ Kỳ và tiếng Nga."
                 ]
               },
@@ -6717,6 +7171,15 @@
           {
             "title": "Software",
             "versions": [
+              {
+                "title": "Ver 26.12.10",
+                "items": [
+                  "`[Cập nhật]` Trình cài bản vá tiếng Hàn V2.0.0 áp dụng bản dịch đã duyệt trên K15 cho InoRobotLab và InoRobotTP trên Windows, gồm phiên bản R24C4 tiêu chuẩn và F121 hiển thị. Bản vá bổ sung và thống nhất thuật ngữ cho I/O hệ thống, bus trường, tiết kiệm năng lượng, phanh, trục độc lập, nhận dạng tải và hiệu chuẩn tay gắp.",
+                  "`[Cải tiến]` Menu Trợ giúp của InoRobotLab liên kết tới tài liệu tiếng Hàn về phần mềm, lệnh, I/O từ xa và Ethernet từ xa.",
+                  "`[Cải tiến]` Có thể chọn sản phẩm và phiên bản trong cùng một trình cài đặt, cập nhật bản vá hiện có hoặc khôi phục các tệp đã sao lưu. F121 RobotLab cho phép chọn ngôn ngữ ở lần chạy đầu tiên sau khi cài bản vá.",
+                  "`[Sửa lỗi]` Bổ sung bản dịch tiếng Hàn còn thiếu cho báo động và lịch sử thao tác trong khung thông báo của InoRobotTP trên Windows."
+                ]
+              },
               {
                 "title": "Ver 26.11.26",
                 "items": [
@@ -6855,6 +7318,23 @@
           {
             "title": "Document",
             "versions": [
+              {
+                "title": "Ver 26.12.10",
+                "items": [
+                  "`[Thêm]` Thêm bản vẽ 2D và dữ liệu CAD 3D cho 7 mẫu SCARA phòng sạch. Danh sách CAD hiển thị loại tiêu chuẩn, phòng sạch hoặc treo trần cùng tải trọng và tầm với của từng mẫu.",
+                  "`[Thêm]` Thêm IMC100 API SDK R24C4 vào mục Hồ sơ truyền thông, với các gói C# và C/C++ riêng dành cho Windows x86 và x64.",
+                  "`[Sửa lỗi]` Bộ lọc Tất cả chỉ hiển thị tài liệu của mục đã chọn và mục Chứng nhận có thêm tùy chọn Tất cả.",
+                  "`[Cải tiến]` Trang Chọn mẫu và Tài liệu dùng chung đường dẫn tải xuống cho cùng một bộ tệp CAD.",
+                  "`[Cải tiến]` Bản xem trước PDF hiển thị tên tệp thực tế và cho phép tải PDF ngay trên cùng trang.",
+                  "`[Cập nhật]` Thay 6 tệp PDF về bộ điều khiển IRCB501 tiêu chuẩn và bảo vệ cao, an toàn chức năng, cài đặt truyền thông, InoRobotLab và các lệnh."
+                ]
+              },
+              {
+                "title": "Ver 26.11.27",
+                "items": [
+                  "`[Đã sửa]` Tiêu đề hiển thị của PDF hướng dẫn tay dạy giờ khớp với tên tệp."
+                ]
+              },
               {
                 "title": "Ver 26.11.25",
                 "items": [
@@ -7029,6 +7509,12 @@
             "title": "Debugging Tool",
             "versions": [
               {
+                "title": "Ver 26.12.02",
+                "items": [
+                  "`[Cải tiến]` Tìm kiếm mã trong Log Analyzer V2.2 phân biệt cảnh báo với báo động của robot và servo, đồng thời hiển thị căn cứ phân loại."
+                ]
+              },
+              {
                 "title": "Ver 26.11.25",
                 "items": [
                   "`[Cập nhật]` Log Analyzer V2.1 hiển thị riêng từng bản ghi lặp và từng cảnh báo trong chuỗi. Có thể bật tùy chọn nhóm khi cần."
@@ -7037,7 +7523,7 @@
               {
                 "title": "Ver 26.11.21",
                 "items": [
-                  "`[Cập nhật]` Đã cập nhật sáu công cụ gỡ lỗi. Mỗi tệp ZIP chứa một tệp thực thi Windows. Communication Tester V5.0 · Label Generator V2.0 · Trace V2.0 · Log Analyzer V2.0 · Project Compare V3.0 · CAD Lightweight V2.0",
+                  "`[Cập nhật]` Đã cập nhật sáu công cụ gỡ lỗi. Giải nén ZIP rồi mở tệp thực thi trên Windows. Với Trace, hãy giữ tệp IMC100API.dll đi kèm trong cùng thư mục với tệp thực thi. Communication Tester V5.0 · Label Generator V2.0 · Trace V2.0 · Log Analyzer V2.0 · Project Compare V3.0 · CAD Lightweight V2.0",
                   "`[Cải tiến]` Trang Công cụ gỡ lỗi và Hiệu chỉnh điểm 0 đã có sẵn kiểu hiển thị và biểu tượng nên mở nhanh hơn mà không cần script bên ngoài. Các ô nhập hiệu chỉnh điểm 0 được đọc kèm tên trục và tên cột."
                 ]
               },
@@ -7196,6 +7682,17 @@
                 ]
               }
             ]
+          },
+          {
+            "title": "Video Guides",
+            "versions": [
+              {
+                "title": "Ver 26.12.10",
+                "items": [
+                  "`[Thêm]` Mục Video hướng dẫn trên trang chủ có hai video SCARA về lắp đặt và đấu dây, và bảo dưỡng vít me then hoa bi. Giao diện tiếng Hàn phát bản có phụ đề tiếng Hàn, còn các giao diện khác phát bản gốc tiếng Anh."
+                ]
+              }
+            ]
           }
         ]
       },
@@ -7347,10 +7844,10 @@
               {
                 "title": "Ver 2.2.0",
                 "items": [
-                  "`[수정]` Excel 라벨 영역의 행 높이를 18로 통일했습니다.",
-                  "`[수정]` 일부 라벨명이 파란색으로 표시되던 문제를 해결하고 글자색을 검은색으로 통일했습니다.",
-                  "`[수정]` 비트 라벨 영역의 셀 테두리가 사라지던 문제를 해결했습니다.",
-                  "`[수정]` 라벨명과 설명의 정렬이 서로 다르게 표시되던 문제를 해결하고, 왼쪽 정렬과 세로 가운데 정렬로 통일했습니다."
+                  "`[Sửa lỗi]` Đồng nhất chiều cao hàng trong vùng nhãn Excel ở mức 18.",
+                  "`[Sửa lỗi]` Sửa lỗi một số tên nhãn hiển thị màu xanh lam. Toàn bộ chữ trên nhãn nay có màu đen.",
+                  "`[Sửa lỗi]` Sửa lỗi mất đường viền ô trong vùng nhãn bit.",
+                  "`[Sửa lỗi]` Sửa lỗi tên nhãn và phần mô tả có cách căn lề khác nhau. Cả hai nay được căn trái và căn giữa theo chiều dọc."
                 ]
               },
               {
@@ -7502,6 +7999,12 @@
             "title": "logAnalyzer",
             "versions": [
               {
+                "title": "Ver 2.2 (2026.12.02)",
+                "items": [
+                  "`[Cải tiến]` Kết quả tra cứu cho biết mã robot hoặc servo là cảnh báo hay báo động và hiển thị căn cứ phân loại. Với mã robot, hệ thống ưu tiên kiểm tra lịch sử hệ thống trong nhật ký chẩn đoán đang mở."
+                ]
+              },
+              {
                 "title": "Ver 2.1 (2026.11.25)",
                 "items": [
                   "`[Thêm]` Có thể xem giá trị biến dự án trước và sau khi thay đổi, trạng thái I/O khi bắt đầu chẩn đoán, thời gian khôi phục liên kết mạng do nhân hệ điều hành ghi nhận và chu kỳ luồng ngay trước cảnh báo.",
@@ -7534,38 +8037,38 @@
               {
                 "title": "Ver 1.3 (2026.11.03)",
                 "items": [
-                  "`[추가]` 포함한 부품을 색상·배치·좌표계를 유지한 GLB 파일로 내보낼 수 있도록 했습니다. 합친 부품은 하나의 메시로 저장하며, 현재 미리보기 품질을 적용합니다.",
-                  "`[추가]` 선택한 여러 부품을 위치·색상·정밀 형상을 유지한 하나의 부품으로 합치고 STEP으로 저장할 수 있도록 했습니다.",
-                  "`[개선]` 모델 트리에서 부품·그룹을 이동하거나 이름을 바꾸고, 편집한 트리 구조를 STEP 저장에 반영할 수 있도록 했습니다."
+                  "`[Thêm]` Cho phép xuất các chi tiết được đưa vào tệp GLB mà vẫn giữ màu sắc, vị trí và hệ tọa độ. Các chi tiết đã gộp được lưu thành một lưới duy nhất theo chất lượng xem trước hiện tại.",
+                  "`[Thêm]` Cho phép gộp các chi tiết đã chọn thành một chi tiết duy nhất và lưu dưới dạng STEP mà vẫn giữ vị trí, màu sắc và hình học chính xác.",
+                  "`[Cải tiến]` Có thể di chuyển hoặc đổi tên chi tiết và nhóm trong cây mô hình. Cấu trúc cây sau khi chỉnh sửa được giữ lại khi lưu STEP."
                 ]
               },
               {
                 "title": "Ver 1.2 (2026.10.30)",
                 "items": [
-                  "`[추가]` 영점 좌표축을 모델의 면·직선 모서리에 평행 또는 수직으로 맞추고, X+/X−/Y+/Y−/Z+/Z− 방향을 지정할 수 있도록 했습니다.",
-                  "`[개선]` 여러 축의 맞춤 조건을 유지하면서 기준 방향·반대 방향을 즉시 적용하고, 고정된 맞춤을 확인하거나 해제할 수 있도록 했습니다.",
-                  "`[개선]` 영점·좌표계를 적용하면 선택한 위치가 새 0,0,0이 되며, 여러 번 적용한 변경도 STEP 저장에 반영되도록 했습니다. 면 스냅을 지원하고 대용량 모델의 일부 부품에서 스냅이 제한되던 문제를 해결했습니다.",
-                  "`[추가]` Ctrl+Z·Ctrl+Y로 부품 숨김·표시, 전체 포함·제외, 영점·좌표계 변경을 되돌리거나 다시 실행하고, Delete 키로 선택한 부품을 숨길 수 있도록 했습니다.",
-                  "`[추가]` 드래그 선택 버튼과 Alt+왼쪽 드래그로 사각형 선택을 지원합니다. 드래그 방향에 따라 완전히 포함된 부품 또는 일부가 걸친 부품을 선택할 수 있습니다.",
-                  "`[개선]` 숨긴 부품을 선택한 동안에는 3D 화면에 임시로 표시하고, 선택을 해제하면 다시 숨기도록 했습니다. 임시 표시는 STEP 내보내기 포함 상태를 바꾸지 않습니다.",
-                  "`[개선]` 그룹을 자동으로 펼치지 않고 선택 부품이 포함된 상위 그룹을 표시하며, 여러 항목을 선택한 뒤 한 번에 숨길 수 있도록 했습니다.",
-                  "`[수정]` STEP 가져오기와 부품 제외·원점·축 방향 변경 후 저장할 때 원본 부품·면 색상이 바뀌거나 누락되던 문제를 해결했습니다. 색상 정보가 없는 부품은 회색으로 표시합니다.",
-                  "`[수정]` STEP을 그대로 저장하거나 부품 제외·원점·축 방향 변경 후 저장할 때 파일 크기가 불필요하게 증가하던 문제를 해결했습니다."
+                  "`[Thêm]` Cho phép căn các trục tọa độ tại gốc song song hoặc vuông góc với mặt hay cạnh thẳng của mô hình và đặt theo hướng X+/X−/Y+/Y−/Z+/Z−.",
+                  "`[Cải tiến]` Có thể áp dụng ngay hướng tham chiếu hoặc hướng ngược lại mà vẫn giữ các ràng buộc căn chỉnh của nhiều trục, đồng thời có thể kiểm tra hoặc mở khóa căn chỉnh đã khóa.",
+                  "`[Cải tiến]` Khi áp dụng gốc và hệ tọa độ mới, vị trí được chọn trở thành (0, 0, 0) mới. Tệp STEP lưu cả những thay đổi áp dụng liên tiếp. Hỗ trợ bắt dính vào mặt và khắc phục hạn chế bắt dính ở một số chi tiết trong mô hình lớn.",
+                  "`[Thêm]` Dùng Ctrl+Z và Ctrl+Y để hoàn tác và làm lại thao tác ẩn hoặc hiện chi tiết, đưa vào hoặc loại trừ toàn bộ chi tiết và thay đổi gốc hay hệ tọa độ. Nhấn Delete để ẩn các chi tiết đã chọn.",
+                  "`[Thêm]` Hỗ trợ chọn theo khung chữ nhật bằng nút chọn kéo hoặc bằng cách giữ Alt và kéo chuột trái. Hướng kéo quyết định chỉ chọn chi tiết nằm hoàn toàn trong khung hay chọn cả chi tiết giao với khung.",
+                  "`[Cải tiến]` Các chi tiết bị ẩn tạm thời hiện trong khung nhìn 3D khi được chọn và ẩn lại khi bỏ chọn. Việc hiển thị tạm thời không làm thay đổi trạng thái đưa vào khi xuất STEP.",
+                  "`[Cải tiến]` Hiển thị nhóm cấp trên chứa chi tiết đã chọn mà không tự động mở rộng nhóm. Có thể chọn rồi ẩn nhiều mục cùng lúc.",
+                  "`[Sửa lỗi]` Sửa lỗi màu gốc của chi tiết hoặc mặt bị thay đổi hay mất khi nhập STEP hoặc khi lưu sau khi loại trừ chi tiết, đổi gốc hay hướng trục. Chi tiết không có thông tin màu được hiển thị màu xám.",
+                  "`[Sửa lỗi]` Sửa lỗi tệp STEP tăng dung lượng không cần thiết khi lưu nguyên trạng hoặc khi lưu sau khi loại trừ chi tiết, đổi gốc hay hướng trục."
                 ]
               },
               {
                 "title": "Ver 1.1 (2026.10.23)",
                 "items": [
-                  "`[추가]` 하위 항목들을 그룹으로 묶어 관리할 수 있도록 그룹 만들기 기능을 추가했습니다.",
-                  "`[수정]` 다운로드한 ZIP 파일을 빈 압축파일로 인식하던 문제를 해결했습니다."
+                  "`[Thêm]` Thêm chức năng Tạo nhóm để gom và quản lý các mục con.",
+                  "`[Sửa lỗi]` Sửa lỗi tệp ZIP tải xuống bị nhận dạng là tệp nén rỗng."
                 ]
               },
               {
                 "title": "Ver 1.0 (2026.07.25)",
                 "items": [
-                  "`[신규]` 대용량 STEP/STP 파일을 PC에서 직접 불러와 부품별로 확인할 수 있는 경량 CAD 도구를 추가했습니다.",
-                  "`[추가]` 선택한 부품만 STEP 파일로 저장할 수 있도록 지원합니다.",
-                  "`[추가]` 파일의 영점 위치를 수정할 수 있습니다."
+                  "`[Mới]` Ra mắt công cụ CAD gọn nhẹ cho phép mở tệp STEP hoặc STP dung lượng lớn trực tiếp trên máy tính và kiểm tra từng chi tiết.",
+                  "`[Thêm]` Cho phép chỉ lưu các chi tiết đã chọn vào tệp STEP.",
+                  "`[Thêm]` Cho phép thay đổi vị trí gốc tọa độ của tệp."
                 ]
               }
             ]
@@ -7581,6 +8084,44 @@
           {
             "title": "InoRobot Assistant",
             "versions": [
+              {
+                "title": "Ver 26.12.01",
+                "items": [
+                  "`[İyileştirme]` Gezinme sırası yerine sayfa ve arayüz diline göre görüntüleme sayısı ve görünür süre ölçülür. Gizlilik Politikası güncellendi."
+                ]
+              },
+              {
+                "title": "Ver 26.11.30",
+                "items": [
+                  "`[İyileştirme]` Satın alma ve teklif sorularında doğrulanmış yerel ofis telefonu ile INOVANCE Global bağlantıları gösterilir.",
+                  "`[İyileştirme]` Robot model listeleri numaralandırılır; SCARA kaynaklarında varsayılan olarak standart modeller gösterilir.",
+                  "`[Düzeltildi]` Bileşen soruları donanım kılavuzunun ilgili sayfasına, S4 sertifikaları ise doğru robot ve kontrolör yapılandırmasına bağlanır.",
+                  "`[İyileştirme]` Teknik sorular ve sertifikalar doğru modelin kılavuz sayfasına bağlanır; alarm kodu öneksiz de aranabilir.",
+                  "`[İyileştirme]` Korece model kodu yanıtları, SCARA ve altı eksenli robotların tam model kodlarını gösterir ve her bölümü sırayla açıklar.",
+                  "`[Düzeltme]` 4 kg altı eksenli robotlara ilişkin Korece sertifika sorularına artık teknik özellikler yerine ilgili R4/R4H belgeleri ve özgün PDF bağlantıları verilir.",
+                  "`[Düzeltme]` Korece R4/R4H sertifika yanıtları artık farklı bir kontrolör modelinin sertifikasını göstermez."
+                ]
+              },
+              {
+                "title": "Ver 26.11.29",
+                "items": [
+                  "`[Değişiklik]` Gizlilik politikasında ziyaret istatistiklerinde kullanılan veriler ve saklama süreleri açıklanıyor."
+                ]
+              },
+              {
+                "title": "Ver 26.11.27",
+                "items": [
+                  "`[Düzeltildi]` Yerel test ve önizleme ziyaretleri artık yayındaki sitenin istatistiklerine dahil edilmez.",
+                  "`[Eklendi]` Ana sayfadaki yapay zekâ sohbet botuna robot modelleri, alarm kodları, CAD dosyaları ve kılavuzlar hakkında soru sorabilir ve yanıtın kaynaklarını açabilirsiniz.",
+                  "`[İyileştirildi]` Gizlilik politikası, sohbet botu sorularının nasıl işlendiğini ve saklandığını açıklıyor."
+                ]
+              },
+              {
+                "title": "Ver 26.11.26",
+                "items": [
+                  "`[İyileştirildi]` Paylaşılan araç bağlantıları, bağlantıda belirtilen dilde açılır."
+                ]
+              },
               {
                 "title": "Ver 26.11.21",
                 "items": [
@@ -7667,9 +8208,32 @@
             "title": "Robot Model Select",
             "versions": [
               {
+                "title": "Ver 26.12.10",
+                "items": [
+                  "`[Düzeltildi]` SCARA modellerinde azami ve nominal taşıma kapasitesi ayrı gösterilir; J4 izin verilen tork satırı kaldırıldı.",
+                  "`[Düzeltildi]` R15H ve R20H temiz tip seçeneği ve teknik özellikleri ISO Class 3 olarak düzeltildi.",
+                  "`[İyileştirme]` Model seçimi kılavuzu, yapılandırma eklemeyi ve listeyi Excel’e aktarmayı gösterir. Kılavuzu izlerken kayıtlı yapılandırmalar korunur.",
+                  "`[İyileştirme]` Model Seçimi ve Belgeler sayfaları aynı CAD dosyalarını ortak bir konumdan indirir."
+                ]
+              },
+              {
+                "title": "Ver 26.11.30",
+                "items": [
+                  "`[Düzeltildi]` SCARA model ayrıntıları belirtilmemiş tork satırı yerine varsa J4 izin verilen nominal ve azami yük ataletini gösterir."
+                ]
+              },
+              {
+                "title": "Ver 26.11.27",
+                "items": [
+                  "`[Düzeltildi]` Temiz oda robotlarının tahmini teslim süresi 10 hafta olarak güncellendi."
+                ]
+              },
+              {
                 "title": "Ver 26.11.26",
                 "items": [
-                  "`[Eklendi]` Seçeneklerin yanındaki bilgi simgelerinden parça fotoğraflarını ve bağlantı şemalarını önizleyin. IP67 robot gövdesi seçeneği IP54 High-protection kontrolöre geçişi açıklar."
+                  "`[Eklendi]` Bir seçeneğin ayrıntılarını görmek için yanındaki bilgi simgesine tıklayın.",
+                  "`[Eklendi]` IP67 robot gövdesini seçtiğinizde kullanılacak yüksek korumalı IP54 denetleyici ayrıntılarda belirtilir.",
+                  "`[Değiştirildi]` Model ayrıntılarından yapılandırmaları listeye ekleyin. Excel dosyası yalnızca yapılandırma listesinden indirilebilir."
                 ]
               },
               {
@@ -7677,7 +8241,9 @@
                 "items": [
                   "`[İyileştirildi]` SCARA kartlarında standart ve temiz oda tiplerinin Z ekseni strokları ve standart çevrim süreleri yan yana gösterilir. Seçilen tipin model numarası ve teknik özellikleri açılır. Temiz oda modelleri ISO Class 4 olarak belirtilir. Mafsallı robot kartlarına tekrarlanabilirlik, ayrıntılara ise bilek eksenlerinin izin verilen torkları eklendi.",
                   "`[İyileştirildi]` Robot gövdesi ve standart kablo için robot adedi kullanılır. İsteğe bağlı bileşenlerin adetleri ayrı girilir. Mafsallı robotların G/Ç kabloları yalnızca seçildiğinde eklenir. PROFINET veya CC-Link seçildiğinde ilgili genişletme kartı da seçilir ve iki bölümdeki adet birlikte güncellenir.",
-                  "`[İyileştirildi]` Tür seçilmediğinde ücretli donanım seçenekleri robot modellerinin altında görünür. Bu seçenekler robot seçmeden yapılandırma listesine eklenebilir ve miktarları değiştirilebilir. Her karttaki ürünler işlevlerine göre gruplandı. Genişletme kartları iletişim, giriş/çıkış ve güvenlik olarak ayrıldı. R7H sıfır noktası kalibrasyon aparatı için sipariş kodu güncellendi. Programlama kumandası uzatma kabloları hem Programlama kumandası hem de Diğer Aksesuarlar kartından eklenebilir. Donanım satırına tıklayarak seçim yapabilirsiniz. SCARA J3 kapakları S4, S7 ve S10 modellerinin standart ve temiz oda sürümleri için sunulur.",
+                  "`[İyileştirildi]` Robot seçmeden ücretli donanım seçeneklerini yapılandırma listesine ekleyebilir ve miktarlarını değiştirebilirsiniz. Robot türü filtresi seçilmediğinde seçenekler model listesinin altında görünür. Seçmek için ilgili satıra tıklayın.",
+                  "`[İyileştirildi]` Ürünler kullanım amacına göre gruplandı. Genişletme kartları iletişim, G/Ç ve güvenlik olarak ayrıldı. R7H sıfır kalibrasyon aracının sipariş kodu eklendi. Programlama kumandası uzatma kablosu hem kumanda hem de Diğer Aksesuarlar kartından eklenebilir.",
+                  "`[İyileştirildi]` SCARA J3 koruyucu kapakları, S4, S7 ve S10’un uygun standart veya temiz oda sürümüne göre gösterilir.",
                   "`[İyileştirildi]` Excel listesinde toplam yapılandırma ve robot sayısı gösterilir. Aynı sipariş koduna ait miktarlar tek satırda toplanır.",
                   "`[İyileştirildi]` Açık renkli panellerde düğmeler ve seçili öğeler maviyle vurgulanıyor.",
                   "`[Eklendi]` Her robot modeli için aranabilir ayrıntı sayfası ve paylaşma, yenileme ve tarayıcı geçmişini destekleyen benzersiz adres eklendi; mevcut yapılandırma akışı korundu.",
@@ -7868,9 +8434,16 @@
             "title": "3D Simulation",
             "versions": [
               {
+                "title": "Ver 26.12.10",
+                "items": [
+                  "`[İyileştirme]` Web sanal görüşü, InoRobotLab kalibrasyon çekim isteklerini sanal kontrolörün en güncel eklem konumlarıyla işler. Kontrolörün bağlantısı kesilirse çekim oturumu kapanır."
+                ]
+              },
+              {
                 "title": "Ver 26.11.26",
                 "items": [
-                  "`[Destek]` Web simülatöründe sanal görüntü işleme, V2.2 köprüsü üzerinden Socket veya EtherNet/IP ile kontrolöre bağlanabilir. Köprü ZIP arşivi tek bir yürütülebilir dosya içerir."
+                  "`[Destek]` Web simülatöründe sanal görüntü işleme, V2.2 köprüsü üzerinden Socket veya EtherNet/IP ile kontrolöre bağlanabilir. Köprü ZIP arşivi tek bir yürütülebilir dosya içerir.",
+                  "`[İyileştirildi]` 3D simülasyonu yüklenemezse seçtiğiniz dilde bir bildirim gösterilir. Yeniden açmak için Tekrar dene düğmesine tıklayın."
                 ]
               },
               {
@@ -8380,6 +8953,12 @@
             "title": "Robot Tool Selector",
             "versions": [
               {
+                "title": "Ver 26.12.10",
+                "items": [
+                  "`[İyileştirildi]` Yapay zekâ sohbet asistanındaki CAD analizi bağlantısı, Takım Seçimi aracının CAD sekmesini doğrudan açar."
+                ]
+              },
+              {
                 "title": "Ver 26.11.22",
                 "items": [
                   "`[İyileştirildi]` Büyük STEP modellerinin dış hatları yaklaşık 5 kat daha hızlı hesaplanır."
@@ -8470,7 +9049,7 @@
               {
                 "title": "Ver 26.11.21",
                 "items": [
-                  "`[İyileştirildi]` Stiller ve simgeler artık sitenin parçası, kılavuz görselleri yalnızca kılavuz açıldığında yüklenir; oluşturucu harici betik olmadan daha hızlı açılır. Proje Seçenekleri açıklama alanı ve kılavuz arka planı diğer açık renkli pencerelerle aynıdır.",
+                  "`[İyileştirildi]` İlk ekranın yükünü azaltmak için kılavuz görselleri yalnızca kılavuz açıldığında yüklenir. Proje seçeneklerinin açıklamaları ve kılavuz, diğer pencerelerle aynı açık renkli tasarımı kullanır.",
                   "`[Düzeltildi]` Süreç listesindeki numara sütunu Çince, Vietnamca, Türkçe ve Rusçada artık \"yok\" anlamına gelen bir kelime göstermiyor."
                 ]
               },
@@ -8604,6 +9183,15 @@
           {
             "title": "Software",
             "versions": [
+              {
+                "title": "Ver 26.12.10",
+                "items": [
+                  "`[Güncellendi]` Korece yama aracı V2.0.0, K15’te incelenen Korece çevirileri R24C4 standart ve F121 ekran sürümlerindeki InoRobotLab ile Windows InoRobotTP’ye uygular. Sistem G/Ç, saha veri yolu, enerji tasarrufu, fren, bağımsız eksenler, yük tanımlama ve tutucu kalibrasyonu ekranlarındaki terimler ve eksik çeviriler güncellendi.",
+                  "`[İyileştirildi]` InoRobotLab Yardım menüsüne yazılım, komutlar, uzak G/Ç ve uzak Ethernet için Korece yardım bağlantıları eklendi.",
+                  "`[İyileştirildi]` Tek kurulum aracıyla ürün ve sürüm seçilebilir, mevcut yama güncellenebilir veya yedeklenen dosyalar geri yüklenebilir. Yama sonrası F121 RobotLab ilk açılışta dil seçimi sunar.",
+                  "`[Düzeltildi]` Windows InoRobotTP mesaj panelindeki alarmlar ve işlem geçmişi için eksik Korece çeviriler tamamlandı."
+                ]
+              },
               {
                 "title": "Ver 26.11.26",
                 "items": [
@@ -8742,6 +9330,23 @@
           {
             "title": "Document",
             "versions": [
+              {
+                "title": "Ver 26.12.10",
+                "items": [
+                  "`[Eklendi]` Yedi temiz oda tipi SCARA modeli için 2B çizimler ve 3B CAD dosyaları eklendi. CAD listesinde her modelin standart, temiz oda veya tavana montajlı tipi, taşıma kapasitesi ve erişim mesafesi gösterilir.",
+                  "`[Eklendi]` İletişim Profili bölümüne Windows x86 ve x64 için ayrı C# ve C/C++ paketleriyle IMC100 API SDK R24C4 eklendi.",
+                  "`[Düzeltildi]` Tümü filtresi yalnızca seçili belge bölümünü gösterir. Sertifikalara Tümü seçeneği eklendi.",
+                  "`[İyileştirme]` Model Seçimi ve Belgeler sayfaları aynı CAD dosyalarını ortak bir konumdan indirir.",
+                  "`[İyileştirme]` PDF önizlemesi gerçek dosya adını gösterir ve PDF’yi aynı sayfadan indirmenizi sağlar.",
+                  "`[Güncellendi]` Standart ve yüksek korumalı IRCB501 kontrolörleri, işlevsel güvenlik, iletişim ayarları, InoRobotLab ve komutlar için altı PDF yenilendi."
+                ]
+              },
+              {
+                "title": "Ver 26.11.27",
+                "items": [
+                  "`[Düzeltildi]` Öğretme paneli kılavuzunun PDF başlığı dosya adıyla eşleştirildi."
+                ]
+              },
               {
                 "title": "Ver 26.11.25",
                 "items": [
@@ -8916,6 +9521,12 @@
             "title": "Debugging Tool",
             "versions": [
               {
+                "title": "Ver 26.12.02",
+                "items": [
+                  "`[İyileştirildi]` Log Analyzer V2.2, kod aramasında robot ve servo uyarılarını alarmlardan ayırır ve sınıflandırma nedenini gösterir."
+                ]
+              },
+              {
                 "title": "Ver 26.11.25",
                 "items": [
                   "`[Güncellendi]` Log Analyzer V2.1, yinelenen günlük kayıtlarını ve bir zincirdeki alarmları tek tek gösterir. İstenirse gruplama açılabilir."
@@ -8924,7 +9535,7 @@
               {
                 "title": "Ver 26.11.21",
                 "items": [
-                  "`[Güncellendi]` Altı hata ayıklama aracı güncellendi. Her ZIP bir Windows yürütülebilir dosyası içeriyor. Communication Tester V5.0 · Label Generator V2.0 · Trace V2.0 · Log Analyzer V2.0 · Project Compare V3.0 · CAD Lightweight V2.0",
+                  "`[Güncellendi]` Altı hata ayıklama aracı güncellendi. ZIP arşivini açıp Windows yürütülebilir dosyasını çalıştırın. Trace için arşivdeki IMC100API.dll dosyasını yürütülebilir dosyayla aynı klasörde tutun. Communication Tester V5.0 · Label Generator V2.0 · Trace V2.0 · Log Analyzer V2.0 · Project Compare V3.0 · CAD Lightweight V2.0",
                   "`[İyileştirildi]` Hata Ayıklama Aracı ve Sıfır Kalibrasyonu sayfaları stillerini ve simgelerini içerir; harici betik olmadan daha hızlı açılır. Sıfır kalibrasyonu giriş alanları eksen ve sütun adlarıyla okunur."
                 ]
               },
@@ -9083,6 +9694,17 @@
                 ]
               }
             ]
+          },
+          {
+            "title": "Video Guides",
+            "versions": [
+              {
+                "title": "Ver 26.12.10",
+                "items": [
+                  "`[Eklendi]` Ana sayfadaki Video Kılavuzları, SCARA kurulumu ve kablo bağlantıları ile bilyalı kamalı vida bakımı hakkında iki video sunar. Korece arayüzde Korece altyazılı sürümler, diğer dillerde İngilizce özgün videolar oynatılır."
+                ]
+              }
+            ]
           }
         ]
       },
@@ -9234,10 +9856,10 @@
               {
                 "title": "Ver 2.2.0",
                 "items": [
-                  "`[수정]` Excel 라벨 영역의 행 높이를 18로 통일했습니다.",
-                  "`[수정]` 일부 라벨명이 파란색으로 표시되던 문제를 해결하고 글자색을 검은색으로 통일했습니다.",
-                  "`[수정]` 비트 라벨 영역의 셀 테두리가 사라지던 문제를 해결했습니다.",
-                  "`[수정]` 라벨명과 설명의 정렬이 서로 다르게 표시되던 문제를 해결하고, 왼쪽 정렬과 세로 가운데 정렬로 통일했습니다."
+                  "`[Düzeltildi]` Excel'deki etiket alanında satır yüksekliği 18 olarak standartlaştırıldı.",
+                  "`[Düzeltildi]` Bazı etiket adlarının mavi görünmesine neden olan sorun giderildi. Metin rengi siyah olarak standartlaştırıldı.",
+                  "`[Düzeltildi]` Bit etiket alanındaki hücre kenarlıklarının kaybolmasına neden olan sorun giderildi.",
+                  "`[Düzeltildi]` Etiket adları ve açıklamalar arasındaki hizalama tutarsızlığı giderildi. Her ikisi de artık sola hizalı ve dikey olarak ortalanmış durumda."
                 ]
               },
               {
@@ -9389,6 +10011,12 @@
             "title": "logAnalyzer",
             "versions": [
               {
+                "title": "Ver 2.2 (2026.12.02)",
+                "items": [
+                  "`[İyileştirme]` Kod araması, robot ve servo kodlarının uyarı mı alarm mı olduğunu ve sınıflandırmanın dayanağını gösterir. Robot kodları için önce açık tanılama günlüğünün sistem geçmişi incelenir."
+                ]
+              },
+              {
                 "title": "Ver 2.1 (2026.11.25)",
                 "items": [
                   "`[Eklendi]` Proje değişkenlerinin önceki ve yeni değerlerini, tanılama başlangıcındaki G/Ç durumunu, çekirdeğin kaydettiği ağ bağlantısı kurtarma süresini ve alarmdan hemen önceki iş parçacığı periyotlarını görebilirsiniz.",
@@ -9421,38 +10049,38 @@
               {
                 "title": "Ver 1.3 (2026.11.03)",
                 "items": [
-                  "`[추가]` 포함한 부품을 색상·배치·좌표계를 유지한 GLB 파일로 내보낼 수 있도록 했습니다. 합친 부품은 하나의 메시로 저장하며, 현재 미리보기 품질을 적용합니다.",
-                  "`[추가]` 선택한 여러 부품을 위치·색상·정밀 형상을 유지한 하나의 부품으로 합치고 STEP으로 저장할 수 있도록 했습니다.",
-                  "`[개선]` 모델 트리에서 부품·그룹을 이동하거나 이름을 바꾸고, 편집한 트리 구조를 STEP 저장에 반영할 수 있도록 했습니다."
+                  "`[Eklendi]` Dahil edilen parçalar renkleri, yerleşimleri ve koordinat sistemleri korunarak GLB olarak dışa aktarılabiliyor. Birleştirilen parçalar, geçerli önizleme kalitesinde tek bir ağ (mesh) olarak kaydediliyor.",
+                  "`[Eklendi]` Seçilen parçalar, konumları, renkleri ve hassas geometrileri korunarak tek bir parçada birleştirilebiliyor ve STEP olarak kaydedilebiliyor.",
+                  "`[İyileştirildi]` Model ağacında parçalar ve gruplar taşınabiliyor ya da yeniden adlandırılabiliyor. Düzenlenen ağaç yapısı STEP dosyasına kaydediliyor."
                 ]
               },
               {
                 "title": "Ver 1.2 (2026.10.30)",
                 "items": [
-                  "`[추가]` 영점 좌표축을 모델의 면·직선 모서리에 평행 또는 수직으로 맞추고, X+/X−/Y+/Y−/Z+/Z− 방향을 지정할 수 있도록 했습니다.",
-                  "`[개선]` 여러 축의 맞춤 조건을 유지하면서 기준 방향·반대 방향을 즉시 적용하고, 고정된 맞춤을 확인하거나 해제할 수 있도록 했습니다.",
-                  "`[개선]` 영점·좌표계를 적용하면 선택한 위치가 새 0,0,0이 되며, 여러 번 적용한 변경도 STEP 저장에 반영되도록 했습니다. 면 스냅을 지원하고 대용량 모델의 일부 부품에서 스냅이 제한되던 문제를 해결했습니다.",
-                  "`[추가]` Ctrl+Z·Ctrl+Y로 부품 숨김·표시, 전체 포함·제외, 영점·좌표계 변경을 되돌리거나 다시 실행하고, Delete 키로 선택한 부품을 숨길 수 있도록 했습니다.",
-                  "`[추가]` 드래그 선택 버튼과 Alt+왼쪽 드래그로 사각형 선택을 지원합니다. 드래그 방향에 따라 완전히 포함된 부품 또는 일부가 걸친 부품을 선택할 수 있습니다.",
-                  "`[개선]` 숨긴 부품을 선택한 동안에는 3D 화면에 임시로 표시하고, 선택을 해제하면 다시 숨기도록 했습니다. 임시 표시는 STEP 내보내기 포함 상태를 바꾸지 않습니다.",
-                  "`[개선]` 그룹을 자동으로 펼치지 않고 선택 부품이 포함된 상위 그룹을 표시하며, 여러 항목을 선택한 뒤 한 번에 숨길 수 있도록 했습니다.",
-                  "`[수정]` STEP 가져오기와 부품 제외·원점·축 방향 변경 후 저장할 때 원본 부품·면 색상이 바뀌거나 누락되던 문제를 해결했습니다. 색상 정보가 없는 부품은 회색으로 표시합니다.",
-                  "`[수정]` STEP을 그대로 저장하거나 부품 제외·원점·축 방향 변경 후 저장할 때 파일 크기가 불필요하게 증가하던 문제를 해결했습니다."
+                  "`[Eklendi]` Orijindeki koordinat eksenleri model yüzeylerine veya düz kenarlara paralel ya da dik hizalanabiliyor ve X+/X−/Y+/Y−/Z+/Z− yönü atanabiliyor.",
+                  "`[İyileştirildi]` Birden çok eksenin hizalama kısıtları korunurken referans yönü veya zıt yön anında uygulanabiliyor. Kilitli hizalamalar görüntülenebiliyor veya kilitleri kaldırılabiliyor.",
+                  "`[İyileştirildi]` Orijin ve koordinat sistemi uygulandığında seçilen konum yeni (0, 0, 0) noktası oluyor. Art arda uygulanan değişiklikler de STEP dosyasına yansıtılıyor. Yüzeye yakalama desteği eklendi ve büyük modellerde bazı parçalarda yakalamayı sınırlayan sorun giderildi.",
+                  "`[Eklendi]` Ctrl+Z ve Ctrl+Y ile parçaları gizleme veya gösterme, tümünü dahil etme veya hariç tutma ve orijin ya da koordinat sistemi değişiklikleri geri alınabiliyor ve yinelenebiliyor. Delete tuşu seçilen parçaları gizliyor.",
+                  "`[Eklendi]` Sürükleyerek seçim düğmesiyle veya Alt tuşunu basılı tutup sol fare düğmesiyle sürükleyerek dikdörtgen seçim yapılabiliyor. Sürükleme yönüne göre yalnızca tamamen içeride kalan parçalar ya da seçim alanına kısmen girenler de seçiliyor.",
+                  "`[İyileştirildi]` Gizli parçalar seçili oldukları sürece 3B görünümde geçici olarak gösteriliyor ve seçim kaldırıldığında yeniden gizleniyor. Geçici gösterim, parçaların STEP dışa aktarımına dahil edilme durumunu değiştirmiyor.",
+                  "`[İyileştirildi]` Seçilen parçanın ait olduğu üst grup otomatik olarak genişletilmeden gösteriliyor. Birden çok seçili öğe tek işlemle gizlenebiliyor.",
+                  "`[Düzeltildi]` STEP içe aktarılırken veya parçalar hariç tutulduktan, orijin ya da eksen yönleri değiştirildikten sonra kaydedilirken özgün parça ve yüzey renklerinin değişmesine ya da kaybolmasına neden olan sorun giderildi. Renk bilgisi olmayan parçalar gri gösteriliyor.",
+                  "`[Düzeltildi]` STEP dosyası değişiklik yapılmadan veya parçalar hariç tutulduktan, orijin ya da eksen yönleri değiştirildikten sonra kaydedildiğinde dosya boyutunun gereksiz yere artmasına neden olan sorun giderildi."
                 ]
               },
               {
                 "title": "Ver 1.1 (2026.10.23)",
                 "items": [
-                  "`[추가]` 하위 항목들을 그룹으로 묶어 관리할 수 있도록 그룹 만들기 기능을 추가했습니다.",
-                  "`[수정]` 다운로드한 ZIP 파일을 빈 압축파일로 인식하던 문제를 해결했습니다."
+                  "`[Eklendi]` Alt öğeleri aynı grupta toplayıp yönetmek için grup oluşturma özelliği eklendi.",
+                  "`[Düzeltildi]` İndirilen ZIP dosyasının boş bir arşiv olarak algılanmasına neden olan sorun giderildi."
                 ]
               },
               {
                 "title": "Ver 1.0 (2026.07.25)",
                 "items": [
-                  "`[신규]` 대용량 STEP/STP 파일을 PC에서 직접 불러와 부품별로 확인할 수 있는 경량 CAD 도구를 추가했습니다.",
-                  "`[추가]` 선택한 부품만 STEP 파일로 저장할 수 있도록 지원합니다.",
-                  "`[추가]` 파일의 영점 위치를 수정할 수 있습니다."
+                  "`[Yeni]` Büyük STEP ve STP dosyalarını doğrudan bilgisayarda açıp parçaları tek tek incelemeyi sağlayan hafif bir CAD aracı eklendi.",
+                  "`[Eklendi]` Yalnızca seçilen parçaları STEP dosyasına kaydetme desteği eklendi.",
+                  "`[Eklendi]` Dosyanın koordinat orijininin konumu değiştirilebiliyor."
                 ]
               }
             ]
@@ -9468,6 +10096,44 @@
           {
             "title": "InoRobot Assistant",
             "versions": [
+              {
+                "title": "Ver 26.12.01",
+                "items": [
+                  "`[Улучшено]` Вместо маршрутов учитываются просмотры и время видимости по страницам и языкам интерфейса. Политика конфиденциальности обновлена."
+                ]
+              },
+              {
+                "title": "Ver 26.11.30",
+                "items": [
+                  "`[Улучшено]` Для вопросов о покупке и цене приводятся проверенные телефоны местных офисов и ссылки INOVANCE Global.",
+                  "`[Улучшено]` Списки моделей пронумерованы; в справочных материалах SCARA по умолчанию показаны стандартные модели.",
+                  "`[Исправлено]` Вопросы о компонентах ведут на нужную страницу руководства, а сертификаты S4 подбираются для указанной комбинации робота и контроллера.",
+                  "`[Улучшено]` Технические сведения и сертификаты привязаны к страницам нужной модели; коды ошибок можно искать без префикса.",
+                  "`[Улучшение]` В ответах на корейском языке приводятся полные коды моделей SCARA и шестиосевых роботов с пояснением каждой части по порядку.",
+                  "`[Исправление]` На вопросы на корейском языке о сертификации шестиосевых роботов грузоподъёмностью 4 кг теперь выводятся применимые документы R4/R4H и ссылки на оригиналы PDF вместо характеристик.",
+                  "`[Исправление]` В ответах на корейском о сертификации R4/R4H больше не приводятся сертификаты для другой модели контроллера."
+                ]
+              },
+              {
+                "title": "Ver 26.11.29",
+                "items": [
+                  "`[Изменено]` В политике конфиденциальности указаны данные статистики посещений и сроки их хранения."
+                ]
+              },
+              {
+                "title": "Ver 26.11.27",
+                "items": [
+                  "`[Исправлено]` Посещения при локальном тестировании и предварительном просмотре больше не учитываются в статистике рабочего сайта.",
+                  "`[Добавлено]` На главной странице можно задать ИИ-чатботу вопрос о моделях роботов, кодах тревог, CAD-файлах и руководствах и открыть источники ответа.",
+                  "`[Улучшено]` В политике конфиденциальности описано, как обрабатываются и хранятся вопросы чатбота."
+                ]
+              },
+              {
+                "title": "Ver 26.11.26",
+                "items": [
+                  "`[Улучшено]` Ссылки на инструменты открываются на языке, указанном в ссылке."
+                ]
+              },
               {
                 "title": "Ver 26.11.21",
                 "items": [
@@ -9554,9 +10220,32 @@
             "title": "Robot Model Select",
             "versions": [
               {
+                "title": "Ver 26.12.10",
+                "items": [
+                  "`[Исправлено]` Для SCARA отдельно показана максимальная и номинальная грузоподъёмность; строка допустимого момента J4 удалена.",
+                  "`[Исправлено]` Для опции и характеристик чистого исполнения R15H и R20H указан ISO Class 3.",
+                  "`[Улучшено]` Руководство по выбору модели показывает, как добавить конфигурацию и выгрузить список в Excel. При просмотре руководства сохранённые конфигурации остаются доступны.",
+                  "`[Улучшено]` Страницы выбора модели и документации используют общий путь для загрузки одних и тех же файлов CAD."
+                ]
+              },
+              {
+                "title": "Ver 26.11.30",
+                "items": [
+                  "`[Исправлено]` В карточках SCARA вместо отсутствующего значения крутящего момента показаны номинальный и максимальный допустимые моменты инерции нагрузки J4, если они указаны."
+                ]
+              },
+              {
+                "title": "Ver 26.11.27",
+                "items": [
+                  "`[Исправлено]` Расчётный срок поставки роботов для чистых помещений обновлён до 10 недель."
+                ]
+              },
+              {
                 "title": "Ver 26.11.26",
                 "items": [
-                  "`[Добавлено]` По значку информации рядом с опцией можно посмотреть фотографии деталей и схемы подключения. Для корпуса IP67 показано пояснение о переходе на контроллер High-protection IP54."
+                  "`[Добавлено]` Чтобы посмотреть подробности об опции, нажмите значок информации рядом с ней.",
+                  "`[Добавлено]` При выборе корпуса робота IP67 в описании указан соответствующий контроллер IP54 повышенной защиты.",
+                  "`[Изменено]` Добавьте конфигурации на странице модели, затем скачайте файл Excel из списка конфигураций."
                 ]
               },
               {
@@ -9564,7 +10253,9 @@
                 "items": [
                   "`[Улучшено]` Карточки SCARA позволяют сравнить ход оси Z и стандартное время цикла обычного исполнения и исполнения для чистых помещений. При выборе исполнения открываются его номер модели и характеристики. Для моделей для чистых помещений указан класс ISO 4. В карточках шарнирных роботов указана повторяемость, а в характеристиках — допустимый крутящий момент по осям запястья.",
                   "`[Улучшено]` Количество роботов применяется к корпусу и штатному кабелю. Количество дополнительных компонентов задаётся отдельно. Кабели ввода-вывода для шарнирных роботов добавляются только при выборе. При выборе PROFINET или CC-Link соответствующая плата расширения отмечается автоматически. Количество синхронизируется в обоих разделах.",
-                  "`[Улучшено]` Если тип не выбран, платные аппаратные опции отображаются под моделями роботов. Их можно добавлять в список отдельно от робота и изменять количество. В каждой карточке позиции сгруппированы по назначению. Для плат расширения выделены группы связи, ввода-вывода и безопасности. Уточнён код заказа приспособления для калибровки нуля R7H. Удлинительные кабели пульта обучения можно добавить из карточек «Пульт обучения» и «Другие аксессуары». Нажмите на строку, чтобы выбрать позицию. Кожухи SCARA J3 доступны для стандартных исполнений S4, S7 и S10 и версий для чистых помещений.",
+                  "`[Улучшено]` Платные аппаратные опции можно добавить в список конфигураций и изменить их количество, не выбирая робота. Если фильтр по типу робота не задан, опции отображаются под списком моделей. Чтобы выбрать позицию, нажмите на её строку.",
+                  "`[Улучшено]` Позиции сгруппированы по назначению. Платы расширения разделены на группы связи, ввода-вывода и безопасности. Добавлен код заказа приспособления для калибровки нуля R7H. Удлинитель кабеля пульта обучения можно добавить из карточки пульта или из раздела «Другие аксессуары».",
+                  "`[Улучшено]` Кожухи J3 для SCARA показаны для соответствующих стандартных версий и версий для чистых помещений моделей S4, S7 и S10.",
                   "`[Улучшено]` В Excel указано общее число конфигураций и роботов. Количества позиций с одинаковым кодом заказа суммируются в одной строке.",
                   "`[Улучшено]` На светлых панелях кнопки и выбранные элементы выделены синим цветом.",
                   "`[Добавлено]` Для каждой модели добавлены отдельный адрес и доступная для поиска страница характеристик с поддержкой ссылок, перезагрузки и истории браузера при сохранении настройки.",
@@ -9755,9 +10446,16 @@
             "title": "3D Simulation",
             "versions": [
               {
+                "title": "Ver 26.12.10",
+                "items": [
+                  "`[Улучшено]` Веб-симулятор использует актуальные положения осей виртуального контроллера при обработке запросов на съёмку для калибровки InoRobotLab. При отключении контроллера сеанс съёмки завершается."
+                ]
+              },
+              {
                 "title": "Ver 26.11.26",
                 "items": [
-                  "`[Поддержка]` В веб-симуляторе виртуальное зрение можно подключить к контроллеру через мост V2.2 по Socket или EtherNet/IP. ZIP-архив моста содержит один исполняемый файл."
+                  "`[Поддержка]` В веб-симуляторе виртуальное зрение можно подключить к контроллеру через мост V2.2 по Socket или EtherNet/IP. ZIP-архив моста содержит один исполняемый файл.",
+                  "`[Улучшено]` Если 3D-симуляция не загрузится, появится сообщение на выбранном языке. Чтобы открыть её снова, нажмите «Повторить»."
                 ]
               },
               {
@@ -10267,6 +10965,12 @@
             "title": "Robot Tool Selector",
             "versions": [
               {
+                "title": "Ver 26.12.10",
+                "items": [
+                  "`[Улучшено]` Ссылка на анализ CAD в чат-боте открывает вкладку CAD в инструменте выбора оснастки."
+                ]
+              },
+              {
                 "title": "Ver 26.11.22",
                 "items": [
                   "`[Улучшено]` Контуры крупных STEP-моделей рассчитываются примерно в 5 раз быстрее."
@@ -10357,7 +11061,7 @@
               {
                 "title": "Ver 26.11.21",
                 "items": [
-                  "`[Улучшено]` Стили и значки теперь входят в состав сайта, а изображения руководства загружаются только при его открытии, поэтому генератор открывается быстрее без внешних скриптов. Область описания в окне «Параметры проекта» и фон окна руководства оформлены так же, как другие светлые окна.",
+                  "`[Улучшено]` Изображения загружаются только при открытии руководства, поэтому на первом экране загружается меньше данных. Описание параметров проекта и руководство оформлены в том же светлом стиле, что и другие окна.",
                   "`[Исправлено]` Столбец номеров в списке процессов больше не подписан словом со значением «нет» на китайском, вьетнамском, турецком и русском языках."
                 ]
               },
@@ -10491,6 +11195,15 @@
           {
             "title": "Software",
             "versions": [
+              {
+                "title": "Ver 26.12.10",
+                "items": [
+                  "`[Обновлено]` Корейский языковой пакет V2.0.0 переносит проверенные в K15 переводы в InoRobotLab и Windows InoRobotTP для стандартной версии R24C4 и версии F121 с дисплеем. Уточнены термины и заполнены пробелы в переводе экранов системного ввода-вывода, полевой шины, энергосбережения, тормозов, независимых осей, определения нагрузки и калибровки захвата.",
+                  "`[Улучшено]` В меню справки InoRobotLab добавлены ссылки на корейскую справку по программе, командам, удалённому вводу-выводу и удалённому Ethernet.",
+                  "`[Улучшено]` В одном установщике можно выбрать продукт и исполнение, обновить существующий пакет или восстановить файлы из резервной копии. При первом запуске F121 RobotLab после установки пакета можно выбрать язык.",
+                  "`[Исправлено]` Добавлены пропущенные переводы на корейский для аварийных сообщений и истории операций в панели сообщений Windows InoRobotTP."
+                ]
+              },
               {
                 "title": "Ver 26.11.26",
                 "items": [
@@ -10629,6 +11342,23 @@
           {
             "title": "Document",
             "versions": [
+              {
+                "title": "Ver 26.12.10",
+                "items": [
+                  "`[Добавлено]` Добавлены 2D-чертежи и 3D-модели CAD для семи моделей SCARA для чистых помещений. В списке CAD указаны тип каждой модели, её грузоподъёмность и вылет.",
+                  "`[Добавлено]` В профили связи добавлен IMC100 API SDK R24C4 с отдельными пакетами C# и C/C++ для Windows x86 и x64.",
+                  "`[Исправлено]` Фильтр «Все» показывает документы только выбранного раздела. В сертификаты добавлен пункт «Все».",
+                  "`[Улучшено]` Страницы выбора модели и документации используют общий путь для загрузки одних и тех же файлов CAD.",
+                  "`[Улучшено]` В окне предпросмотра PDF отображается фактическое имя файла, и PDF можно скачать с той же страницы.",
+                  "`[Обновлено]` Заменены шесть PDF по контроллерам IRCB501 стандартного и защищённого исполнения, функциональной безопасности, настройке связи, InoRobotLab и командам."
+                ]
+              },
+              {
+                "title": "Ver 26.11.27",
+                "items": [
+                  "`[Исправлено]` Заголовок PDF руководства по пульту обучения теперь совпадает с именем файла."
+                ]
+              },
               {
                 "title": "Ver 26.11.25",
                 "items": [
@@ -10803,6 +11533,12 @@
             "title": "Debugging Tool",
             "versions": [
               {
+                "title": "Ver 26.12.02",
+                "items": [
+                  "`[Улучшено]` В Log Analyzer V2.2 поиск кодов различает предупреждения и аварийные сигналы робота и сервопривода и показывает основание классификации."
+                ]
+              },
+              {
                 "title": "Ver 26.11.25",
                 "items": [
                   "`[Обновлено]` Log Analyzer V2.1 по умолчанию показывает повторяющиеся записи журнала и аварийные сообщения в цепочке по отдельности. Группировку можно включить."
@@ -10811,7 +11547,7 @@
               {
                 "title": "Ver 26.11.21",
                 "items": [
-                  "`[Обновлено]` Обновлено шесть инструментов отладки. Каждый ZIP содержит один исполняемый файл Windows. Communication Tester V5.0 · Label Generator V2.0 · Trace V2.0 · Log Analyzer V2.0 · Project Compare V3.0 · CAD Lightweight V2.0",
+                  "`[Обновлено]` Обновлены шесть инструментов отладки. Распакуйте ZIP и запустите исполняемый файл Windows. Для Trace оставьте входящий в архив файл IMC100API.dll в той же папке, что и исполняемый файл. Communication Tester V5.0 · Label Generator V2.0 · Trace V2.0 · Log Analyzer V2.0 · Project Compare V3.0 · CAD Lightweight V2.0",
                   "`[Улучшено]` Страницы инструмента отладки и калибровки нуля содержат собственные стили и значки и открываются быстрее без внешних скриптов. Поля ввода калибровки нуля озвучиваются с названием оси и столбца."
                 ]
               },
@@ -10970,6 +11706,17 @@
                 ]
               }
             ]
+          },
+          {
+            "title": "Video Guides",
+            "versions": [
+              {
+                "title": "Ver 26.12.10",
+                "items": [
+                  "`[Добавлено]` В разделе «Видеоруководства» на главной странице доступны два видео о SCARA: установка и подключение, а также обслуживание шарикового шлицевого винта. В корейском интерфейсе доступны версии с корейскими субтитрами, в остальных — оригиналы на английском."
+                ]
+              }
+            ]
           }
         ]
       },
@@ -11121,10 +11868,10 @@
               {
                 "title": "Ver 2.2.0",
                 "items": [
-                  "`[수정]` Excel 라벨 영역의 행 높이를 18로 통일했습니다.",
-                  "`[수정]` 일부 라벨명이 파란색으로 표시되던 문제를 해결하고 글자색을 검은색으로 통일했습니다.",
-                  "`[수정]` 비트 라벨 영역의 셀 테두리가 사라지던 문제를 해결했습니다.",
-                  "`[수정]` 라벨명과 설명의 정렬이 서로 다르게 표시되던 문제를 해결하고, 왼쪽 정렬과 세로 가운데 정렬로 통일했습니다."
+                  "`[Исправлено]` Высота строк в области этикеток Excel унифицирована и теперь составляет 18.",
+                  "`[Исправлено]` Исправлено отображение некоторых названий этикеток синим цветом. Теперь весь текст этикеток отображается чёрным.",
+                  "`[Исправлено]` Восстановлены пропадавшие границы ячеек в области битовых этикеток.",
+                  "`[Исправлено]` Исправлено различие в выравнивании названий и описаний этикеток. Теперь и названия, и описания выравниваются по левому краю и по центру по вертикали."
                 ]
               },
               {
@@ -11276,6 +12023,12 @@
             "title": "logAnalyzer",
             "versions": [
               {
+                "title": "Ver 2.2 (2026.12.02)",
+                "items": [
+                  "`[Улучшено]` Поиск по кодам показывает, является ли код робота или сервопривода предупреждением или аварийным сигналом, и объясняет классификацию. Для кодов робота сначала проверяется системная история открытого журнала диагностики."
+                ]
+              },
+              {
                 "title": "Ver 2.1 (2026.11.25)",
                 "items": [
                   "`[Добавлено]` Можно посмотреть значения переменных проекта до и после изменения, состояние входов и выходов в начале диагностики, время восстановления сетевого соединения по журналу ядра и периоды потоков непосредственно перед аварийным сообщением.",
@@ -11308,38 +12061,38 @@
               {
                 "title": "Ver 1.3 (2026.11.03)",
                 "items": [
-                  "`[추가]` 포함한 부품을 색상·배치·좌표계를 유지한 GLB 파일로 내보낼 수 있도록 했습니다. 합친 부품은 하나의 메시로 저장하며, 현재 미리보기 품질을 적용합니다.",
-                  "`[추가]` 선택한 여러 부품을 위치·색상·정밀 형상을 유지한 하나의 부품으로 합치고 STEP으로 저장할 수 있도록 했습니다.",
-                  "`[개선]` 모델 트리에서 부품·그룹을 이동하거나 이름을 바꾸고, 편집한 트리 구조를 STEP 저장에 반영할 수 있도록 했습니다."
+                  "`[Добавлено]` Добавлен экспорт включённых деталей в GLB с сохранением цветов, расположения и систем координат. Объединённые детали сохраняются в виде одной полигональной сетки с текущим качеством предпросмотра.",
+                  "`[Добавлено]` Выбранные детали можно объединить в одну и сохранить в STEP с сохранением их положения, цветов и точной геометрии.",
+                  "`[Улучшено]` Детали и группы можно перемещать и переименовывать в дереве модели. Изменённая структура дерева сохраняется в STEP."
                 ]
               },
               {
                 "title": "Ver 1.2 (2026.10.30)",
                 "items": [
-                  "`[추가]` 영점 좌표축을 모델의 면·직선 모서리에 평행 또는 수직으로 맞추고, X+/X−/Y+/Y−/Z+/Z− 방향을 지정할 수 있도록 했습니다.",
-                  "`[개선]` 여러 축의 맞춤 조건을 유지하면서 기준 방향·반대 방향을 즉시 적용하고, 고정된 맞춤을 확인하거나 해제할 수 있도록 했습니다.",
-                  "`[개선]` 영점·좌표계를 적용하면 선택한 위치가 새 0,0,0이 되며, 여러 번 적용한 변경도 STEP 저장에 반영되도록 했습니다. 면 스냅을 지원하고 대용량 모델의 일부 부품에서 스냅이 제한되던 문제를 해결했습니다.",
-                  "`[추가]` Ctrl+Z·Ctrl+Y로 부품 숨김·표시, 전체 포함·제외, 영점·좌표계 변경을 되돌리거나 다시 실행하고, Delete 키로 선택한 부품을 숨길 수 있도록 했습니다.",
-                  "`[추가]` 드래그 선택 버튼과 Alt+왼쪽 드래그로 사각형 선택을 지원합니다. 드래그 방향에 따라 완전히 포함된 부품 또는 일부가 걸친 부품을 선택할 수 있습니다.",
-                  "`[개선]` 숨긴 부품을 선택한 동안에는 3D 화면에 임시로 표시하고, 선택을 해제하면 다시 숨기도록 했습니다. 임시 표시는 STEP 내보내기 포함 상태를 바꾸지 않습니다.",
-                  "`[개선]` 그룹을 자동으로 펼치지 않고 선택 부품이 포함된 상위 그룹을 표시하며, 여러 항목을 선택한 뒤 한 번에 숨길 수 있도록 했습니다.",
-                  "`[수정]` STEP 가져오기와 부품 제외·원점·축 방향 변경 후 저장할 때 원본 부품·면 색상이 바뀌거나 누락되던 문제를 해결했습니다. 색상 정보가 없는 부품은 회색으로 표시합니다.",
-                  "`[수정]` STEP을 그대로 저장하거나 부품 제외·원점·축 방향 변경 후 저장할 때 파일 크기가 불필요하게 증가하던 문제를 해결했습니다."
+                  "`[Добавлено]` Оси системы координат можно выравнивать параллельно или перпендикулярно граням и прямым рёбрам модели и задавать направление X+/X−/Y+/Y−/Z+/Z−.",
+                  "`[Улучшено]` Опорное или противоположное направление применяется сразу с сохранением ограничений выравнивания для нескольких осей. Зафиксированные выравнивания можно просматривать и разблокировать.",
+                  "`[Улучшено]` При применении нового начала и системы координат выбранная точка становится новым (0, 0, 0). При сохранении STEP учитываются все последовательно применённые изменения. Добавлена привязка к граням и устранено ограничение привязки для некоторых деталей в больших моделях.",
+                  "`[Добавлено]` Сочетания Ctrl+Z и Ctrl+Y позволяют отменять и повторять скрытие и показ деталей, включение и исключение всех деталей, а также изменение начала и системы координат. Клавиша Delete скрывает выбранные детали.",
+                  "`[Добавлено]` Добавлено выделение прямоугольной рамкой с помощью кнопки выбора перетаскиванием или перетаскивания левой кнопкой мыши с зажатой Alt. Направление перетаскивания определяет, выбираются ли только детали, полностью попавшие в рамку, или также детали, пересекающие её.",
+                  "`[Улучшено]` Скрытые детали временно отображаются в 3D-виде, пока они выбраны, и снова скрываются при снятии выделения. Временное отображение не влияет на включение деталей в экспорт STEP.",
+                  "`[Улучшено]` Родительская группа выбранной детали отмечается без автоматического разворачивания. Несколько выбранных элементов можно скрыть за одно действие.",
+                  "`[Исправлено]` Исправлена потеря или замена исходных цветов деталей и граней при импорте STEP и при сохранении после исключения деталей или изменения начала координат либо направлений осей. Детали без информации о цвете отображаются серым.",
+                  "`[Исправлено]` Устранено необоснованное увеличение размера файла при сохранении STEP без изменений и после исключения деталей или изменения начала координат либо направлений осей."
                 ]
               },
               {
                 "title": "Ver 1.1 (2026.10.23)",
                 "items": [
-                  "`[추가]` 하위 항목들을 그룹으로 묶어 관리할 수 있도록 그룹 만들기 기능을 추가했습니다.",
-                  "`[수정]` 다운로드한 ZIP 파일을 빈 압축파일로 인식하던 문제를 해결했습니다."
+                  "`[Добавлено]` Добавлена функция создания групп для организации вложенных элементов.",
+                  "`[Исправлено]` Исправлена ошибка, из-за которой скачанный ZIP распознавался как пустой архив."
                 ]
               },
               {
                 "title": "Ver 1.0 (2026.07.25)",
                 "items": [
-                  "`[신규]` 대용량 STEP/STP 파일을 PC에서 직접 불러와 부품별로 확인할 수 있는 경량 CAD 도구를 추가했습니다.",
-                  "`[추가]` 선택한 부품만 STEP 파일로 저장할 수 있도록 지원합니다.",
-                  "`[추가]` 파일의 영점 위치를 수정할 수 있습니다."
+                  "`[Новое]` Добавлен лёгкий CAD-инструмент для открытия больших файлов STEP и STP прямо на ПК и просмотра отдельных деталей.",
+                  "`[Добавлено]` Добавлено сохранение только выбранных деталей в файл STEP.",
+                  "`[Добавлено]` Добавлена возможность менять положение начала координат файла."
                 ]
               }
             ]

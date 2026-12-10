@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex">
+    <title>PDF Preview</title>
+    <link rel="stylesheet" href="pdf-preview.css">
+    <script src="script.js?v=20261209-cad-location" defer></script>
+</head>
+<body>
+    <main id="pdfPreview" hidden>
+        <header>
+            <h1 id="pdfFileName"></h1>
+            <a id="pdfDownload" aria-label="Download PDF">PDF ↓</a>
+        </header>
+        <iframe id="pdfFrame" title="PDF preview"></iframe>
+    </main>
+    <p id="pdfMissing">PDF unavailable. <a href="./">Document Center</a></p>
+</body>
+</html>

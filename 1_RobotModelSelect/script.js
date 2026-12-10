@@ -97,7 +97,6 @@ document.addEventListener('DOMContentLoaded', () => {
     // Modal elements
     const modalOverlay = document.getElementById('options-modal');
     const closeModalBtn = document.getElementById('close-modal-btn');
-    const downloadComponentsBtn = document.getElementById('download-components-btn');
     const addToCartBtn = document.getElementById('add-to-cart-btn');
     const modalBody = document.getElementById('modal-body');
     const cartToggleBtn = document.getElementById('cart-toggle-btn');
@@ -376,6 +375,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function loadCartItems() {
+        if (isManualEmbed) return [];
         try {
             const raw = localStorage.getItem(cartStorageKey);
             const parsed = raw ? JSON.parse(raw) : [];
@@ -389,6 +389,8 @@ document.addEventListener('DOMContentLoaded', () => {
     let cartItems = loadCartItems();
 
     function persistCartItems() {
+        // The embedded guide demonstrates the cart without modifying the user's saved configurations.
+        if (isManualEmbed) return;
         try {
             localStorage.setItem(cartStorageKey, JSON.stringify(cartItems));
         } catch (error) {
@@ -1027,7 +1029,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
             const labelArea = document.createElement('div');
             labelArea.className = 'filter-label';
-            labelArea.textContent = uiText(filterCategory.label);
+            const activeTypes = typeFilter.options.filter(option => option.isSelected);
+            const scaraPayloadFilter = filterCategory.id === 'Payload(kg)' &&
+                activeTypes.length === 1 && activeTypes[0].id === 'SCARA';
+            labelArea.textContent = scaraPayloadFilter
+                ? uiText('최대 가반하중') + ' (kg)'
+                : uiText(filterCategory.label);
 
             const optionsArea = document.createElement('div');
             optionsArea.className = 'filter-options';
@@ -1612,11 +1619,10 @@ document.addEventListener('DOMContentLoaded', () => {
             ];
         }
 
-        const cleanClass = InoSite.modelProfile(name).highPayload ? 'ISO Class 4' : 'ISO Class 3';
         const standardIp = InoSite.modelProfile(name).highPayload ? 'IP54' : 'IP40';
         return [
             { id: 'standard', label: '기본형', spec: `${standardIp}, 클린 사양 없음` },
-            { id: 'clean', label: '클린형', spec: cleanClass },
+            { id: 'clean', label: '클린형', spec: 'ISO Class 3' },
             { id: 'ip67', label: '방수방진형', spec: 'IP67' }
         ];
     }
@@ -1628,7 +1634,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const name = product.name.toUpperCase();
         if (isFixedBodySpecModel(name)) return 'No';
-        if (name.includes('R15H') || name.includes('R20H')) return 'No (Option : Class 4)';
         return 'No (Option : Class 3)';
     }
 
@@ -1727,7 +1732,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function getCadBaseUrl(product) {
         const typeDir = product.specs.Type === 'SCARA' ? 'SCARA' : '6-axis';
-        return `Robot_CAD/${typeDir}/${getCadFolderBase(product)}/`;
+        return `/6_Document/Robot_CAD/${typeDir}/${getCadFolderBase(product)}/`;
     }
 
     function getCadCandidatePaths(product, fileId, ext) {
@@ -1767,7 +1772,7 @@ document.addEventListener('DOMContentLoaded', () => {
             ? getDisplayModelName(product) + ' ' + uiText('제품 상세 및 구성') + ' | INOVANCE'
             : (i18n?.get('pages.robotSelect.title') || 'INOVANCE Robot Model Selection');
         const description = product
-            ? getDisplayModelName(product) + ' · ' + uiText('가반 하중 (kg)') + ': ' + product.specs['Payload(kg)'] + ' · ' + uiText('리치 (mm)') + ': ' + product.specs['Manipulator Length(mm)'] + '. ' + uiText('제품 상세 및 구성')
+            ? getDisplayModelName(product) + ' · ' + uiText(product.specs.Type === 'SCARA' ? '최대 가반하중' : '가반 하중 (kg)') + ': ' + product.specs['Payload(kg)'] + ' · ' + uiText('리치 (mm)') + ': ' + product.specs['Manipulator Length(mm)'] + '. ' + uiText('제품 상세 및 구성')
             : (i18n?.get('pages.robotSelect.description') || 'Select an INOVANCE robot and configure its options.');
         const canonical = 'https://inovancerobot.com' + (product ? modelPages.modelPath(product.id) : modelPages.catalogPath);
         document.title = title;
@@ -1973,7 +1978,8 @@ document.addEventListener('DOMContentLoaded', () => {
             <div style="margin-top: 20px; padding: 15px; background: var(--tool-inset); border: 1px solid var(--tool-line); border-radius: 8px;">
                 <h4 style="margin-bottom: 12px; color: var(--primary-blue); border-bottom: 1px solid var(--tool-line); padding-bottom: 8px;">로봇 스펙 정보</h4>
                 <table style="width:100%; font-size:13px; border-collapse: collapse; color: var(--text-main);">
-                    <tr style="border-bottom: 1px solid var(--tool-line);"><td style="padding:6px 0;"><strong>가반 하중(Payload)</strong></td><td colspan="2" style="text-align:right;">${product.specs['Payload(kg)'] || '-'} kg</td></tr>
+                    ${isScara ? modelPages.payloadSpecs(product, uiText).map(([label, value]) =>
+                        `<tr style="border-bottom: 1px solid var(--tool-line);"><td style="padding:6px 0;"><strong>${escapeHtml(label)}</strong></td><td colspan="2" style="text-align:right;">${escapeHtml(value)}</td></tr>`).join('') : `<tr style="border-bottom: 1px solid var(--tool-line);"><td style="padding:6px 0;"><strong>가반 하중(Payload)</strong></td><td colspan="2" style="text-align:right;">${product.specs['Payload(kg)'] || '-'} kg</td></tr>`}
                     <tr style="border-bottom: 1px solid var(--tool-line);"><td style="padding:6px 0;"><strong>리치(Reach)</strong></td><td colspan="2" style="text-align:right;">${product.specs['Manipulator Length(mm)'] || '-'} mm</td></tr>
                     ${isScara ? `<tr style="border-bottom: 1px solid var(--tool-line);"><td style="padding:6px 0;"><strong>로봇 타입</strong></td><td colspan="2" style="text-align:right;">${uiText(modelPages.subtype(product))}</td></tr>` : ''}
                     ${isScara ? `<tr style="border-bottom: 1px solid var(--tool-line);"><td style="padding:6px 0;"><strong>Z축 길이</strong></td><td colspan="2" style="text-align:right;">${product.specs['Z axis Length(mm)'] || '-'} mm</td></tr>` : ''}
@@ -2755,11 +2761,6 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    downloadComponentsBtn.addEventListener('click', () => {
-        const items = cartItems.length > 0 ? cartItems : [collectCurrentCartItem()].filter(Boolean);
-        downloadConfigurationWorkbook(items, downloadComponentsBtn);
-    });
-
     cartDownloadBtn?.addEventListener('click', () => downloadConfigurationWorkbook(cartItems, cartDownloadBtn));
     document.getElementById('download-cad-btn').addEventListener('click', async () => {
         const product = currentActiveProduct;
@@ -2797,7 +2798,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if(cadFolderMap[modelId]) folderBase = cadFolderMap[modelId];
 
             const typeDir = type === 'SCARA' ? 'SCARA' : '6-axis';
-            const robotBaseUrl = `Robot_CAD/${typeDir}/${folderBase}/`;
+            const robotBaseUrl = `/6_Document/Robot_CAD/${typeDir}/${folderBase}/`;
             
             // Controller mapping
             let ctrl = "";
@@ -2828,8 +2829,8 @@ document.addEventListener('DOMContentLoaded', () => {
             ];
 
             const ctrlFiles = [
-                { path: `Robot_CAD/Controller/${ctrl}/${ctrl}.dwg`, name: `${ctrl}.dwg` },
-                { path: `Robot_CAD/Controller/${ctrl}/${ctrl}.stp`, name: `${ctrl}.stp` }
+                { path: `/6_Document/Robot_CAD/Controller/${ctrl}/${ctrl}.dwg`, name: `${ctrl}.dwg` },
+                { path: `/6_Document/Robot_CAD/Controller/${ctrl}/${ctrl}.stp`, name: `${ctrl}.stp` }
             ];
 
             const tpFiles = isPendant ? (() => {
@@ -2841,7 +2842,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     : [`${pendantCadName}_2D-INT.dwg`, `${pendantCadName}_3D-INT.stp`];
 
                 return pendantCadFiles.map(fileName => ({
-                    path: `Robot_CAD/IR-TP-200/${fileName}`,
+                    path: `/6_Document/Robot_CAD/IR-TP-200/${fileName}`,
                     name: fileName
                 }));
             })() : [];
@@ -3285,16 +3286,9 @@ document.addEventListener('DOMContentLoaded', () => {
             return modalOverlay.style.display === 'flex';
         }
 
-        function highlightManualDownloads(targetName = 'both') {
-            const cadButton = document.getElementById('download-cad-btn');
-            const componentsButton = document.getElementById('download-components-btn');
-            const targets = targetName === 'cad'
-                ? [cadButton]
-                : targetName === 'pdf'
-                    ? [componentsButton]
-                    : [cadButton, componentsButton];
-            const pointTarget = targetName === 'cad' ? cadButton : componentsButton;
-            return highlightManualTargets(targets, pointTarget, { ring: false, hover: true, scroll: false });
+        function highlightManualCadDownload() {
+            const button = document.getElementById('download-cad-btn');
+            return highlightManualTargets(button ? [button] : [], button, { ring: false, hover: true, scroll: false });
         }
 
         function configureManualOptions(shouldHighlight = false) {
@@ -3320,7 +3314,7 @@ document.addEventListener('DOMContentLoaded', () => {
             openManualProduct();
             if (scene === 'downloads') {
                 configureManualOptions(false);
-                return highlightManualDownloads('both');
+                return highlightManualCadDownload();
             }
             return true;
         }
@@ -3367,10 +3361,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
         function showManualPreview(progress = 0) {
             closeManualPreview();
-            const item = collectCurrentCartItem();
-            if (!item) return false;
-            const report = createConfigurationReport([item]);
-            const filename = getConfigurationWorkbookFilename([item]);
+            if (!cartItems.length) return false;
+            const report = createConfigurationReport(cartItems);
+            const filename = getConfigurationWorkbookFilename(cartItems);
             const viewer = document.createElement('section');
             viewer.className = 'model-manual-document-viewer';
             viewer.innerHTML = `
@@ -3399,17 +3392,12 @@ document.addEventListener('DOMContentLoaded', () => {
             return true;
         }
 
-        function resetManualDownloadButtons() {
+        function resetManualCadButton() {
             const cadButton = document.getElementById('download-cad-btn');
-            const componentsButton = document.getElementById('download-components-btn');
             if (cadButton && currentActiveProduct) {
                 const hasCad = Boolean(getCad3dPath(currentActiveProduct));
                 cadButton.textContent = uiText(hasCad ? 'CAD 다운로드' : 'CAD 파일 없음');
                 cadButton.disabled = !hasCad;
-            }
-            if (componentsButton) {
-                componentsButton.textContent = uiText('구성 요소 엑셀 다운로드');
-                componentsButton.disabled = false;
             }
         }
 
@@ -3459,7 +3447,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 selectManualOption(name, value, false);
             });
             manualConfiguredOptionCount = optionCount;
-            resetManualDownloadButtons();
+            resetManualCadButton();
             modalBody.scrollTop = Math.min(previousScrollTop, Math.max(0, modalBody.scrollHeight - modalBody.clientHeight));
         }
 
@@ -3485,8 +3473,8 @@ document.addEventListener('DOMContentLoaded', () => {
             manualConfiguredOptionCount = Math.max(manualConfiguredOptionCount, index + 1);
         }
 
-        function pointAtManualDownload(kind, options = {}) {
-            const button = document.getElementById(kind === 'cad' ? 'download-cad-btn' : 'download-components-btn');
+        function pointAtManualCadDownload(options = {}) {
+            const button = document.getElementById('download-cad-btn');
             return highlightManualTargets(button ? [button] : [], button, {
                 ring: false,
                 hover: true,
@@ -3494,7 +3482,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 onActivate: options.onActivate,
                 scroll: false,
                 updateFocus: !options.keepFocus,
-                cursorX: kind === 'cad' ? 0.68 : 0.72
+                cursorX: 0.68
             });
         }
 
@@ -3584,7 +3572,7 @@ document.addEventListener('DOMContentLoaded', () => {
             } else if (cue === 'cad_focus' || cue === 'cad_press' || cue === 'cad_done') {
                 prepareManualConfiguredModal(4);
                 const button = document.getElementById('download-cad-btn');
-                pointAtManualDownload('cad', {
+                pointAtManualCadDownload({
                     pressed: cue === 'cad_press',
                     onActivate: cue === 'cad_press' && button
                         ? () => { button.textContent = uiText('준비 중...'); }
@@ -3595,22 +3583,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     showManualToast(`Inovance_CAD_${demoProductId}.zip`);
                     manualFocusPoint = { x: window.innerWidth - 180, y: window.innerHeight - 78 };
                 }
-            } else if (cue === 'pdf_focus' || cue === 'pdf_press' || cue === 'pdf_done') {
-                prepareManualConfiguredModal(4);
-                const button = document.getElementById('download-components-btn');
-                pointAtManualDownload('pdf', {
-                    pressed: cue === 'pdf_press',
-                    onActivate: cue === 'pdf_press' && button
-                        ? () => { button.textContent = uiText('구성서 생성 중...'); }
-                        : null,
-                    keepFocus: cue === 'pdf_done'
-                });
-                if (cue === 'pdf_done') {
-                    showManualToast(`Inovance_Config_${demoProductId}.xlsx`);
-                    manualFocusPoint = { x: window.innerWidth - 180, y: window.innerHeight - 78 };
-                }
             } else if (cue === 'preview') {
-                prepareManualConfiguredModal(4);
                 clearManualTargets();
                 showManualPreview(0);
             }
@@ -3618,7 +3591,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         document.addEventListener('click', event => {
-            if (event.target.closest('#download-cad-btn, #download-components-btn')) {
+            if (event.target.closest('#download-cad-btn, #cart-download-btn')) {
                 event.preventDefault();
                 event.stopImmediatePropagation();
             }
@@ -3640,7 +3613,7 @@ document.addEventListener('DOMContentLoaded', () => {
             showProduct: showManualProduct,
             openProduct: openManualProduct,
             selectOption: selectManualOption,
-            highlightDownloads: highlightManualDownloads,
+            highlightDownloads: highlightManualCadDownload,
             clearHighlights: clearManualTargets,
             setPaused: paused => {
                 manualPaused = Boolean(paused);
@@ -3662,12 +3635,17 @@ document.addEventListener('DOMContentLoaded', () => {
                 closeManualToast();
                 clearManualTargets();
                 closeOptionsModal();
+                cartItems = [];
+                renderCart();
+                setCartOpen(false);
                 setManualFilters([]);
                 window.scrollTo({ top: 0, behavior: 'auto' });
             },
             getState: () => ({
                 cue: manualCue,
                 modalOpen: modalOverlay.style.display === 'flex',
+                cartOpen: cartOverlay.style.display === 'flex',
+                cartCount: cartItems.length,
                 productId: currentActiveProduct?.id || null,
                 optionCount: manualConfiguredOptionCount,
                 options: {

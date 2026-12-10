@@ -85,15 +85,15 @@
   },
   {
     "productId": "InoRobotKoreanInstaller",
-    "version": "V1.0.2",
+    "version": "V2.0.0",
     "isLocked": false,
     "downloads": [
       {
         "label": "Download Install",
         "type": "install",
-        "path": "InoRobotKoreanInstaller/InoRobotKoreanInstaller_V1.0.2.zip",
+        "path": "InoRobotKoreanInstaller/InoRobotKoreanInstaller_V2.0.0.zip",
         "assetId": null,
-        "url": "https://github.com/hois56/InoRobotAssistant/releases/download/inorobot-korean-installer-v1.0.2/InoRobotKoreanInstaller_V1.0.2.zip"
+        "url": "https://github.com/hois56/InoRobotAssistant/releases/download/inorobot-korean-installer-v2.0.0/InoRobotKoreanInstaller_V2.0.0.zip"
       }
     ]
   }

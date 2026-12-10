@@ -242,6 +242,32 @@ const manualData = [
         tagLabel: "API"
     },
     {
+        id: "api_sdk_r24c4_csharp",
+        title: "IMC100 API SDK (C#)",
+        robotType: "none",
+        category: ["commProfile", "profile-api-sdk"],
+        date: "2026-12-03",
+        version: "R24C4",
+        additionalTag: "Windows x86 / x64",
+        path: "https://github.com/hois56/InoRobotAssistant/releases/download/downloads-2026-10-30/IMC100_API_SDK_R24C4_CSharp.zip",
+        description: "IMC100API.cs and native IMC100API.dll (Windows x86 / x64)",
+        tagLabel: "API SDK",
+        downloadOnly: true
+    },
+    {
+        id: "api_sdk_r24c4_cpp",
+        title: "IMC100 API SDK (C/C++)",
+        robotType: "none",
+        category: ["commProfile", "profile-api-sdk"],
+        date: "2026-12-03",
+        version: "R24C4",
+        additionalTag: "Windows x86 / x64",
+        path: "https://github.com/hois56/InoRobotAssistant/releases/download/downloads-2026-10-30/IMC100_API_SDK_R24C4_Cpp.zip",
+        description: "IMC100API.h, IMC100API.lib and native IMC100API.dll (Windows x86 / x64)",
+        tagLabel: "API SDK",
+        downloadOnly: true
+    },
+    {
         id: "fieldbus_guide",
         title: "Remote IO Control Function User Guide.pdf",
         robotType: "none",
@@ -721,27 +747,40 @@ function getCadDownloadType(fileName) {
     return null;
 }
 
+const scaraFitLabels = {
+    standard: 'Standard SCARA',
+    clean: 'Cleanroom SCARA',
+    ceiling: 'Ceiling-mounted SCARA'
+};
+
 function createCadDocuments() {
     const source = Array.isArray(window.InoRobotDocumentCadData)
         ? window.InoRobotDocumentCadData
         : [];
 
-    return source.flatMap(entry => (entry.files || []).map(file => ({
-        id: `cad_${entry.model}_${file}`.replace(/[^a-zA-Z0-9]+/g, '_').toLowerCase(),
-        title: file,
-        robotType: 'cad',
-        cadGroup: entry.group,
-        category: ['cad', `cad-${entry.group}`],
-        cadModel: entry.model,
-        cadVariant: entry.variant || '',
-        cadFolder: entry.folder,
-        date: '2026-09-13',
-        lang: getCadFileKind(file),
-        path: `../1_RobotModelSelect/Robot_CAD/${entry.folder}/${file}`,
-        description: [entry.model, entry.variant, 'CAD'].filter(Boolean).join(' '),
-        tagLabel: 'CAD',
-        additionalTag: entry.model
-    })));
+    return source.flatMap(entry => (entry.files || []).map(asset => {
+        const file = typeof asset === 'string' ? asset : asset.name;
+        const folder = typeof asset === 'string' ? entry.folder : asset.folder || entry.folder;
+        return {
+            id: `cad_${entry.model}_${file}`.replace(/[^a-zA-Z0-9]+/g, '_').toLowerCase(),
+            title: file,
+            robotType: 'cad',
+            cadGroup: entry.group,
+            category: ['cad', `cad-${entry.group}`],
+            cadModel: entry.model,
+            cadVariant: entry.variant || '',
+            cadFolder: entry.folder,
+            cadFit: entry.fit,
+            cadPayload: entry.payload,
+            cadReach: entry.reach,
+            date: entry.date || '2026-09-13',
+            lang: getCadFileKind(file),
+            path: `Robot_CAD/${folder}/${file}`,
+            description: [entry.model, entry.variant || scaraFitLabels[entry.fit], 'CAD'].filter(Boolean).join(' '),
+            tagLabel: 'CAD',
+            additionalTag: entry.model
+        };
+    }));
 }
 
 manualData.push(...createCadDocuments());
@@ -760,11 +799,11 @@ const filterGroups = [
     { id: 'certFilters', attribute: 'cat', key: 'cert' }
 ];
 
-// A clicked hardware reset means all hardware manuals, while the initial view still lists every resource.
+// Selecting “all” scopes the list to its section. The initial view is unscoped.
 let selectedFilterGroup = null;
 
 function createEmptySelection() {
-    const selection = { search: '', hardwareOnly: false };
+    const selection = { search: '', scope: null };
     filterGroups.forEach(group => { selection[group.key] = 'all'; });
     return selection;
 }
@@ -775,7 +814,7 @@ function readSelection() {
         const active = document.querySelector(`#${group.id} .active`);
         selection[group.key] = active ? active.dataset[group.attribute] || 'all' : 'all';
     });
-    selection.hardwareOnly = selectedFilterGroup === 'typeFilters';
+    selection.scope = filterGroups.find(group => group.id === selectedFilterGroup)?.key || null;
     const input = document.getElementById('manualSearch');
     selection.search = input ? input.value.toLowerCase() : '';
     return selection;
@@ -802,8 +841,17 @@ function createDocumentCatalog() {
         for (const category of categories) {
             for (let group = 2; group <= 5; group++) ids.push(optionId(group, category));
         }
-        if (categories.some(c => ['hardware', 'expansion', 'safetyFunction', 'selection'].includes(c))) {
-            ids.push(optionId(6, 'hardware'));
+        // Section membership is independent from the narrower filter option.
+        const scopes = {
+            cad: man.robotType === 'cad',
+            type: categories.some(c => ['hardware', 'expansion', 'safetyFunction', 'selection'].includes(c)),
+            software: categories.some(c => ['lab', 'pendant', 'comm', 'api'].includes(c)),
+            edu: categories.some(c => ['entry', 'basic', 'advanced', 'display'].includes(c)),
+            profile: categories.includes('commProfile'),
+            cert: categories.includes('certificate')
+        };
+        for (const [key, belongs] of Object.entries(scopes)) {
+            if (belongs) ids.push(optionId(6, key));
         }
         return ids;
     });
@@ -815,7 +863,7 @@ function selectDocuments(selection) {
     const flags = new Uint8Array(optionGroups.length);
     const keys = [[0, selection.cad], [1, selection.type], [2, selection.software],
         [3, selection.edu], [4, selection.profile], [5, selection.cert]];
-    if (selection.hardwareOnly) keys.push([6, 'hardware']);
+    if (selection.scope) keys.push([6, selection.scope]);
     for (const [group,key] of keys) {
         if (key === 'all') continue;
         const id = documentOptions.get(group + '/' + key);
@@ -826,7 +874,8 @@ function selectDocuments(selection) {
     if (selection.search && searchLocale !== locale) {
         documentCatalog.setSearchFields(manualData.map(man => Array.from(new Set([
             man.title, man.description, man.path, man.additionalTag, translateUiText(man.title),
-            translateUiText(man.description), translateUiText(man.additionalTag), translateUiText(man.cadVariant)
+            translateUiText(man.description), translateUiText(man.additionalTag), translateUiText(man.cadVariant),
+            translateUiText(scaraFitLabels[man.cadFit])
         ].map(value => String(value || '').toLowerCase())))));
         searchLocale = locale;
     }
@@ -878,11 +927,12 @@ function renderCadModelCard(list, documents) {
     const first = documents[0];
     if (!first) return;
 
+    const fit = scaraFitLabels[first.cadFit];
     const row = createManualRow({
         title: first.cadModel,
         code: 'CAD',
-        tag: cadGroupLabels[first.cadGroup] || first.cadGroup,
-        extra: first.cadVariant,
+        tag: fit ? translateUiText(fit) : cadGroupLabels[first.cadGroup] || first.cadGroup,
+        extra: fit ? `${first.cadPayload} kg · ${first.cadReach} mm` : first.cadVariant,
         date: first.date
     });
     const titleId = row.querySelector('.manual-title').id;
@@ -906,7 +956,7 @@ function renderCadModelCard(list, documents) {
 function renderManualDocument(list, man) {
     const row = createManualRow({
         title: man.title,
-        code: man.lang,
+        code: man.version || man.lang,
         tag: getManualTagLabel(man),
         extra: man.additionalTag,
         date: man.date
@@ -938,13 +988,13 @@ function setupFilterSections() {
 }
 
 function isResetFilter(button) {
-    if (selectedFilterGroup === 'typeFilters' && button.closest('#typeFilters')) return false;
+    if (selectedFilterGroup && document.getElementById(selectedFilterGroup)?.contains(button)) return false;
     return (button.dataset.type || button.dataset.cat || button.dataset.cad) === 'all';
 }
 
 // Each group keeps its own "all" button active while another group filters, so several buttons carry
-// .active at once. Only the real selection is exposed as pressed. Hardware "all" remains a scoped
-// selection after a click; the initial unfiltered view highlights only the first group's reset.
+// .active at once; only the real selection is exposed as pressed. Clicking “all” scopes the list
+// to that group. The initial unfiltered view keeps the hardware default highlight.
 function syncFilterState() {
     const buttons = Array.from(document.querySelectorAll('.filter-btn'));
     const isFiltering = buttons.some(button => button.classList.contains('active') && !isResetFilter(button));
@@ -974,6 +1024,7 @@ function renderFilterCounts() {
 
             const selection = createEmptySelection();
             selection[group.key] = value;
+            selection.scope = group.key;
             const count = document.createElement('span');
             count.className = 'filter-count';
             count.textContent = String(groupDocuments(selectDocuments(selection)).size);
@@ -1100,10 +1151,39 @@ function resolveManualUrl(path) {
     return encodeManualPath(path);
 }
 
+function isPdfPreview(path) {
+    return /\.pdf$/i.test(path);
+}
+
 function handleView(id) {
     const man = manualData.find(m => m.id === id);
     if (!man || man.downloadOnly) return;
-    window.open(resolveManualUrl(man.previewPath || man.path), '_blank');
+    const path = man.previewPath || man.path;
+    const url = isPdfPreview(path)
+        ? 'pdf-preview.html?' + new URLSearchParams({ id: man.id })
+        : resolveManualUrl(path);
+    window.open(url, '_blank', 'noopener');
+}
+
+function initPdfPreview() {
+    const id = new URLSearchParams(location.search).get('id');
+    const man = manualData.find(m => m.id === id);
+    const path = man && (man.previewPath || man.path);
+    if (!man || man.downloadOnly || !isPdfPreview(path)) return;
+
+    // The HTML shell owns the title; the native viewer still reads the original PDF bytes.
+    const name = getFileName(path);
+    const downloadPath = man.downloadPath || man.path;
+    document.title = name;
+    document.getElementById('pdfFileName').textContent = name;
+    const download = document.getElementById('pdfDownload');
+    download.href = resolveManualUrl(downloadPath);
+    download.download = man.downloadName || getFileName(downloadPath);
+    const frame = document.getElementById('pdfFrame');
+    frame.title = name;
+    frame.src = resolveManualUrl(path);
+    document.getElementById('pdfMissing').hidden = true;
+    document.getElementById('pdfPreview').hidden = false;
 }
 
 function handleDownload(id) {
@@ -1123,4 +1203,7 @@ function downloadFile(url, fileName = '') {
     document.body.removeChild(link);
 }
 
-document.addEventListener('DOMContentLoaded', init);
+document.addEventListener('DOMContentLoaded', () => {
+    if (document.getElementById('pdfPreview')) initPdfPreview();
+    else init();
+});

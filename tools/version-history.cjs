@@ -9,7 +9,8 @@ const cardSections = {
     projectGenerator: 'Project Generator',
     software: 'Software',
     manual: 'Document',
-    debuggingTool: 'Debugging Tool'
+    debuggingTool: 'Debugging Tool',
+    videoGuides: 'Video Guides'
 };
 
 const historyTagOrder = new Map([

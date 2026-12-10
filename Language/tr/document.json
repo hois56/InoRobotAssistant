@@ -93,6 +93,9 @@
     "펼치기": "Genişlet",
     "접기": "Daralt",
     "항목은 모두 유지되어 있으며, 그룹을 접거나 패널 안에서 스크롤할 수 있습니다.": "Tüm öğeler tutuldu; Grupları daraltın veya onlara göz atmak için panelin içine doğru ilerleyin."
+    ,"Standard SCARA": "Standart tip"
+    ,"Cleanroom SCARA": "Temiz oda tipi"
+    ,"Ceiling-mounted SCARA": "Tavana montajlı tip"
   },
   "patterns": []
 }

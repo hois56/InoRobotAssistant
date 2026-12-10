@@ -78,6 +78,7 @@ function releaseCard(group, version, index) {
             icon: icon('download'),
             isDisabled: Boolean(download.disabled || !download.url),
             'data-download-key': download.url ? encodeURIComponent(download.url) : undefined,
+            'data-preview-download': download.previewLocal ? encodeURIComponent(download.path) : undefined,
             'data-download-locked': 'false',
             'data-download-path': download.path ? encodeURIComponent(download.path) : undefined,
             'aria-labelledby': `${releaseName} label-${group.id}-${index}-${download.type}`,

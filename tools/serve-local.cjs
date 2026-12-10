@@ -3,6 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { acceptVirtualVisionSocket } = require('./virtual-vision-server.cjs');
+const { serveVideo } = require('./serve-video.cjs');
 
 const root = path.resolve(__dirname, '..');
 const host = process.env.INOROBOT_SERVER_HOST || '127.0.0.1';
@@ -25,7 +26,7 @@ const landingFiles = new Map([
 const publicTopLevelDirectories = new Set([
     '0_Home', '1_RobotModelSelect', '2_3DSimulation', '3_ToolSelector',
     '4_ProjectGenerator', '5_Software', '6_Document', '7_DebuggingTool',
-    'Language', 'privacy', 'Servo', 'shared'
+    'Language', 'privacy', 'Servo', 'shared', 'Edu_Vedio', '8_VideoGuide'
 ]);
 const publicRootFiles = new Set([
     'CNAME', 'favicon.png', 'robots.txt', 'sitemap.xml', 'analytics.js', 'analytics-config.js', 'visitor-counter.js',
@@ -44,6 +45,7 @@ const mimeTypes = {
     '.jpg': 'image/jpeg',
     '.js': 'text/javascript; charset=utf-8',
     '.mjs': 'text/javascript; charset=utf-8',
+    '.mp4': 'video/mp4',
     '.json': 'application/json; charset=utf-8',
     '.pdf': 'application/pdf',
     '.png': 'image/png',
@@ -303,6 +305,8 @@ function resolvePublicFile(pathname) {
     const segments = relativePath.split('/');
     if (segments.some(segment => !segment || segment === '.' || segment === '..' || segment.startsWith('.'))) return null;
     if (segments.some(segment => blockedPathSegments.has(segment.toLowerCase()))) return null;
+    if (segments[0] === 'Edu_Vedio' && segments.length > 1 &&
+        !['index.html', 'guides.css'].includes(segments.slice(1).join('/'))) return null;
     if (segments.length === 1
         && !publicRootFiles.has(segments[0])
         && !publicTopLevelDirectories.has(segments[0])) return null;
@@ -400,6 +404,7 @@ const server = http.createServer((request, response) => {
     const filePath = landingFile ? path.resolve(root, landingFile) : resolvePublicFile(pathname);
     if (!filePath) { sendError(response, 404, 'Not found'); return; }
     const contentType = mimeTypes[path.extname(filePath).toLowerCase()] || 'application/octet-stream';
+    if (contentType === 'video/mp4') return serveVideo(request, response, filePath, securityHeaders(contentType));
     response.writeHead(200, securityHeaders(contentType));
     if (request.method === 'HEAD') { response.end(); return; }
     if (contentType.startsWith('text/html')) {
