@@ -14,19 +14,15 @@ const options=folder=>({modelFolder:folder,modelName:data.models[folder].catalog
     startJoints:data.models[folder].axisCount===6?[0,-30,40,0,20,0]:[0,-30,-40,0],
     endJoints:data.models[folder].axisCount===6?[20,-25,50,15,25,30]:[20,10,-70,30]});
 
-test('catalog identity selects all 15 priority models and 29 verified INT defaults',()=>{
+test('catalog identity selects all 15 priority models and 31 INT defaults',()=>{
     assert.equal(Object.keys(data.models).length,31);
-    assert.equal(Object.values(data.models).filter(row=>row.defaultVariantId).length,29);
+    assert.equal(Object.values(data.models).filter(row=>row.defaultVariantId).length,31);
     assert.equal(Object.values(data.models).filter(row=>row.priority<=8).length,15);
     for(const row of catalog) {
         const selected=resolve({modelFolder:row.folder,modelName:row.name,robotType:row.robotType});
         const configured=data.models[row.folder];
         assert.deepEqual(configured.geometry,row.structure,`${row.folder} exact geometry`);
-        if(!configured.defaultVariantId) {
-            assert.equal(selected,null);
-            assert.equal(configured.sourceSelectionRequired,true);
-            continue;
-        }
+        assert.equal(configured.sourceSelectionRequired,false);
         assert.equal(selected.sourceModel,configured.defaultVariantId);
         assert.equal(selected.model.isIntVariant,true);
         assert.match(selected.model.sourceSha256,/^[a-f0-9]{64}$/);
@@ -49,15 +45,27 @@ test('model resolution never aliases a different reach, stroke, controller or ro
     assert.throws(()=>resolve({modelFolder:folder,sourceModel:data.models['IR-R7H-90'].defaultVariantId}),/does not match/);
 });
 
-test('R35/R50 non-INT alternatives require an explicit source choice',()=>{
-    for(const folder of ['IR-R35-185','IR-R50-250']) {
-        assert.equal(resolve({modelFolder:folder}),null);
-        for(const id of data.models[folder].variantIds) {
-            const result=resolve({modelFolder:folder,sourceModel:id});
-            assert.equal(result.sourceModel,id);
+test('R26C2 INT defaults preserve explicit R35 and R50 controller choices',()=>{
+    for(const [folder,id,legacyCount] of [
+        ['IR-R35-185','IR-R35-185S15-H1SD-INT_01741659',3],
+        ['IR-R50-250','IR-R50-250S7-H1N-TP-INT_01741577',6]
+    ]) {
+        const selected=resolve({modelFolder:folder});
+        assert.equal(selected?.sourceModel,id);
+        assert.equal(selected.model.source.firmware,'R26C2SPC4');
+        assert.equal(resolve({modelName:id}).sourceModel,id);
+        const legacy=selected.catalog.variantIds.filter(value=>value!==id);
+        assert.equal(legacy.length,legacyCount);
+        for(const sourceModel of legacy) {
+            const result=resolve({modelFolder:folder,sourceModel});
+            assert.equal(result.sourceModel,sourceModel);
             assert.equal(result.model.isIntVariant,false);
         }
+        assert.equal(resolve({modelFolder:folder}).sourceModel,id);
     }
+    const model=resolve({modelFolder:'IR-R50-250'}).model;
+    assert.equal(model.links[0].mass,152.931543658);
+    assert.equal(model.links[0].motorInertia,0.0095940801);
 });
 
 test('SCARA lead is model-specific and revolute joints stay in degrees',()=>{

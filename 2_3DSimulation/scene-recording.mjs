@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { materialShaderBeforeAO } from './contact-ambient-occlusion.mjs?v=20261120-record';
+import { materialShaderBeforeAO } from './contact-ambient-occlusion.mjs?v=20261212-studio';
 
 // Only moving objects need a pose per sample. Keep the end of a stationary
 // interval so starting a move does not interpolate across the preceding wait.
@@ -82,6 +82,21 @@ function copyNode(source) {
     }
     copy.matrixAutoUpdate = true;
     copy.matrixWorldAutoUpdate = true;
+    // Only retain the display hints required for replay, never the live robot.
+    if (source.userData.manifest) {
+        const { robotType, structure } = source.userData.manifest;
+        copy.userData.manifest = { robotType, structure: structure?.slice() };
+    }
+    if (source.userData.conduit?.anchor?.isVector3 && source.userData.fitting?.inlet) {
+        const { anchor, sourceSpan } = source.userData.conduit;
+        copy.userData.conduit = { anchor: anchor.clone(), sourceSpan };
+        copy.userData.fitting = source.userData.fitting;
+    }
+    for (const key of ['sourceExtension', 'testModel', 'robotAssetFolder', 'outlineSource',
+        'robotLogoMaterialIndex', 'robotLogoProjection',
+        'virtualVisionHelper', 'simulationSnapFaceOverlay']) {
+        if (source.userData[key]) copy.userData[key] = source.userData[key];
+    }
     return copy;
 }
 
@@ -117,6 +132,7 @@ export class SceneRecording {
         let entry = this.materials.get(source);
         if (!entry) {
             const copy = Object.create(source, { userData: { value: {} } }).clone();
+            if (source.userData.catalogFinish) copy.userData.catalogFinish = source.userData.catalogFinish;
             const belt = this.getBeltAnimation(source);
             const shader = materialShaderBeforeAO(source);
             const travel = { value: belt?.travel.value ?? 0 };
@@ -248,8 +264,12 @@ export class SceneRecording {
         return copy;
     }
 
-    sample(scene, camera, time, models = [], discontinuous = false) {
+    sample(scene, camera, time, models = [], discontinuous = false, highQuality = false) {
         this.time = time;
+        if (this.lastHighQuality !== highQuality) {
+            this.lastHighQuality = highQuality;
+            this.event(() => { this.highQuality = highQuality; });
+        }
         this.discontinuous = discontinuous;
         this.serial++;
         const sceneCopy = this.visit(scene, null);
@@ -309,6 +329,7 @@ export class SceneRecording {
                     buffer.copy.array.set(buffer.initial);
                     buffer.copy.needsUpdate = true;
                     copy.boundingSphere = null;
+                    copy.boundingBox = null;
                 }
             }
             this.nextEvent = 0;

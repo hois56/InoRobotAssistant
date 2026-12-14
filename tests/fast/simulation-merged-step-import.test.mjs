@@ -143,12 +143,12 @@ test('대용량 XCAF도 marked 제품의 색상별 자식 형상을 한 개 부�
     assert.equal(messages.at(-1).meshCount, 1);
 });
 
-test('Renderer와 가져오기 캐시는 단일 메시의 정점 색상을 유지한다', () => {
-    // Cache versions before schema 5 and mesh format 9 lacked merged vertex colors.
+test('Renderer와 새 가져오기 캐시는 단일 메시의 면별 색상을 유지한다', () => {
+    // Mesh format 12 prevents reusing earlier flattened merged-face results.
     assert.ok(Number(mainSource.match(/const STEP_IMPORT_CACHE_VERSION = (\d+);/)?.[1]) >= 5);
     const getKey = vm.runInNewContext('(' + mainSource.match(/function getStepImportCacheKey\([^]*?\n\}/)[0] + ')');
     const key = getKey({ name: 'merged.step', size: 10, lastModified: 1 }, {});
-    assert.ok(Number(key.match(/^step-mesh-v(\d+)-/)?.[1]) >= 9);
+    assert.ok(Number(key.match(/^step-mesh-v(\d+)-/)?.[1]) >= 12);
     class Geometry { constructor() { this.attributes = {}; } setAttribute(name, value) { this.attributes[name] = value; } setIndex(value) { this.index = value; } computeBoundingBox() {} computeBoundingSphere() {} }
     class Attribute { constructor(array, itemSize) { this.array = array; this.itemSize = itemSize; } }
     class Mesh { constructor(geometry, material) { this.geometry = geometry; this.material = material; this.userData = {}; } }
@@ -163,4 +163,24 @@ test('Renderer와 가져오기 캐시는 단일 메시의 정점 색상을 유�
     assert.equal(mesh.material.vertexColors, true); assert.equal(Array.isArray(mesh.material), false);
     assert.equal(mesh.userData.cadParentPartKey, undefined);
     assert.equal(context.stepMeshCacheBytes([definition]), 120);
+});
+
+test('병합 제품에 실제 STEP 면 스타일 재정의가 있을 때만 XCAF로 승격한다', async () => {
+    const { context, messages, parse } = fixture(() => { throw new Error('Standard engine must not flatten these colors'); });
+    const withOverride = fixtureStep.replace('ENDSEC;END-ISO-10303-21;', "#100=OVER_RIDING_STYLED_ITEM('',(#200),#300,#400);ENDSEC;END-ISO-10303-21;");
+    const decoy = fixtureStep.replace('ENDSEC;END-ISO-10303-21;', "/* #100=OVER_RIDING_STYLED_ITEM('',(#200),#300,#400); */ #101=PRODUCT('literal OVER_RIDING_STYLED_ITEM', '', '', ());ENDSEC;END-ISO-10303-21;");
+    assert.equal(context.prepareMergedStepImport(encode(decoy)).hasMergedFaceStyles, false);
+    assert.equal(context.prepareMergedStepImport(encode(withOverride)).hasMergedFaceStyles, true);
+    assert.notEqual(context.prepareMergedStepImport(encode(withOverride.replace(/CAD_Lightweight merged part(?: v2)?/g, 'Ordinary part'))).hasMergedFaceStyles, true);
+    let adopted = null;
+    context.parseLargeStepFile = async (message, requestId, prepared) => {
+        adopted = { engine: message.engine, requestId, tags: prepared.mergedTags.size, source: new TextDecoder().decode(prepared.fileBuffer) };
+    };
+    await parse(encode(withOverride));
+    assert.equal(adopted.engine, 'xcaf');
+    assert.equal(adopted.requestId, 1);
+    assert.equal(adopted.tags, 4);
+    assert.match(adopted.source, /__CADLW_PRODUCT_11__/);
+    assert.match(adopted.source, /#100=OVER_RIDING_STYLED_ITEM/);
+    assert.equal(messages.some(message => message.type === 'error'), false);
 });

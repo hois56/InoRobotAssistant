@@ -48,6 +48,78 @@ async function editCell(page, pointIndex, field, component, value, key = 'Enter'
     await input.press(key);
 }
 
+test('프로그램의 여러 이동 명령이 기존 P.pts 번호를 참조한다', async ({ page }) => {
+    test.setTimeout(90_000);
+    await setup(page);
+    await page.locator('[data-pts-standardized]').uncheck();
+    await page.locator('[data-pts-new]').click();
+    const original = await page.evaluate(() => window.__pts.getPositionPointRecords()[0]);
+    await page.evaluate(() => {
+        const { state, setJointAngle, addCurrentMotionStep } = window.__pts;
+        setJointAngle(state.activeProgramRobot.userData.joints[2], -60, false);
+        addCurrentMotionStep();
+        addCurrentMotionStep();
+    });
+    await page.locator('[data-panel-toggle="program-panel"]').click();
+    const inputs = page.locator('[data-program-step-point-index]');
+    for (const input of [inputs.nth(0), inputs.nth(1)]) {
+        await input.focus();
+        await input.fill(String(original.index));
+        await expect(input).toHaveValue(String(original.index));
+        await input.press('Tab');
+        await expect(input).toHaveValue(String(original.index));
+    }
+    const check = () => page.evaluate(() => {
+        const a = window.__pts;
+        return { points: a.getPositionPointRecords(),
+            file: a.normalizeMotionProgramFile(a.serializeMotionProgramFile()).robots[0],
+            project: a.normalizeMotionProject(a.serializeMotionProject()).robots[0] };
+    });
+    const shared = await check();
+    expect(shared.points).toEqual([original]);
+    for (const saved of [shared.file, shared.project]) {
+        expect(saved.steps.map(step => step.pointIndex)).toEqual([original.index, original.index]);
+        for (const step of saved.steps) {
+            expect(step.tcp).toEqual(saved.positions[0].tcp);
+            expect(step.joints).toEqual(saved.positions[0].joints);
+        }
+    }
+    await page.evaluate(async () => {
+        const a = window.__pts;
+        a.restoreMotionProgramFileData(JSON.parse(JSON.stringify(a.serializeMotionProgramFile())));
+        await a.restoreWorkspaceSnapshot(JSON.parse(JSON.stringify(a.serializeWorkspaceSnapshot())));
+    });
+    expect(await check()).toEqual(shared);
+    await page.locator('#program-step-robot').click();
+    await expect.poll(async () => (await currentPose(page)).record.values[2]).toBeCloseTo(original.values[2], 3);
+    await page.waitForFunction(() => {
+        const a = window.__pts;
+        return !a.getMotionSession(a.state.activeProgramRobot);
+    });
+
+    const newIndex = original.index + 1;
+    await page.locator('[data-panel-toggle="program-panel"]').click();
+    await editCell(page, original.index, 'index', null, newIndex);
+    await page.locator('[data-panel-toggle="program-panel"]').click();
+    await expect(inputs.nth(0)).toHaveValue(String(newIndex));
+    await expect(inputs.nth(1)).toHaveValue(String(newIndex));
+    await page.evaluate(() => window.__pts.undoLastAction());
+    await expect(inputs.nth(0)).toHaveValue(String(original.index));
+    await expect(inputs.nth(1)).toHaveValue(String(original.index));
+
+    await page.locator('#program-add-step').click();
+    const added = await page.evaluate(index => window.__pts.getPositionPointRecords().find(point => point.index !== index), original.index);
+    const reference = page.locator(`[data-program-step-point-index="${shared.file.steps[0].id}"]`);
+    await reference.focus();
+    await reference.fill(String(added.index));
+    await reference.press('Tab');
+    await expect(reference).toHaveValue(String(added.index));
+    const reused = await check();
+    expect(reused.points).toHaveLength(2);
+    expect(reused.file.steps.filter(step => step.pointIndex === added.index)).toHaveLength(2);
+    expect(reused.points.find(point => point.index === added.index).values).toEqual(added.values);
+});
+
 for (const model of ['IR-S7-60Z20', 'IR-R10H-120']) {
     test(`위치 수정은 선택한 행을 현재 좌표·Arm·외부축으로 덮어쓰고 저장·복원된다 (${model})`, async ({ page }) => {
         test.setTimeout(90000);

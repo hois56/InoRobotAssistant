@@ -13,31 +13,36 @@ import {
  */
 
 import * as THREE from 'three';
+import { configureJogHandles } from './jog-handles.mjs?v=20261213-axis-focus-1';
 import { createCurveTrajectoryApp } from './curve-trajectory-app.mjs?v=20261123-live-settings';
 import { curveSegmentKeys, orderConnectedCurves, planarFaceTriangleRanges } from './curve-trajectory-selection.mjs?v=20261117-selection-1';
 import {OlpSocketService} from './olp-socket-service.mjs?v=20261107-vision-1';
 import {evaluateOlpHomeStatus} from './olp-home-status.mjs?v=20261102-generator-2';
-import {OlpTorqueFeedback,sampleOlpJointMotion,finishOlpJointMotion,getOlpJointMotionSample} from './olp-torque-feedback.mjs?v=20261102-generator-2';
-import {RAPID_MODEL_DATA} from './rapid-model-data.mjs?v=20261102-models-2';
-import { hasRapidDynamicsModel, resolveRapidDynamicsModel } from './robot-rapid-dynamics.mjs?v=20261102-models-2';
+import {OlpTorqueFeedback,sampleOlpJointMotion,finishOlpJointMotion,getOlpJointMotionSample} from './olp-torque-feedback.mjs?v=20261214-int-1';
+import {RAPID_MODEL_DATA} from './rapid-model-data.mjs?v=20261214-int-1';
+import { resolveRapidDynamicsModel } from './robot-rapid-dynamics.mjs?v=20261214-int-1';
+import { motionPolicy, projectMotionSource, planAdaptiveJoint, planPlaybackJoint, planPlaybackLinear,
+    planSpc25Transition, withJointDirection, spc25StrokeTiming } from './spc25-motion.mjs?v=20261214-zone-2';
 import { createPositionPointsUi, nextPositionPointMetadata } from './position-points-ui.mjs?v=20261123-live-settings';
 import { normalizeToolLoad, buildToolParamFile, buildWobjParamFile, combineToolLoads } from './tool-data-core.mjs?v=20261102-dat-export-1';
 import { VIEW_PRESET_COUNT } from './view-preset-core.mjs';
-import { createViewRecording } from './view-recording.mjs?v=20261120-5';
-import { renderWithContactAO, disposeContactAO } from './contact-ambient-occlusion.mjs?v=20261120-record';
+import { createViewRecording } from './view-recording.mjs?v=20261214-motors-1';
+import { renderWithContactAO, disposeContactAO } from './contact-ambient-occlusion.mjs?v=20261212-studio';
+import { createBackdrop, renderStudio, disposeStudio } from './studio-rendering.mjs?v=20261214-motors-1';
+import { registerStudioPart, loadStudioParts, loadR16Motor } from './studio-parts.mjs?v=20261214-motors-1';
 import { usesSoftwareRasterizer, renderPacedSoftwareFrame, RenderFrameLimit } from './software-renderer.mjs?v=frame-limit-1';
 import { ROBOT_MOUNTING_HOLES } from './robot-mounting-holes.mjs?v=20261029-2';
-import { collectTeachingPoints, normalizeTeachingPointSettings } from './teaching-point-core.mjs?v=20261023-teaching-defaults-1';
-import { TeachingPointScene, teachingJointMatrix } from './teaching-point-scene.mjs?v=20261023-teaching-labels-2';
-import { buildCleanOutlinePositions, buildRobotLogoOutlineBounds } from './outline-geometry-core.mjs?v=20261121-rust-outline';
+import { collectTeachingPoints, normalizeTeachingPointSettings } from './teaching-point-core.mjs?v=20261214-point-labels-1';
+import { TeachingPointScene, teachingJointMatrix } from './teaching-point-scene.mjs?v=20261214-point-labels-1';
+import { buildCleanOutlinePositions, buildRobotOutlinePositions } from './outline-geometry-core.mjs?v=20261213-detail-1';
 import { computeSmoothTriangleNormals } from './smooth-triangle-normals-core.mjs';
-import { SCARA_CONDUIT_FITTINGS, createScaraSpanMapping, splitScaraGlandGeometry } from './scara-conduit.mjs?v=20261123-1';
-import { applyS7HardwareFinish } from './scara-s7-hardware.mjs?v=20261123-spindle';
+import { SCARA_CONDUIT_FITTINGS, createScaraSpanMapping, splitScaraGlandGeometry } from './scara-conduit.mjs?v=20261212-fittings';
+import { applyMotorFinish, applyScaraHardwareFinish, attachR16Motors } from './robot-hardware.mjs?v=20261214-motors-1';
 import { polishScaraSpindle } from './scara-spindle-material.mjs?v=20261123-3';
 import { armQuadrant, scaraArmParameters, sixAxisArmParameters } from './arm-parameter-core.mjs';
 import { inverseJointStep, scaraInverse } from './inverse-kinematics.mjs';
 import { ROBOT_LOGO_COLOR, ROBOT_LOGO_FACES, ROBOT_LOGO_PROJECTIONS, createRobotLogoIndex } from './robot-logo-material-core.mjs?v=20261031-r35-r50-1';
-import { ROBOT_JOINT_ACCENT_COLOR, applyRobotJointAccent } from './robot-joint-accent.mjs?v=20261031-r50-flange-12';
+import { ROBOT_JOINT_ACCENT_COLOR, applyRobotJointAccent } from './robot-joint-accent.mjs?v=20261213-spline-1';
 import { applyRobotLogoProjection } from './robot-logo-projection.mjs';
 import { buildCadAssemblyTree } from './cad-assembly-tree.mjs';
 import { writeWorkspaceArchive } from './workspace-archive.mjs';
@@ -56,8 +61,8 @@ import {
     createCoordinateFrame,
     integrateStepMesh
 } from '../3_ToolSelector/tool-mass.mjs';
-import { MeshCollisionSystem } from './collision-system.mjs?v=20261122-rust-bvh';
-import { isSimulationCollisionPair, shouldReportSimulationCollision } from './collision-policy-core.mjs?v=20261103-mount-faces-1';
+import { MeshCollisionSystem } from './collision-system.mjs?v=20261213-stopper';
+import { isSimulationCollisionPair, shouldReportSimulationCollision, measureScaraToolSeat } from './collision-policy-core.mjs?v=20261213-stopper';
 import {
     MOTION_PROJECT_SCHEMA_VERSION,
     DEFAULT_MOVJ_SPEED,
@@ -68,7 +73,6 @@ import {
     normalizeViewTransitionSeconds,
     MIN_DELAY_SECONDS,
     MAX_DELAY_SECONDS,
-    MOTION_SETTLING_DELAY_SECONDS,
     MIN_POINT_INDEX,
     MAX_POINT_INDEX,
     MIN_WAIT_LINE_NUMBER,
@@ -86,6 +90,8 @@ import {
     sCurveProgress,
     interpolateLinearPosition,
     slerpQuaternion,
+    isProgramSpeedValid,
+    normalizeProgramZone,
     normalizeProgramSpeedOverride,
     advanceMotionSpeedClock,
     calculateMovjDuration,
@@ -103,8 +109,9 @@ import {
     cloneMotionProgram,
     reorderMotionSteps,
     normalizeMotionProject,
-    normalizeRegisteredPositions
-} from './motion-program-core.mjs?v=20261114-motion-limits-1';
+    normalizeRegisteredPositions,
+    copyMotionPointTarget
+} from './motion-program-core.mjs?v=20261214-zone-2';
 import {
     INTERFERENCE_ZONE_COUNT,
     INTERFERENCE_COORDINATE_MIN,
@@ -220,7 +227,7 @@ import {
     formatOlpTactCsv,
     olpTactMovesForCycle,
     normalizeAddress as normalizeOlpAddress
-} from './olp-project-runtime.mjs?v=20261114-tact-1';
+} from './olp-project-runtime.mjs?v=20261214-zone-1';
 import {
     COLLABORATION_STATE_INTERVAL_MS,
     MAX_COLLABORATION_MESSAGE_BYTES,
@@ -503,7 +510,7 @@ const IS_MANUAL_GUIDE_EMBED = window.self !== window.top
 const state = {
     scene: null, camera: null, renderer: null,
     controls: null, transformControls: null,
-    selectedViewPivot: { enabled: false, object: null, center: null },
+    selectedViewPivot: { enabled: false, object: null, center: null, robotLink: null },
     sceneSelectionRaycaster: new THREE.Raycaster(),
     sceneSelectionPointer: null,
     sceneContextPointer: null,
@@ -770,8 +777,9 @@ const state = {
     baseJogTransformControls: null,
     baseJogGizmoTarget: null,
     baseJogGizmoRobot: null,
-    baseJogGizmoMode: 'translate',
+    baseJogGizmoGrip: null,
     baseJogGizmoDragging: false,
+    showBaseJogGizmo: true,
     baseJogGizmoApplying: false,
     baseJogGizmoStartTarget: null,
     baseJogGizmoTranslationSnap: null,
@@ -784,8 +792,6 @@ const state = {
         index: 0,
         robotId: null
     },
-    spaceKeyHeld: false,
-    spaceHeldControl: null,
     motionPrograms: new Map(),
     motionSessions: new Map(),
     activeProgramRobot: null,
@@ -1137,6 +1143,8 @@ const state = {
     renderFrameRequest: null,
     renderFrameLimit: new RenderFrameLimit(),
     renderFpsLimited: false,
+    highQuality: true,
+    captureBackground: undefined,
     outlineMode: true,
     tcpAxesVisible: true,
     grid: null, baseAxes: null, labels: [],
@@ -1216,6 +1224,8 @@ const el = {
     btnResetView:    document.getElementById('btn-reset-view'),
     btnSelectedViewPivot: document.getElementById('btn-selected-view-pivot'),
     btnToggleOutline: document.getElementById('btn-toggle-outline'),
+    btnHighQuality: document.getElementById('btn-high-quality'),
+    btnCapture: document.getElementById('btn-capture-png'),
     btnToggleGrid:   document.getElementById('btn-toggle-grid'),
     btnFullscreenMode: document.getElementById('btn-fullscreen-mode'),
     btnTestModel:    document.getElementById('btn-test-model'),
@@ -1567,9 +1577,7 @@ const el = {
     btnJogBaseMode:  document.getElementById('btn-jog-base-mode'),
     jogCartesianFrame: document.getElementById('jog-cartesian-frame'),
     jogToolFrameHint: document.getElementById('jog-tool-frame-hint'),
-    btnBaseGizmoTranslate: document.getElementById('btn-base-gizmo-translate'),
-    btnBaseGizmoRotate: document.getElementById('btn-base-gizmo-rotate'),
-    baseGizmoRotateLabel: document.getElementById('base-gizmo-rotate-label'),
+    baseGizmoVisible: document.getElementById('base-gizmo-visible'),
     snapFaceOrientationActions: document.getElementById('snap-face-orientation-actions'),
     btnSnapFaceHorizontal: document.getElementById('btn-snap-face-horizontal'),
     btnSnapFaceVertical: document.getElementById('btn-snap-face-vertical'),
@@ -1819,6 +1827,10 @@ const IK_MIN_DAMPING = 0.00001;
 const IK_DAMPING_TRANSITION_ERROR = 0.08;
 const IK_MAX_JOINT_STEP = THREE.MathUtils.degToRad(5);
 const TRANSFORM_TRANSLATION_SNAP = 5;
+const JOG_DRAG_STEP = 0.1; // mm or degrees in the selected Cartesian frame
+// Stay on the current tick through small reversals at a half-step boundary.
+const JOG_DRAG_HOLD = JOG_DRAG_STEP * 0.55;
+const JOG_ROTATION_TOLERANCE = THREE.MathUtils.degToRad(0.001);
 const MODEL_TRANSFORM_ROTATION_SNAP = THREE.MathUtils.degToRad(5);
 const IK_MAX_PRISMATIC_STEP = 12;
 const REVOLUTE_DIRECTION_NEGATIVE = -1;
@@ -1827,12 +1839,7 @@ const CONTROLLER_PRISMATIC_DIRECTION = 1;
 const ROBOT_BODY_COLOR = '#ece9dd';
 const AXIS_COLORS = Object.freeze({ x: '#d32f2f', y: '#388e3c', z: '#1976d2' });
 const BASE_JOG_GIZMO_SIZE = 0.82;
-const BASE_JOG_GIZMO_MESH_THICKNESS = 1.55;
-const BASE_JOG_GIZMO_STROKE_RADIUS = 0.014;
-const BASE_JOG_GIZMO_ACTIVE_STROKE_RADIUS = 0.022;
 const BASE_JOG_GIZMO_ACTIVE_COLOR_SCALE = 0.58;
-const BASE_JOG_GIZMO_HOVER_COLOR = 0xb45309;
-const BASE_JOG_MAX_VISIBLE_LINE_SPAN = 10;
 const SCARA_TOOL_AXES = { x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] };
 const SIX_AXIS_TOOL_AXES = { x: [0, 0, 1], y: [0, -1, 0], z: [1, 0, 0] };
 // TUBE.stl keeps each cable's authored CAD shape. These Z translations restore
@@ -3943,9 +3950,11 @@ function selectTeachingPoint(key) {
     if (!point) return;
     const { program } = getTeachingPointContext();
     if (point.source === 'motion') {
-        program.selectedStepId = point.record.id;
+        const matchingSteps = program.steps.filter(step => isMotionPointMotion(step.motion) && step.pointIndex === point.record.pointIndex);
+        const step = matchingSteps.find(step => step.id === program.selectedStepId) || matchingSteps[0];
+        program.selectedStepId = step?.id || point.record.id;
         renderMotionProgramPanel();
-        focusProgramStepRow(point.record.id);
+        focusProgramStepRow(program.selectedStepId);
         el.programStepList.querySelector('.program-step-row.active')?.scrollIntoView({ block: 'nearest' });
     } else {
         state.teachingPoints.olpKey = key;
@@ -4000,8 +4009,7 @@ function updateTeachingPointDisplay() {
         settings.rejected = result.rejected;
         settings.scene.setPoints(points);
     }
-    const selected = settings.scene.points.find(point => point.source === 'motion'
-        ? point.record.id === program?.selectedStepId : point.key === settings.olpKey);
+    const selected = settings.scene.points[findSelectedTeachingPointIndex(settings.scene.points, program)];
     settings.scene.select(selected?.key || null, settings.labelMode);
     el.olpPointTable?.querySelectorAll('[data-olp-point-row]').forEach(row => {
         row.classList.toggle('teaching-point-selected', Boolean(selected && selected.source !== 'motion'
@@ -4022,14 +4030,21 @@ function pickTeachingPoint(event, pressedKeys = null) {
     if (!state.teachingPoints.enabled) return false;
     const overlay = state.teachingPoints.scene;
     const points = pressedKeys ? overlay?.points.filter(point => pressedKeys.includes(point.key)) || []
-        : overlay?.hit(event, state.camera, state.renderer.domElement, state.models, state.teachingPoints.xray) || [];
+        : overlay?.hit(event, state.camera, state.renderer.domElement) || [];
     if (!points.length) return false;
     const { program } = getTeachingPointContext();
-    const currentIndex = points.findIndex(point => point.source === 'motion'
-        ? point.record.id === program?.selectedStepId : point.key === state.teachingPoints.olpKey);
+    const currentIndex = findSelectedTeachingPointIndex(points, program);
     const next = (currentIndex + 1) % points.length;
     selectTeachingPoint(points[next].key);
     return true;
+}
+
+function findSelectedTeachingPointIndex(points, program) {
+    const step = program?.steps.find(step => step.id === program.selectedStepId);
+    return points.findIndex(point => point.source === 'motion'
+        ? point.record.id === program?.selectedStepId
+            || (isMotionPointMotion(step?.motion) && point.record.pointIndex === step.pointIndex)
+        : point.key === state.teachingPoints.olpKey);
 }
 
 function setupTeachingPointControls() {
@@ -4038,20 +4053,10 @@ function setupTeachingPointControls() {
         requestRender(); scheduleMotionProjectSave();
     });
     el.teachingLabelMode?.addEventListener('change', () => {
-        state.teachingPoints.labelMode = el.teachingLabelMode.value;
+        Object.assign(state.teachingPoints, normalizeTeachingPointSettings({
+            enabled: state.teachingPoints.enabled, labelMode: el.teachingLabelMode.value
+        }));
         requestRender(); scheduleMotionProjectSave();
-    });
-    for (const [id, setting] of [['teaching-point-labels', 'labels'], ['teaching-point-xray', 'xray']]) {
-        document.getElementById(id)?.addEventListener('change', event => {
-            state.teachingPoints[setting] = event.target.checked; requestRender(); scheduleMotionProjectSave();
-        });
-    }
-    document.getElementById('teaching-point-fit')?.addEventListener('click', () => {
-        const points = state.teachingPoints.scene?.points || [];
-        const selected = points.find(point => point.key === state.teachingPoints.scene?.selectedKey);
-        const bounds = new THREE.Box3();
-        (selected ? [selected] : points).forEach(point => bounds.expandByPoint(point.position));
-        if (!bounds.isEmpty()) fitCameraToBounds(bounds.expandByScalar(60));
     });
     const selectOlpMarker = event => {
         const row = event.target.closest('[data-olp-point-row]');
@@ -4977,7 +4982,7 @@ function updateViewWindowHeader() {
 function refreshViewWindowLocalizedUi() {
     const root = state.viewWindow?.root || el.viewWindow;
     if (!root) return;
-    state.viewWindow?.cells.forEach(refreshViewWindowSelectedPivotButton);
+    state.viewWindow?.cells.forEach(refreshSelectedPivotButton);
     const popoutButton = root.querySelector('#view-window-popout');
     if (popoutButton) {
         popoutButton.title = uiText('새 창으로 열기');
@@ -5003,12 +5008,15 @@ function refreshViewWindowLocalizedUi() {
     updateViewWindowHeader();
 }
 
-function refreshViewWindowSelectedPivotButton(cell) {
-    const button = cell.selectedPivotButton;
+function refreshSelectedPivotButton(cell = null) {
+    const button = cell ? cell.selectedPivotButton : el.btnSelectedViewPivot;
     if (!button) return;
-    const enabled = cell.selectedViewPivot.enabled;
+    const { enabled } = (cell || state).selectedViewPivot;
+    if (!cell) button.classList.toggle('active', enabled);
     button.setAttribute('aria-pressed', String(enabled));
-    button.title = uiText(enabled ? '선택 모델 중심 회전 끄기' : '선택 모델 중심 회전 켜기');
+    button.title = cell
+        ? uiText(enabled ? '선택 모델 중심 회전 끄기' : '선택 모델 중심 회전 켜기')
+        : uiText(enabled ? '선택 모델 중심 회전 끄기 (Space)' : '선택 모델 중심 회전 켜기 (Space)');
     button.setAttribute('aria-label', button.title);
 }
 
@@ -5127,6 +5135,7 @@ function createViewWindowCell(slot, fallbackPreset = null) {
     // Z-up, so the saved up axis must be applied before creating the controls.
     setCameraUpFromPreset(camera, preset.camera.up);
     const controls = new OrbitControls(camera, canvas);
+    canvas.addEventListener('wheel', event => applyNativeWheelZoom(event, controls), { capture: true, passive: false });
     controls.enableDamping = false;
     controls.enablePan = true;
     controls.screenSpacePanning = true;
@@ -5144,14 +5153,14 @@ function createViewWindowCell(slot, fallbackPreset = null) {
     selectedPivotButton.dataset.viewSelectedPivot = '';
     selectedPivotButton.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/><path d="M12 2v4 M12 18v4 M2 12h4 M18 12h4"/><circle cx="12" cy="12" r="1"/></svg>';
     cell.selectedPivotButton = selectedPivotButton;
-    refreshViewWindowSelectedPivotButton(cell);
+    refreshSelectedPivotButton(cell);
     selectedPivotButton.addEventListener('click', (event) => {
         event.stopPropagation();
         const pivot = cell.selectedViewPivot;
         pivot.enabled = !pivot.enabled;
         pivot.object = null;
         pivot.center = null;
-        refreshViewWindowSelectedPivotButton(cell);
+        refreshSelectedPivotButton(cell);
         updateOrbitSelectedViewPivot(pivot, camera, controls,
             state.sketch.active ? null : getSelectedViewPivotReference(), true);
         requestRender();
@@ -5229,6 +5238,7 @@ function closeViewWindow() {
     viewWindow.cells.forEach((cell) => {
         cell.controls.dispose();
         disposeContactAO(cell.renderer);
+        disposeStudio(cell.renderer);
         cell.renderer.dispose();
     });
     viewWindow.grid?.replaceChildren();
@@ -5448,6 +5458,9 @@ function updateMainViewTransition(timestamp = performance.now()) {
     camera.updateProjectionMatrix();
     camera.lookAt(controls.target);
     controls.update();
+    // A drag or wheel event can interrupt at any frame, before the controls'
+    // start event cancels the transition. Use the distance already on screen.
+    resetMainOrbitControlDistances(controls, { preserveTarget: true });
     if (state.snapMoveMode) captureSimulationSnapMarkerReferenceDistance();
 }
 
@@ -5639,6 +5652,7 @@ function refreshMotionProgramFileUi() {
 }
 
 function refreshLocalizedControls() {
+    refreshSelectedPivotButton();
     if (el.testModelDialog?.open) refreshTestModelLabels();
     if (el.ioFunctionMappingStatus?.dataset.sourceMessage) el.ioFunctionMappingStatus.textContent = uiText(el.ioFunctionMappingStatus.dataset.sourceMessage);
     renderIoFunctionMappingEditorTargets();
@@ -12806,6 +12820,7 @@ function enterSketchMode({ editModel = null, editMode = 'sketch' } = {}) {
     sketch.previousTransformEnabled = Boolean(state.transformControls?.enabled);
     sketch.previousBaseGizmoEnabled = Boolean(state.baseJogTransformControls?.enabled);
     sketch.active = true;
+    refreshCaptureButton();
     sketch.document = storedEdit
         ? normalizeSketchDocument({
             ...storedEdit.document,
@@ -12949,6 +12964,7 @@ function exitSketchMode({ restoreCamera = true, status = null } = {}) {
     const previousControls = sketch.previousControls;
     clearSketchPreviewVisual();
     sketch.active = false;
+    refreshCaptureButton();
     sketch.document = null;
     sketch.phase = 'idle';
     sketch.entities = [];
@@ -14336,7 +14352,7 @@ function setupScene() {
     state.camera.position.set(1400, -1400, 1000);
     state.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     const softwareRasterizer = usesSoftwareRasterizer(state.renderer);
-    state.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, softwareRasterizer ? 1 : 2));
+    updateMainPixelRatio();
     state.renderer.setSize(el.canvasContainer.clientWidth, el.canvasContainer.clientHeight);
     state.renderer.shadowMap.enabled = !softwareRasterizer;
     state.renderer.toneMapping = THREE.ReinhardToneMapping;
@@ -14389,8 +14405,10 @@ const mainMiddleDragZoomStates = new WeakMap();
 const mainPanReferenceDistances = new WeakMap();
 const mainPanDragStates = new WeakMap();
 const mainDragSpeedStates = new WeakMap();
-const mainOriginRotationGestures = new WeakSet();
-const mainPannedOrbitControls = new WeakSet();
+const mainRotationStarts = new WeakMap();
+// No entry means the default world-origin orbit. After a pan or zoom, check
+// the depth once and keep the resulting pivot across successive drags.
+const mainOrbitFocus = new WeakMap();
 
 function trackMainOrbitControlPointer(event) {
     if (event?.pointerId !== undefined) state.orbitControlPointerIds.add(event.pointerId);
@@ -14402,10 +14420,11 @@ function trackMainOrbitControlPointer(event) {
         const modifier = (event.ctrlKey || event.metaKey || event.shiftKey)
             && !(speedControlled && (event.ctrlKey || event.shiftKey));
         const rotates = action === THREE.MOUSE.ROTATE ? !modifier : action === THREE.MOUSE.PAN && modifier;
-        if (event.pointerType === 'mouse' && rotates) mainOriginRotationGestures.add(controls);
-        else mainOriginRotationGestures.delete(controls);
+        if (event.pointerType === 'mouse' && rotates) {
+            mainRotationStarts.set(controls, { clientX: event.clientX, clientY: event.clientY });
+        } else mainRotationStarts.delete(controls);
         const pans = action === THREE.MOUSE.PAN ? !modifier : action === THREE.MOUSE.ROTATE && modifier;
-        if (event.pointerType === 'mouse' && pans) mainPannedOrbitControls.add(controls);
+        if (event.pointerType === 'mouse' && pans) mainOrbitFocus.set(controls, 'pending');
         if (event.pointerType === 'mouse' && pans && !state.sketch.active
             && state.camera?.isPerspectiveCamera && controls.enabled && controls.enablePan
             && !mainPanDragStates.has(controls)) {
@@ -14430,7 +14449,7 @@ function trackMainOrbitControlPointer(event) {
                 if (action === THREE.MOUSE.ROTATE) controls.mouseButtons[key] = THREE.MOUSE.PAN;
                 else if (action === THREE.MOUSE.PAN) controls.mouseButtons[key] = THREE.MOUSE.ROTATE;
             }
-            updateMainOrbitDragSpeed(event);
+            updateMainOrbitDrag(event);
         }
     }
     if (event.button === 1 && event.pointerType === 'mouse' && !state.sketch.active
@@ -14440,10 +14459,21 @@ function trackMainOrbitControlPointer(event) {
     }
 }
 
-function updateMainOrbitDragSpeed(event) {
+function updateMainOrbitDrag(event) {
     const controls = state.controls;
     const drag = controls && mainDragSpeedStates.get(controls);
     if (!drag || drag.pointerId !== event.pointerId) return;
+    const start = mainRotationStarts.get(controls);
+    if (start && event.type === 'pointermove' && (event.clientX !== start.clientX || event.clientY !== start.clientY)) {
+        mainRotationStarts.delete(controls);
+        // Resolve depth only once, before OrbitControls applies the first rotation.
+        // A plain selection click must not change the view or run a mesh query.
+        if (state.viewNavigationActive && controls.enabled && controls.enableRotate
+            && !state.selectedViewPivot.center
+            && !equipmentVacuumPick && !curveTrajectoryApp.isPicking() && !isSimulationSnapPicking()) {
+            stabilizeMainOrbitDepth({ start });
+        }
+    }
     const multiplier = getMainWheelSpeedMultiplier(event);
     controls.rotateSpeed = drag.rotateSpeed * multiplier;
     controls.panSpeed = drag.panSpeed * multiplier;
@@ -14452,7 +14482,7 @@ function updateMainOrbitDragSpeed(event) {
 function clearMainOrbitControlPointer(event) {
     if (event?.pointerId !== undefined) state.orbitControlPointerIds.delete(event.pointerId);
     const controls = state.controls;
-    if (controls) mainOriginRotationGestures.delete(controls);
+    if (controls) mainRotationStarts.delete(controls);
     const speed = controls && mainDragSpeedStates.get(controls);
     if (speed && speed.pointerId === event?.pointerId) {
         controls.rotateSpeed = speed.rotateSpeed;
@@ -14659,12 +14689,14 @@ function handleSceneModelPointerDown(event) {
         x: event.clientX,
         y: event.clientY,
         moved: false,
-        // OrbitControls can change the pivot on press, so remember the visible hit before it starts.
+        // Preserve the ray before OrbitControls recenters. Defer mesh intersection until a click.
+        pivotRay: state.selectedViewPivot.enabled && !state.sketch.active
+            ? setSceneSelectionRay(event)?.clone() : null,
         teachingKeys: state.teachingPoints?.enabled && !event.ctrlKey && !event.shiftKey && !state.sketch.active
-            ? state.teachingPoints.scene?.hit(event, state.camera, state.renderer.domElement, state.models, state.teachingPoints.xray).map(point => point.key) || []
+            ? state.teachingPoints.scene?.hit(event, state.camera, state.renderer.domElement).map(point => point.key) || []
             : null
     };
-    if (state.sceneSelectionPointer.teachingKeys?.length) mainOriginRotationGestures.delete(state.controls);
+    if (state.sceneSelectionPointer.teachingKeys?.length) mainRotationStarts.delete(state.controls);
 }
 
 function handleSceneModelPointerMove(event) {
@@ -14737,7 +14769,7 @@ function isSceneModelObjectPickable(object, model) {
     return false;
 }
 
-function getSceneModelAtPointer(event) {
+function setSceneSelectionRay(event) {
     const rect = state.renderer?.domElement?.getBoundingClientRect();
     if (!rect || rect.width <= 0 || rect.height <= 0) return null;
     const pointerNdc = new THREE.Vector2(
@@ -14746,6 +14778,12 @@ function getSceneModelAtPointer(event) {
     );
     state.camera.updateMatrixWorld(true);
     state.sceneSelectionRaycaster.setFromCamera(pointerNdc, state.camera);
+    return state.sceneSelectionRaycaster.ray;
+}
+
+function getSceneModelAtPointer(event, pivotRay = null) {
+    if (pivotRay) state.sceneSelectionRaycaster.ray.copy(pivotRay);
+    else if (!setSceneSelectionRay(event)) return null;
     const modelRoots = state.models.filter((model) => (
         isModelTreeVisible(model)
         || getModelTreeAttachedModels(model).some((attached) => attached.visible !== false)
@@ -14754,8 +14792,11 @@ function getSceneModelAtPointer(event) {
     return intersections.map(({ object }) => {
         const model = findSceneModelAncestor(object);
         if (!isSceneModelObjectPickable(object, model)) return null;
+        const pickLink = pivotRay && isArticulatedRobotModel(model);
+        if (pickLink && !isOutlineMesh(object)) return null;
         return {
             model,
+            robotLink: pickLink ? object : null,
             // Single-part imports have only a model row in the tree. Picking
             // their geometry must use that same root and coordinate frame.
             part: shouldDisplayModelTreeParts(model) ? findSceneModelPartAncestor(object, model) : null
@@ -14776,10 +14817,24 @@ function handleSceneModelClick(event) {
         || state.baseJogGizmoDragging
         || state.zeroPointEdit.transformControls?.dragging) return;
 
+    // The current teaching point often coincides with the TCP handle.
     if (state.teachingPoints?.enabled && !event.shiftKey && !event.ctrlKey && pickTeachingPoint(event, pointer?.teachingKeys)) return;
-    const selection = getSceneModelAtPointer(event);
-    if (!selection) return;
-    selectSceneEntries(event, [[selection.part || selection.model, selection.model]]);
+    const pivotRay = pointer?.pivotRay && state.selectedViewPivot.enabled ? pointer.pivotRay : null;
+    if (pointer?.jogHandle && !pivotRay) return;
+    const selection = getSceneModelAtPointer(event, pivotRay);
+    if (!selection || (pointer?.jogHandle && !selection.robotLink)) return;
+    const { part, model, robotLink } = selection;
+    const focusLink = robotLink && !event.ctrlKey && !event.metaKey && !event.shiftKey;
+    // Refocusing the selected robot must not reopen hidden handles or change JOG settings.
+    if (!focusLink || model !== state.selectedModel || state.modelSelection.size !== 1) {
+        selectSceneEntries(event, [[part || model, model]]);
+    }
+    if (focusLink && model === state.selectedModel) {
+        state.selectedViewPivot.robotLink = robotLink;
+        updateModelSelectionOutlines();
+        updateSelectedViewPivot(true);
+        requestRender();
+    }
 }
 
 function handleSceneModelContextMenu(event) {
@@ -14851,7 +14906,7 @@ function updateLargeModelPerformanceMode() {
     if (state.largeModelPerformanceMode === enabled || !state.renderer) return;
     state.largeModelPerformanceMode = enabled;
     state.renderer.shadowMap.enabled = !enabled;
-    state.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, enabled ? 1 : 2));
+    updateMainPixelRatio();
     state.renderer.setSize(el.canvasContainer.clientWidth, el.canvasContainer.clientHeight);
 }
 
@@ -17310,7 +17365,7 @@ function beginSimulationViewNavigation(event) {
     if (state.viewNavigationActive) return;
     // Face picking keeps the current view pivot, including a plain click.
     if (!equipmentVacuumPick && !curveTrajectoryApp.isPicking() && !event?.surfaceWheelZoom && !state.sketch.active && !state.selectedViewPivot.enabled
-        && mainOriginRotationGestures.has(state.controls) && !mainPannedOrbitControls.has(state.controls)) {
+        && mainRotationStarts.has(state.controls) && !mainOrbitFocus.has(state.controls)) {
         state.camera.position.sub(state.controls.target);
         state.controls.target.set(0, 0, 0);
         state.controls.update();
@@ -19607,8 +19662,19 @@ function configureMainOrbitControlDefaults(controls) {
 }
 
 function getSelectedViewPivotReference() {
-    const object = state.selectedModelPart || state.selectedModel;
+    const pivot = state.selectedViewPivot;
+    if (pivot.robotLink && (!state.selectedModel || findSceneModelAncestor(pivot.robotLink) !== state.selectedModel)) {
+        pivot.robotLink = null;
+    }
+    const link = pivot.robotLink;
+    const object = link || state.selectedModelPart || state.selectedModel;
     if (!object || !state.models.includes(state.selectedModel)) return null;
+    // A SCARA spindle can span hundreds of millimetres. The end link should
+    // orbit at its tool-mounting face, not halfway up the shaft.
+    const robot = state.selectedModel.userData;
+    if (object === link && robot.flangeFrame && link.userData.robotJointIndex === robot.joints.length - 1) {
+        return { object, center: robot.flangeFrame.getWorldPosition(new THREE.Vector3()) };
+    }
     object.updateWorldMatrix(true, true);
     const bounds = new THREE.Box3();
     object.traverse(child => {
@@ -19638,10 +19704,17 @@ function updateOrbitSelectedViewPivot(pivot, camera, controls, reference, force 
 }
 
 function updateSelectedViewPivot(force = false, { preserveView = false } = {}) {
-    if (state.viewTransition) return;
+    // JOG maps each pointer ray from the original press. Following the tip during
+    // the drag would add camera travel to the next input. Catch up on release.
+    if (state.viewTransition || state.baseJogGizmoDragging) return;
     const pivot = state.selectedViewPivot;
     const reference = pivot.enabled && !state.sketch.active && state.camera && state.controls
         ? getSelectedViewPivotReference() : null;
+    // Space can enable selection focus immediately after zooming past the
+    // previous target. Restore the depth before translating to the selection.
+    if (reference && !preserveView && (force || pivot.object !== reference.object)) {
+        stabilizeMainOrbitDepth({ center: reference.center });
+    }
     updateOrbitSelectedViewPivot(pivot, state.camera, state.controls, reference, force, { preserveView });
 }
 
@@ -19649,13 +19722,11 @@ function setSelectedViewPivotEnabled(enabled) {
     state.selectedViewPivot.enabled = Boolean(enabled);
     state.selectedViewPivot.object = null;
     state.selectedViewPivot.center = null;
-    const button = el.btnSelectedViewPivot;
-    if (button) {
-        button.classList.toggle('active', state.selectedViewPivot.enabled);
-        button.setAttribute('aria-pressed', String(state.selectedViewPivot.enabled));
-        button.title = state.selectedViewPivot.enabled ? '선택 모델 중심 회전 끄기' : '선택 모델 중심 회전 켜기';
-        button.setAttribute('aria-label', button.title);
+    if (!enabled && state.selectedViewPivot.robotLink) {
+        state.selectedViewPivot.robotLink = null;
+        updateModelSelectionOutlines();
     }
+    refreshSelectedPivotButton();
     updateSelectedViewPivot(true);
     requestRender();
 }
@@ -19681,26 +19752,28 @@ function recreateMainOrbitControls(previousState = undefined) {
     return controls;
 }
 
+const WHEEL_ZOOM_SPEED = 1.5;
 const mainWheelZoomSteps = new WeakMap();
-const mainForwardedWheelEvents = new WeakSet();
+const forwardedWheelEvents = new WeakSet();
 
-function resetMainOrbitControlDistances(controls) {
+function resetMainOrbitControlDistances(controls, { preserveTarget = false } = {}) {
     mainPanReferenceDistances.set(controls, controls.getDistance());
     mainWheelZoomSteps.delete(controls);
+    if (preserveTarget || mainOrbitFocus.has(controls)) mainOrbitFocus.set(controls, 'fixed');
 }
 
 function getMainWheelSpeedMultiplier(event) {
     return event.shiftKey ? 0.1 : event.ctrlKey ? 2 : 1;
 }
 
-function applyFineNativeWheelZoom(event, controls) {
-    if (!event.shiftKey && !event.ctrlKey) return;
+function applyNativeWheelZoom(event, controls) {
+    if (forwardedWheelEvents.has(event) || !controls.enabled || !controls.enableZoom || !event.deltaY) return;
     event.preventDefault();
     event.stopImmediatePropagation();
     const speed = controls.zoomSpeed;
-    controls.zoomSpeed *= getMainWheelSpeedMultiplier(event);
+    controls.zoomSpeed *= WHEEL_ZOOM_SPEED * getMainWheelSpeedMultiplier(event);
     try {
-        // Forward synchronously so native wheel handling uses the fine speed,
+        // Forward synchronously so only this wheel event uses the adjusted speed,
         // then restore it before any subsequent pointer or wheel gesture.
         const forwarded = new WheelEvent('wheel', {
             deltaX: event.deltaX, deltaY: event.deltaY, deltaZ: event.deltaZ, deltaMode: event.deltaMode,
@@ -19708,8 +19781,8 @@ function applyFineNativeWheelZoom(event, controls) {
             metaKey: event.metaKey, altKey: event.altKey,
             bubbles: true, cancelable: true
         });
-        mainForwardedWheelEvents.add(forwarded);
-        state.renderer.domElement.dispatchEvent(forwarded);
+        forwardedWheelEvents.add(forwarded);
+        controls.domElement.dispatchEvent(forwarded);
     } finally {
         controls.zoomSpeed = speed;
     }
@@ -19718,7 +19791,7 @@ function applyFineNativeWheelZoom(event, controls) {
 function applyMainForwardWheelZoom(event, camera, controls, step) {
     event.preventDefault();
     event.stopImmediatePropagation();
-    mainPannedOrbitControls.add(controls);
+    mainOrbitFocus.set(controls, 'pending');
     controls.dispatchEvent({ type: 'start', surfaceWheelZoom: true });
     const offset = controls.target.clone().sub(camera.position).normalize()
         .multiplyScalar(event.deltaY < 0 ? step : -step);
@@ -19735,37 +19808,64 @@ function applyMainForwardWheelZoom(event, camera, controls, step) {
     controls.dispatchEvent({ type: 'end' });
 }
 
+function getMainViewSurfaceMeshes() {
+    const meshes = getAllSimulationSnapMeshes('measurement').filter(mesh => mesh.isMesh
+        && !mesh.userData?.outlineSource);
+    meshes.forEach(mesh => mesh.updateWorldMatrix(true, false));
+    return meshes;
+}
+
+function getMainOrbitSurfaceDepth(start, forward, radius) {
+    const { camera, sceneSelectionRaycaster: raycaster } = state;
+    const meshes = getMainViewSurfaceMeshes();
+    raycaster.set(camera.position, forward);
+    let depth = raycaster.intersectObjects(meshes, false)[0]?.distance;
+    // A gap between robot links may reveal a distant wall. Prefer the pressed
+    // part in that case, but keep the pivot on the original viewing axis.
+    if ((!depth || depth > 2 * radius) && setSceneSelectionRay(start)) {
+        const hit = raycaster.intersectObjects(meshes, false)[0];
+        const pressedDepth = hit && hit.distance * raycaster.ray.direction.dot(forward);
+        if (pressedDepth > 0 && (!depth || depth > 2 * pressedDepth)) depth = pressedDepth;
+    }
+    return depth;
+}
+
+function stabilizeMainOrbitDepth({ start, center }) {
+    const { camera, controls } = state;
+    if (mainOrbitFocus.get(controls) !== 'pending' || !camera.isPerspectiveCamera || !state.models.length) return;
+    const forward = camera.getWorldDirection(new THREE.Vector3());
+    const radius = controls.getDistance();
+    const depth = center ? center.clone().sub(camera.position).dot(forward)
+        : getMainOrbitSurfaceDepth(start, forward, radius);
+    if (!(depth > 0)) return;
+    mainOrbitFocus.set(controls, 'fixed');
+    // Near or past the old target, a wheel step can leave a tiny orbit in
+    // empty space. Keep normal orbits and never pull a deeper pivot forward.
+    if (radius * 2 < depth) {
+        controls.target.copy(camera.position).addScaledVector(forward, Math.min(depth, controls.maxDistance));
+    }
+}
+
 function handleMainSurfaceWheelZoom(event) {
-    if (mainForwardedWheelEvents.has(event)) return;
+    if (forwardedWheelEvents.has(event)) return;
     const { camera, controls } = state;
     if (!camera || !controls?.enabled
         || !controls.enableZoom || state.orbitControlPointerIds.size || !event.deltaY) return;
     if (state.sketch.active || !camera.isPerspectiveCamera) {
-        applyFineNativeWheelZoom(event, controls);
+        applyNativeWheelZoom(event, controls);
         return;
     }
     if (!mainWheelZoomSteps.has(controls)) {
         mainWheelZoomSteps.set(controls, Math.max(controls.getDistance() * 0.05, camera.near * 2));
     }
-    const step = mainWheelZoomSteps.get(controls) * controls.zoomSpeed * 0.8 * getMainWheelSpeedMultiplier(event);
+    const step = mainWheelZoomSteps.get(controls) * controls.zoomSpeed * 0.8 * WHEEL_ZOOM_SPEED * getMainWheelSpeedMultiplier(event);
     if (!state.selectedViewPivot.enabled) {
         applyMainForwardWheelZoom(event, camera, controls, step);
         return;
     }
-    const canvas = state.renderer.domElement;
-    const rect = canvas.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) return;
-    const pointer = new THREE.Vector2(
-        ((event.clientX - rect.left) / rect.width) * 2 - 1,
-        -((event.clientY - rect.top) / rect.height) * 2 + 1
-    );
-    const meshes = getAllSimulationSnapMeshes('measurement').filter(mesh => mesh.isMesh
-        && !mesh.userData?.outlineSource);
-    meshes.forEach(mesh => mesh.updateWorldMatrix(true, false));
-    camera.updateMatrixWorld(true);
+    if (!setSceneSelectionRay(event)) return;
     const raycaster = state.sceneSelectionRaycaster;
-    raycaster.setFromCamera(pointer, camera);
-    const hit = raycaster.intersectObjects(meshes, false)[0];
+    const hit = raycaster.intersectObjects(getMainViewSurfaceMeshes(), false)[0];
     if (!hit) {
         applyMainForwardWheelZoom(event, camera, controls, step);
         return;
@@ -19781,10 +19881,14 @@ function handleMainSurfaceWheelZoom(event) {
         Math.max(controls.minDistance, camera.near * 2), controls.maxDistance);
     event.preventDefault();
     event.stopImmediatePropagation();
-    mainPannedOrbitControls.add(controls);
+    mainOrbitFocus.set(controls, 'fixed');
     controls.dispatchEvent({ type: 'start', surfaceWheelZoom: true });
     camera.position.addScaledVector(raycaster.ray.direction, (depth - nextDepth) / cosine);
-    controls.target.copy(camera.position).addScaledVector(forward, nextDepth);
+    // The surface limits wheel travel. Keep the selected centre's depth for
+    // orbiting so refocusing on press cannot push the eye into the part.
+    const center = state.selectedViewPivot.center;
+    const centerDepth = center ? center.clone().sub(camera.position).dot(forward) : 0;
+    controls.target.copy(camera.position).addScaledVector(forward, Math.max(nextDepth, centerDepth));
     controls.update();
     requestRender();
     controls.dispatchEvent({ type: 'end' });
@@ -19796,7 +19900,7 @@ function setupControls() {
     recreateMainOrbitControls();
     state.renderer.domElement.addEventListener('wheel', handleMainSurfaceWheelZoom, { capture: true, passive: false });
     state.renderer.domElement.addEventListener('pointerdown', trackMainOrbitControlPointer, { capture: true });
-    state.renderer.domElement.addEventListener('pointermove', updateMainOrbitDragSpeed, { capture: true });
+    state.renderer.domElement.addEventListener('pointermove', updateMainOrbitDrag, { capture: true });
     state.renderer.domElement.addEventListener('pointerup', clearMainOrbitControlPointer, { capture: true });
     state.renderer.domElement.addEventListener('pointercancel', clearMainOrbitControlPointer, { capture: true });
 
@@ -19809,12 +19913,7 @@ function setupControls() {
     state.transformControls.addEventListener('dragging-changed', (event) => {
         state.controls.enabled = !event.value;
         if (state.placement.active) hideSimulationSnapMarker();
-        if (!event.value) {
-            clearModelTransformRotationSnap();
-            if (!state.spaceKeyHeld && state.spaceHeldControl?.kind === 'model-move') {
-                releaseSpaceTransformOverride();
-            }
-        }
+        if (!event.value) clearModelTransformRotationSnap();
     });
     state.transformControls.addEventListener('mouseDown', () => {
         if (!state.historySuspended && state.selectedModel) {
@@ -19919,7 +20018,6 @@ function setupBaseJogTransformControls() {
 
     const controls = new TransformControls(state.camera, state.renderer.domElement);
     enableContinuousTransformRotation(controls, THREE);
-    controls.setMode(state.baseJogGizmoMode);
     controls.setSpace('local');
     controls.visible = false;
     controls.enabled = false;
@@ -19936,18 +20034,24 @@ function setupBaseJogTransformControls() {
     });
     controls.addEventListener('mouseDown', () => {
         controls.userData.baseJogActiveAxis = controls.axis;
+        // The TCP handle often covers the whole flange. A stationary click may focus
+        // the link beneath it, but even a sub-threshold JOG drag owns the gesture.
+        if (state.sceneSelectionPointer) state.sceneSelectionPointer.jogHandle = true;
     });
     controls.addEventListener('mouseDown', beginBaseJogGizmoDrag);
-    controls.addEventListener('objectChange', applyBaseJogGizmoTarget);
+    controls.addEventListener('objectChange', () => {
+        if (state.sceneSelectionPointer) state.sceneSelectionPointer.moved = true;
+        applyBaseJogGizmoTarget();
+    });
     controls.addEventListener('objectChange', requestRender);
     controls.addEventListener('mouseUp', endBaseJogGizmoDrag);
     controls.addEventListener('mouseUp', () => {
         controls.userData.baseJogActiveAxis = null;
     });
     removeRotationScreenHandle(controls);
-    useVisibleBaseJogPickers(controls);
-    emphasizeBaseJogTransformControls(controls);
-    applyTransformControlColors(controls, BASE_JOG_GIZMO_HOVER_COLOR);
+    controls.setSize(BASE_JOG_GIZMO_SIZE);
+    configureJogHandles(controls, distanceToSegmentSq);
+    applyTransformControlColors(controls);
     state.baseJogTransformControls = controls;
     state.scene.add(controls);
 }
@@ -21037,7 +21141,7 @@ function traceChannelPlotY(channel, value, bounds, layouts) {
     return padding.top + (1 - (value - bounds.vMin) / Math.max(1e-9, bounds.vMax - bounds.vMin)) * chartHeight;
 }
 
-function traceDistanceToSegmentSq(px, py, x1, y1, x2, y2) {
+function distanceToSegmentSq(px, py, x1, y1, x2, y2) {
     const dx = x2 - x1;
     const dy = y2 - y1;
     if (!dx && !dy) return (px - x1) ** 2 + (py - y1) ** 2;
@@ -21071,7 +21175,7 @@ function hitTraceChannel(x, y, bounds) {
             const pointX = padding.left + ((point.time - bounds.tMin) / timeRange) * chartWidth;
             const pointY = traceChannelPlotY(channel, value, bounds, valueLayouts);
             if (previous) {
-                const distance = traceDistanceToSegmentSq(x, y, previous.x, previous.y, pointX, pointY);
+                const distance = distanceToSegmentSq(x, y, previous.x, previous.y, pointX, pointY);
                 if (distance < bestDistance) {
                     bestDistance = distance;
                     best = channel;
@@ -22527,10 +22631,12 @@ function setupEventListeners() {
     const recordButton = document.getElementById('view-record');
     if (recordButton) state.viewRecording = createViewRecording({
         button: recordButton, editButton: document.getElementById('view-record-edit'),
+        getOutputWidth: selectedCaptureWidth,
         editorDialog: document.getElementById('recording-editor'), state, requestRender, download: downloadGeneratedModelBlob, status: setStatus,
         getBeltAnimation: conveyorVisuals.getBeltAnimation
     });
     el.viewPresetsList?.addEventListener('click', handleViewPresetListClick);
+    setupViewCapture();
     el.viewPresetsList?.addEventListener('input', handleViewPresetListInput);
     el.viewPresetsList?.addEventListener('change', handleViewPresetTimeChange);
 
@@ -22808,9 +22914,13 @@ function setupEventListeners() {
     el.workObjectVisible?.addEventListener('change', () => {
         const robot = getWorkObjectEditorRobot();
         const index = resolveWorkObjectIndex(state.workObjectEditor.index);
-        if (!robot || !isEditableWorkObjectIndex(index)) return;
-        ensureRobotWorkObjects(robot)[index].visible = el.workObjectVisible.checked;
-        syncWorkObjectVisuals(robot);
+        if (!robot) return;
+        if (index === WOBJ_WORLD_INDEX) {
+            setBaseAxesVisible(el.workObjectVisible.checked);
+        } else {
+            ensureRobotWorkObjects(robot)[index].visible = el.workObjectVisible.checked;
+            syncWorkObjectVisuals(robot);
+        }
         requestRender();
         scheduleMotionProjectSave();
     });
@@ -22853,14 +22963,19 @@ function setupEventListeners() {
                 state.baseJogTransformControls?.visible
                 && state.baseJogTransformControls?.enabled
             );
-            setBaseJogGizmoEnabled(!handlerVisible);
+            state.showBaseJogGizmo = !handlerVisible;
+            setBaseJogGizmoEnabled(state.showBaseJogGizmo);
+            requestRender();
             return;
         }
         setJogMode('base');
     });
     el.jogCartesianFrame?.addEventListener('change', () => setJogCartesianFrame(el.jogCartesianFrame.value));
-    el.btnBaseGizmoTranslate?.addEventListener('click', () => setBaseJogGizmoMode('translate'));
-    el.btnBaseGizmoRotate?.addEventListener('click', () => setBaseJogGizmoMode('rotate'));
+    el.baseGizmoVisible?.addEventListener('change', () => {
+        state.showBaseJogGizmo = el.baseGizmoVisible.checked;
+        setBaseJogGizmoEnabled(state.showBaseJogGizmo);
+        requestRender();
+    });
     el.btnSnapFaceHorizontal?.addEventListener('click', () => applySnapFaceOrientation('horizontal'));
     el.btnSnapFaceVertical?.addEventListener('click', () => applySnapFaceOrientation('vertical'));
     enableHalfStepWheel(el.baseMoveStep);
@@ -22899,7 +23014,6 @@ function setupEventListeners() {
     window.addEventListener('pointerup', (event) => stopBaseJogHold(event.pointerId));
     window.addEventListener('blur', () => {
         stopBaseJogHold();
-        releaseSpaceTransformOverride();
         state.sceneSelectionPointer = null;
         resetMainOrbitControlInteraction();
     });
@@ -22914,12 +23028,12 @@ function setupEventListeners() {
     el.btnToggleOutline?.addEventListener('click', () => {
         setModelOutlineMode(!state.outlineMode);
     });
+    el.btnHighQuality?.addEventListener('click', () => setHighQuality(!state.highQuality));
     el.tcpAxesCheckbox?.addEventListener('change', () => {
         setTcpAxesVisible(el.tcpAxesCheckbox.checked);
     });
     el.btnToggleGrid.addEventListener('click', () => {
         state.grid.visible = !state.grid.visible;
-        state.baseAxes.visible = state.grid.visible;
         state.labels.forEach(l => l.visible = state.grid.visible);
         el.btnToggleGrid.classList.toggle('active', state.grid.visible);
         scheduleMotionProjectSave();
@@ -22929,7 +23043,6 @@ function setupEventListeners() {
     updateTcpAxesToggleUi();
 
     window.addEventListener('keydown', handleGlobalKeyDown);
-    window.addEventListener('keyup', handleGlobalKeyUp);
 
     window.addEventListener('beforeunload', (event) => {
         flushOlpPendingEdit();
@@ -23048,88 +23161,6 @@ function isSpaceKeyEvent(event) {
 function isKeyboardEditingTarget(target) {
     return Boolean(target?.isContentEditable)
         || ['INPUT', 'SELECT', 'TEXTAREA'].includes(target?.tagName);
-}
-
-function getSpaceRotationOverrideTarget() {
-    const baseControls = state.baseJogTransformControls;
-    if (baseControls?.enabled
-        && state.baseJogGizmoMode === 'translate'
-        && el.baseJogView
-        && !el.baseJogView.classList.contains('hidden')
-        && !state.baseJogGizmoDragging) {
-        return { kind: 'base' };
-    }
-
-    const modelControls = state.transformControls;
-    if (modelControls?.enabled
-        && modelControls.mode === 'translate'
-        && state.selectedModel
-        && !state.zeroPointEdit.active
-        && !modelControls.dragging) {
-        return { kind: 'model' };
-    }
-    return null;
-}
-
-function beginSpaceTransformOverride() {
-    if (state.spaceKeyHeld) return;
-    state.spaceKeyHeld = true;
-    const model = state.selectedModel;
-    const controls = state.transformControls;
-    if (state.spaceHeldControl?.kind === 'model-move') {
-        controls.visible = true;
-        requestRender();
-        return;
-    }
-    if (controls && !controls.enabled && !isAny3DTransformHandleDragging()
-        && isModelTreeVisible(model) && !isArticulatedRobotModel(model)
-        && ![...state.modelSelection.values()].some(isArticulatedRobotModel)
-        && !state.zeroPointEdit.active && !state.primitiveShapeOverlay.dimensionMode
-        && !isSimulationSnapPicking() && !document.querySelector('dialog[open]')) {
-        const restoreBaseJog = state.baseJogTransformControls?.enabled;
-        setSelectedTransformMode('translate');
-        setTransformHandlesEnabled(true);
-        state.spaceHeldControl = { kind: 'model-move', restoreBaseJog };
-        return;
-    }
-    const target = getSpaceRotationOverrideTarget();
-    if (!target) return;
-    state.spaceHeldControl = target;
-    if (target.kind === 'base') setBaseJogGizmoMode('rotate');
-    else setSelectedTransformMode('rotate');
-}
-
-function releaseSpaceTransformOverride() {
-    const target = state.spaceHeldControl;
-    state.spaceKeyHeld = false;
-    if (!target) return;
-
-    if (target.kind === 'model-move' && state.transformControls.dragging) {
-        // Let mouseup finish the transform and record its history.
-        state.transformControls.visible = false;
-        requestRender();
-        return;
-    }
-    state.spaceHeldControl = null;
-    if (target.kind === 'base') {
-        if (state.baseJogGizmoMode === 'rotate') setBaseJogGizmoMode('translate');
-    } else if (target.kind === 'model-move') {
-        setTransformHandlesEnabled(false);
-        if (target.restoreBaseJog) setBaseJogGizmoEnabled(true);
-        requestRender();
-    } else if (state.transformControls?.mode === 'rotate') {
-        setSelectedTransformMode('translate');
-    }
-}
-
-function handleGlobalKeyUp(event) {
-    if (!isSpaceKeyEvent(event)) return;
-    if (state.spaceKeyHeld) {
-        event.preventDefault();
-        releaseSpaceTransformOverride();
-        return;
-    }
-    if (!isKeyboardEditingTarget(event.target)) event.preventDefault();
 }
 
 function exitActiveTransformMode() {
@@ -23283,8 +23314,11 @@ function handleGlobalKeyDown(event) {
         && !event.altKey
         && Boolean(state.selectedModel);
     if (isSpaceKeyEvent(event)) {
+        if (event.isComposing || shortcut || event.altKey || event.target?.closest?.('dialog[open]')) return;
         event.preventDefault();
-        if (!event.repeat) beginSpaceTransformOverride();
+        if (!event.repeat && !isAny3DTransformHandleDragging()) {
+            setSelectedViewPivotEnabled(!state.selectedViewPivot.enabled);
+        }
         return;
     }
     if (el.importDialog?.open) return;
@@ -23304,223 +23338,6 @@ function removeRotationScreenHandle(transformControls) {
     });
     handles.forEach((handle) => handle.removeFromParent());
     transformControls.userData.removedScreenRotationHandles = handles.length;
-}
-
-function useVisibleBaseJogPickers(controls) {
-    const { gizmo, picker } = controls.children.find(child => child.isTransformControlsGizmo);
-    for (const mode of ['translate', 'rotate']) {
-        // Stock pickers extend behind the positive arrows and around the undrawn half of each ring.
-        picker[mode].clear();
-        picker[mode].raycast = (raycaster, hits) => {
-            for (const handle of gizmo[mode].children) {
-                if (handle.isMesh && handle.visible && !handle.userData.baseJogActiveStroke
-                    && handle.layers.test(raycaster.layers)) {
-                    handle.raycast(raycaster, hits);
-                }
-            }
-        };
-    }
-}
-
-function createPolylineCurve(points, closed) {
-    const pathPoints = points.reduce((result, point) => {
-        if (!result.length || result.at(-1).distanceTo(point) > 1e-8) result.push(point.clone());
-        return result;
-    }, []);
-    if (closed && pathPoints.length > 2 && pathPoints[0].distanceTo(pathPoints.at(-1)) < 1e-8) {
-        pathPoints.pop();
-    }
-    if (closed && pathPoints.length > 2) pathPoints.push(pathPoints[0].clone());
-
-    const cumulativeLengths = [0];
-    for (let index = 1; index < pathPoints.length; index += 1) {
-        cumulativeLengths.push(
-            cumulativeLengths[index - 1] + pathPoints[index - 1].distanceTo(pathPoints[index])
-        );
-    }
-    const totalLength = cumulativeLengths.at(-1);
-    if (!Number.isFinite(totalLength) || totalLength <= Number.EPSILON) return null;
-
-    const curve = new THREE.Curve();
-    curve.getPoint = (t, target = new THREE.Vector3()) => {
-        const distance = THREE.MathUtils.clamp(t, 0, 1) * totalLength;
-        let segment = 1;
-        while (segment < cumulativeLengths.length - 1 && cumulativeLengths[segment] < distance) {
-            segment += 1;
-        }
-        const startDistance = cumulativeLengths[segment - 1];
-        const segmentLength = cumulativeLengths[segment] - startDistance;
-        const ratio = segmentLength > Number.EPSILON ? (distance - startDistance) / segmentLength : 0;
-        return target.copy(pathPoints[segment - 1]).lerp(pathPoints[segment], ratio);
-    };
-    return curve;
-}
-
-function createBaseJogHandleStroke(lineHandle, radius = BASE_JOG_GIZMO_STROKE_RADIUS) {
-    const position = lineHandle.geometry?.getAttribute('position');
-    if (!position || position.count < 2 || lineHandle.isLineSegments) return null;
-
-    let points = Array.from({ length: position.count }, (_, index) => (
-        new THREE.Vector3(position.getX(index), position.getY(index), position.getZ(index))
-    ));
-    let geometry;
-
-    if (points.length === 2) {
-        const direction = points[1].clone().sub(points[0]);
-        const length = direction.length();
-        if (length <= Number.EPSILON) return null;
-        const midpoint = points[0].clone().add(points[1]).multiplyScalar(0.5);
-        const orientation = new THREE.Quaternion().setFromUnitVectors(
-            new THREE.Vector3(0, 1, 0),
-            direction.normalize()
-        );
-        geometry = new THREE.CylinderGeometry(
-            radius,
-            radius,
-            length,
-            10
-        );
-        geometry.applyMatrix4(new THREE.Matrix4().compose(
-            midpoint,
-            orientation,
-            new THREE.Vector3(1, 1, 1)
-        ));
-    } else {
-        const closed = lineHandle.isLineLoop || points[0].distanceTo(points.at(-1)) < 1e-5;
-        if (closed && points.length > 3 && points[0].distanceTo(points.at(-1)) < 1e-5) {
-            points = points.slice(0, -1);
-        }
-        const curve = createPolylineCurve(points, closed);
-        if (!curve) return null;
-        geometry = new THREE.TubeGeometry(
-            curve,
-            Math.max(24, points.length * 2),
-            radius,
-            8,
-            closed
-        );
-    }
-
-    const sourceMaterial = Array.isArray(lineHandle.material)
-        ? lineHandle.material[0]
-        : lineHandle.material;
-    const stroke = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({
-        color: sourceMaterial?.color?.clone() || 0xffffff,
-        opacity: sourceMaterial?.opacity ?? 1,
-        transparent: true,
-        depthTest: sourceMaterial?.depthTest ?? false,
-        depthWrite: false,
-        toneMapped: false
-    }));
-    stroke.name = lineHandle.name;
-    stroke.renderOrder = lineHandle.renderOrder;
-    stroke.userData.baseJogHandleStroke = true;
-    stroke.userData.baseJogVisibleOpacity = sourceMaterial?.opacity ?? 1;
-    return stroke;
-}
-
-function configureBaseJogActiveStroke(stroke, transformControls) {
-    stroke.userData.baseJogActiveStroke = true;
-    stroke.renderOrder += 1;
-    stroke.onBeforeRender = function () {
-        const activeAxis = transformControls.userData.baseJogActiveAxis;
-        this.material.opacity = activeAxis === this.name
-            ? this.userData.baseJogVisibleOpacity
-            : 0;
-    };
-}
-
-function isNegativeBaseJogArrow(object) {
-    if (!object.isMesh || !['X', 'Y', 'Z'].includes(object.name) || !object.geometry) return false;
-    if (object.tag === 'bwd') return true;
-    if (!['CylinderGeometry', 'ConeGeometry'].includes(object.geometry.type)) return false;
-
-    object.geometry.computeBoundingBox();
-    const bounds = object.geometry.boundingBox;
-    if (!bounds) return false;
-    const size = bounds.getSize(new THREE.Vector3());
-    if (Math.max(size.x, size.y, size.z) > 0.35) return false;
-    object.updateMatrix();
-    const center = bounds.getCenter(new THREE.Vector3()).applyMatrix4(object.matrix);
-    const axisCenter = object.name === 'X' ? center.x : object.name === 'Y' ? center.y : center.z;
-    return axisCenter < 0.5;
-}
-
-function emphasizeBaseJogTransformControls(transformControls) {
-    const axisNames = new Set(['X', 'Y', 'Z']);
-    const lineHandles = [];
-    const infiniteGuideHandles = [];
-    const negativeArrowHandles = [];
-    transformControls.setSize(BASE_JOG_GIZMO_SIZE);
-
-    transformControls.traverse((object) => {
-        if (!axisNames.has(object.name)) return;
-
-        const materials = Array.isArray(object.material) ? object.material : [object.material];
-        materials.forEach((material) => {
-            if (material && 'linewidth' in material) material.linewidth = 3;
-        });
-
-        if (isNegativeBaseJogArrow(object)) {
-            negativeArrowHandles.push(object);
-            return;
-        }
-        if (object.isLine) {
-            object.geometry?.computeBoundingBox();
-            const lineSize = object.geometry?.boundingBox?.getSize(new THREE.Vector3());
-            const scaledSpan = lineSize
-                ? Math.max(
-                    lineSize.x * Math.abs(object.scale.x),
-                    lineSize.y * Math.abs(object.scale.y),
-                    lineSize.z * Math.abs(object.scale.z)
-                )
-                : 0;
-            if (object.tag === 'helper' || scaledSpan > BASE_JOG_MAX_VISIBLE_LINE_SPAN) {
-                infiniteGuideHandles.push(object);
-                return;
-            }
-            lineHandles.push(object);
-            return;
-        }
-        if (!object.isMesh
-            || !object.geometry
-            || object.geometry.type === 'TorusGeometry'
-            || object.userData.baseJogHandleThickened) return;
-
-        object.geometry.computeBoundingBox();
-        const size = object.geometry.boundingBox?.getSize(new THREE.Vector3());
-        if (!size) return;
-        const dimensions = [size.x, size.y, size.z];
-        const longestAxis = dimensions.indexOf(Math.max(...dimensions));
-        const sortedDimensions = [...dimensions].sort((left, right) => right - left);
-        if (sortedDimensions[0] <= Number.EPSILON
-            || sortedDimensions[0] < sortedDimensions[1] * 1.35) return;
-
-        const scale = [
-            BASE_JOG_GIZMO_MESH_THICKNESS,
-            BASE_JOG_GIZMO_MESH_THICKNESS,
-            BASE_JOG_GIZMO_MESH_THICKNESS
-        ];
-        scale[longestAxis] = 1;
-        const thickenedGeometry = object.geometry.clone();
-        thickenedGeometry.scale(scale[0], scale[1], scale[2]);
-        object.geometry = thickenedGeometry;
-        object.userData.baseJogHandleThickened = true;
-    });
-
-    infiniteGuideHandles.forEach((guideHandle) => guideHandle.removeFromParent());
-    transformControls.userData.removedBaseJogInfiniteGuides = infiniteGuideHandles.length;
-    negativeArrowHandles.forEach((arrowHandle) => arrowHandle.removeFromParent());
-    transformControls.userData.removedBaseJogNegativeArrows = negativeArrowHandles.length;
-    lineHandles.forEach((lineHandle) => {
-        const stroke = createBaseJogHandleStroke(lineHandle);
-        if (stroke) lineHandle.parent?.add(stroke);
-        const activeStroke = createBaseJogHandleStroke(lineHandle, BASE_JOG_GIZMO_ACTIVE_STROKE_RADIUS);
-        if (activeStroke) {
-            configureBaseJogActiveStroke(activeStroke, transformControls);
-            lineHandle.parent?.add(activeStroke);
-        }
-    });
 }
 
 function applyAxesHelperColors(helper) {
@@ -23545,7 +23362,7 @@ function getTransformHandleColorKey(handleName, activeAxis = '') {
     return null;
 }
 
-function applyTransformControlColors(transformControls, hoverColor = null) {
+function applyTransformControlColors(transformControls) {
     transformControls.traverse((object) => {
         const initialColorKey = getTransformHandleColorKey(object.name, transformControls.axis);
         if (!initialColorKey) return;
@@ -23553,11 +23370,9 @@ function applyTransformControlColors(transformControls, hoverColor = null) {
         const colorize = () => {
             const colorKey = getTransformHandleColorKey(object.name, transformControls.axis) || initialColorKey;
             const color = new THREE.Color(AXIS_COLORS[colorKey]);
-            if (transformControls.userData.baseJogActiveAxis === object.name) {
-                color.multiplyScalar(BASE_JOG_GIZMO_ACTIVE_COLOR_SCALE);
-            } else if (hoverColor !== null && transformControls.enabled && !transformControls.dragging
+            if (transformControls.enabled && object.userData.baseJogMode === transformControls.mode
                 && transformControls.axis === object.name) {
-                color.setHex(hoverColor);
+                color.multiplyScalar(BASE_JOG_GIZMO_ACTIVE_COLOR_SCALE);
             }
             materials.forEach((material) => material?.color?.copy(color));
         };
@@ -24582,6 +24397,8 @@ function popOutPanel(panelId) {
         ? 'popup=yes,width=1180,height=760,resizable=yes'
         : isOlpProgramPanel
         ? 'popup=yes,width=400,height=900,resizable=yes'
+        : panelId === 'program-panel'
+        ? 'popup=yes,width=450,height=760,resizable=yes'
         : 'popup=yes,width=380,height=760,resizable=yes';
     const popup = window.open('', `InoRobot-${panelId}`, popupFeatures);
     if (!popup) {
@@ -24594,7 +24411,7 @@ function popOutPanel(panelId) {
     popup.document.close();
     popup.document.documentElement.lang = document.documentElement.lang;
     document.querySelectorAll('link[rel="stylesheet"]').forEach((source) => {
-        if (panelId === 'position-points-panel') {
+        if (panelId === 'position-points-panel' || panelId === 'jog-panel' || panelId === 'view-presets-panel') {
             // Apply the loaded local styles immediately, as in the detached view window.
             try {
                 if (source.sheet) {
@@ -24613,7 +24430,6 @@ function popOutPanel(panelId) {
     popup.document.body.className = 'panel-popout-body';
     enablePopupPanelDrag(popup);
     popup.addEventListener('keydown', handleGlobalKeyDown);
-    popup.addEventListener('keyup', handleGlobalKeyUp);
     if (panelId === 'trace-panel') popup.document.addEventListener('keydown', handleTraceKeyDown);
 
     const placeholder = document.createComment(`${panelId} placeholder`);
@@ -26038,7 +25854,6 @@ function attachTransformControlsToSelectedModel() {
 }
 
 function setTransformHandlesEnabled(enabled) {
-    if (state.spaceHeldControl?.kind === 'model-move') state.spaceHeldControl = null;
     if (state.zeroPointEdit.active) {
         const shouldEnableZeroPoint = Boolean(enabled);
         state.transformControls.visible = false;
@@ -27907,6 +27722,10 @@ function selectSceneModelPart(model, part) {
 
 function selectSceneModel(model, options = {}) {
     if (model && !state.models.includes(model)) return;
+    // A picked link is a camera reference only. JOG, placement and deletion keep the robot root.
+    if (model !== state.selectedModel || !options.preserveSelection) {
+        state.selectedViewPivot.robotLink = null;
+    }
     if (model && isSketchFeatureModel(model) && !model.userData.cadExtrudeFeature && model.userData.placement === 'scene') {
         centerSketchFeatureGeometry(model, { preserveSketchOrigin: true });
     }
@@ -28401,6 +28220,7 @@ async function loadArticulatedRobot(modelDefinition, onProgress) {
         if (onProgress) onProgress(Math.round((loadedCount / meshDefinitions.length) * 100));
         return asset;
     }));
+    const motorRequest = modelDefinition.folder === 'IR-R16-210' ? loadR16Motor(meshAssets[1].geometry) : null;
     const geometries = meshAssets.map((asset, index) => {
         const geometry = asset?.geometry || null;
         if (!geometry) return geometry;
@@ -28434,6 +28254,9 @@ async function loadArticulatedRobot(modelDefinition, onProgress) {
     robot.name = manifest.name;
     robot.userData.robotName = manifest.name;
     robot.userData.manifest = manifest;
+    if (manifest.robotType === 'scara') {
+        robot.userData.scaraToolSeat = measureScaraToolSeat(manifest.tcp, geometries[3], geometries[4]);
+    }
     robot.userData.joints = [];
     robot.userData.externalAxes = [0, 0, 0, 0, 0, 0];
     robot.userData.workObjects = normalizeWorkObjects();
@@ -28446,7 +28269,7 @@ async function loadArticulatedRobot(modelDefinition, onProgress) {
     robot.add(controllerBaseFrame);
     robot.userData.controllerBaseFrame = controllerBaseFrame;
 
-    const baseMesh = createSTLMesh(geometries[0], manifest.base, meshAssets[0]?.collisionGeometry);
+    const baseMesh = createSTLMesh(geometries[0], manifest.base, meshAssets[0]?.collisionGeometry, modelDefinition.folder);
     // Only contact at the physical mounting plane is allowed. The base sides
     // and all moving links remain collision-enabled.
     const baseCollisionGeometry = baseMesh.userData.collisionGeometry || baseMesh.geometry;
@@ -28480,6 +28303,7 @@ async function loadArticulatedRobot(modelDefinition, onProgress) {
 
     let parent = controllerBaseFrame;
     let parentPivot = new THREE.Vector3();
+    const motor = motorRequest && await motorRequest;
 
     manifest.joints.forEach((jointDefinition, index) => {
         const pivot = new THREE.Vector3().fromArray(jointDefinition.pivot);
@@ -28499,7 +28323,9 @@ async function loadArticulatedRobot(modelDefinition, onProgress) {
             const linkMesh = createSTLMesh(
                 splitLink ? glandParts.fixed : geometry,
                 jointDefinition,
-                meshAssets[index + 1]?.collisionGeometry || (splitLink ? geometry : null)
+                meshAssets[index + 1]?.collisionGeometry || (splitLink ? geometry : null),
+                modelDefinition.folder,
+                meshAssets[index + 1]?.geometry
             );
             linkMesh.position.copy(pivot).multiplyScalar(-1);
             // Identify the flange carrier, without exempting its whole body.
@@ -28507,9 +28333,11 @@ async function loadArticulatedRobot(modelDefinition, onProgress) {
                 || (manifest.robotType === 'scara' && jointDefinition.name === 'J3');
             linkMesh.userData.robotJointIndex = index;
             jointGroup.add(linkMesh);
+            if (index === 0 && motor) attachR16Motors(linkMesh, motor);
             if (glandParts) {
+                applyScaraHardwareFinish(baseMesh, linkMesh, tube, modelDefinition.folder);
                 if (fitting.cableFaces) {
-                    const collar = createSTLMesh(glandParts.fixed, { ...jointDefinition, name: 'CD conduit mounting ring' });
+                    const collar = createSTLMesh(glandParts.fixed, { name: 'CD conduit mounting ring', color: manifest.tube.color });
                     collar.position.copy(pivot).negate();
                     collar.userData.collisionDisabled = true;
                     jointGroup.add(collar);
@@ -28555,8 +28383,6 @@ async function loadArticulatedRobot(modelDefinition, onProgress) {
         parent = jointGroup;
         parentPivot = pivot;
     });
-
-    if (modelDefinition.folder === 'IR-S7-50Z20') robot.traverse(applyS7HardwareFinish);
 
     const logoProjection = ROBOT_LOGO_PROJECTIONS[modelDefinition.folder];
     if (logoProjection) {
@@ -28624,6 +28450,7 @@ async function loadArticulatedRobot(modelDefinition, onProgress) {
     };
     tcpFrame.add(toolAxesAtTcp);
     robot.userData.toolAxesAtTcp = toolAxesAtTcp;
+    if (state.highQuality) await loadStudioParts(robot, requestRender);
     robot.userData.loadTimings = {
         meshLoadAndAssemblyMs: performance.now() - loadStartedAt,
         linkCount: meshDefinitions.length,
@@ -30246,7 +30073,7 @@ function getLargeStepTessellationParameters(fileSizeBytes, qualityKey = 'auto') 
 
 function getStepImportCacheKey(file, parameters, qualityKey = 'auto') {
     return [
-        'step-mesh-v11-direct-face-colors',
+        'step-mesh-v12-merged-face-colors',
         file.name,
         file.size,
         file.lastModified || 0,
@@ -30364,7 +30191,7 @@ function resetStepImportWorkerSession(session = state.stepImportWorkerSession) {
 function getStepImportWorkerSession() {
     if (state.stepImportWorkerSession) return state.stepImportWorkerSession;
 
-    const workerUrl = new URL('./step-import-worker.js?v=20261121-step-preflight-1', import.meta.url);
+    const workerUrl = new URL('./step-import-worker.js?v=20261214-merged-face-colors-1', import.meta.url);
     const worker = new Worker(workerUrl);
     const session = { worker };
     state.stepImportWorkerSession = session;
@@ -30604,6 +30431,11 @@ async function parseStepFile(file, placement, qualityKey = 'auto', onProgress = 
             cached = await readBundledStepMesh(bundledAsset, file, fileBuffer, parameters);
             bundled = Boolean(cached);
         }
+        if (!cached?.meshes?.length && requiresXcaf && cacheKey) {
+            // A standard request may have been promoted by the worker to preserve authored face colors.
+            const promoted = await readStepImportCache(cacheKey);
+            if (promoted?.engine === 'xcaf') { cached = promoted; cachedKey = cacheKey; }
+        }
         if (!cached?.meshes?.length && tryXcaf && xcafCacheKey) {
             cachedEngine = 'xcaf';
             cachedKey = xcafCacheKey;
@@ -30622,7 +30454,7 @@ async function parseStepFile(file, placement, qualityKey = 'auto', onProgress = 
                     }
                 }
                 group.name = cached.rootName || group.name;
-                group.userData.stepImportEngine = cachedEngine;
+                group.userData.stepImportEngine = cached.engine || cachedEngine;
                 group.userData.importTimings = {
                     cacheHit: true,
                     bundled,
@@ -30698,13 +30530,15 @@ async function parseStepFile(file, placement, qualityKey = 'auto', onProgress = 
         }
         onProgress?.(96);
         group.name = result.rootName || group.name;
-        group.userData.stepImportEngine = engine;
+        const actualEngine = result.engine || engine;
+        group.userData.stepImportEngine = actualEngine;
         if (group.children.length === 0) {
             throw new Error('The STEP file contains no triangulated mesh.');
         }
         if (cacheEnabled) {
             scheduleStepImportCacheWrite({
                 key: engine === 'xcaf' ? xcafCacheKey : cacheKey,
+                engine: actualEngine,
                 savedAt: Date.now(),
                 rootName: group.name,
                 meshes: cacheMeshes,
@@ -30720,7 +30554,7 @@ async function parseStepFile(file, placement, qualityKey = 'auto', onProgress = 
         };
         console.info('[3D Simulation] STEP import timing', JSON.stringify({
             name: file.name,
-            engine,
+            engine: actualEngine,
             meshCount: group.children.length,
             ...group.userData.importTimings
         }));
@@ -31585,15 +31419,27 @@ async function handle3DImport(options = {}) {
         const meshCount = prepareImportedObject(content, performanceMode);
         reportProgress(78);
         if (meshCount === 0) throw new Error('The file contains no renderable mesh.');
-        if (options.testModel) {
-            if (extension !== 'stp' && extension !== 'step') {
+        const stepImport = extension === 'stp' || extension === 'step';
+        // Catalog identification colors are a fallback, not a replacement for an authored Tool finish.
+        const keepToolFinish = options.testModel && placement === 'tcp' && stepImport
+            && /(?:^|;)\s*#\d+\s*=\s*(?:COLOUR_RGB|DRAUGHTING_PRE_DEFINED_COLOUR)\s*\(/i.test(await file.text());
+        if (options.testModel && !keepToolFinish) {
+            if (!stepImport) {
                 applyImportedPlacementColor(content, placement, performanceMode);
             }
             const modelColor = new THREE.Color(getImportedModelColor(file.name));
             content.traverse(child => {
                 if (!child.isMesh) return;
                 getMeshMaterials(child).forEach(material => {
-                    if (material?.color) material.color.copy(modelColor);
+                    if (!material?.color) return;
+                    // The catalog uses one identification color per assembly.
+                    // Keep the original STEP finish for the studio view.
+                    if (stepImport) {
+                        material.userData.catalogFinish ??= {
+                            display: modelColor.getHex(), original: material.color.toArray()
+                        };
+                    }
+                    material.color.copy(modelColor);
                 });
             });
         }
@@ -32177,7 +32023,7 @@ function applyFlangeRim(mesh, { startX, color }) {
     });
 }
 
-function createSTLMesh(geometry, definition, collisionGeometry = null) {
+function createSTLMesh(geometry, definition, collisionGeometry = null, robotAssetFolder = null, originalGeometry = null) {
     if (!geometry.getAttribute('normal')) geometry.computeVertexNormals();
     const material = new THREE.MeshStandardMaterial({
         color: definition.color || 0xd7dce3,
@@ -32202,6 +32048,11 @@ function createSTLMesh(geometry, definition, collisionGeometry = null) {
     }
     if (logoMaterial) mesh.userData.robotLogoMaterialIndex = 1;
     mesh.name = definition.name;
+    if (robotAssetFolder) {
+        mesh.userData.robotAssetFolder = robotAssetFolder;
+        applyMotorFinish(mesh, robotAssetFolder);
+        if (originalGeometry) registerStudioPart(mesh, originalGeometry);
+    }
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     if (collisionGeometry) mesh.userData.collisionGeometry = collisionGeometry;
@@ -32843,6 +32694,13 @@ function readWorkObjectEditorValues() {
     };
 }
 
+function setBaseAxesVisible(visible) {
+    if (state.baseAxes) state.baseAxes.visible = visible;
+    if (el.workObjectVisible && state.workObjectEditor.index === WOBJ_WORLD_INDEX) {
+        el.workObjectVisible.checked = visible;
+    }
+}
+
 function renderWorkObjectPanel(robot = getWorkObjectEditorRobot()) {
     // Keep the editor's owner and slot together. Rendering another robot must
     // never copy the previous robot's active Wobj into its independent data.
@@ -32885,7 +32743,10 @@ function renderWorkObjectPanel(robot = getWorkObjectEditorRobot()) {
         el.workObjectDefined.textContent = workObject.defined ? uiText('정의됨') : uiText('미설정');
         el.workObjectDefined.classList.toggle('error', !workObject.defined);
     }
-    if (el.workObjectVisible) el.workObjectVisible.checked = workObject.visible;
+    if (el.workObjectVisible) {
+        el.workObjectVisible.checked = activeIndex === WOBJ_WORLD_INDEX
+            ? state.baseAxes?.visible !== false : workObject.visible;
+    }
     // Stored frames remain in scene coordinates for save-file compatibility.
     // Editing and parameter export both use the robot's Wobj 0 / BASE frame.
     const editorPose = available && activeIndex !== WOBJ_WORLD_INDEX && workObject.defined
@@ -32905,7 +32766,7 @@ function renderWorkObjectPanel(robot = getWorkObjectEditorRobot()) {
     });
     const readOnly = !available || activeIndex === WOBJ_WORLD_INDEX || isMotionActive(false);
     if (el.workObjectName) el.workObjectName.disabled = readOnly;
-    if (el.workObjectVisible) el.workObjectVisible.disabled = !available || activeIndex === WOBJ_WORLD_INDEX;
+    if (el.workObjectVisible) el.workObjectVisible.disabled = !available;
     Object.values(el.workObjectInputs).forEach((input) => { input.disabled = readOnly; });
     if (el.btnApplyWorkObject) el.btnApplyWorkObject.disabled = readOnly;
     if (el.btnResetWorkObject) el.btnResetWorkObject.disabled = readOnly;
@@ -33374,6 +33235,7 @@ function setJogCartesianFrame(frame) {
     stopBaseJogHold();
     endBaseJogGizmoDrag();
     finishBaseJogNumericHistory();
+    if (state.jogCartesianFrame !== frame) state.baseJogGizmoGrip = null;
     state.jogCartesianFrame = frame;
     if (el.jogCartesianFrame) el.jogCartesianFrame.value = frame;
     const robot = getJogTargetRobot();
@@ -33428,23 +33290,6 @@ function getBasePoseFromCartesianJog(robot, pose) {
     };
 }
 
-function setBaseJogGizmoMode(mode) {
-    if (!['translate', 'rotate'].includes(mode)) return;
-    if (state.baseJogGizmoDragging) endBaseJogGizmoDrag();
-    state.baseJogGizmoMode = mode;
-    state.baseJogTransformControls?.setMode(mode);
-    state.baseJogTransformControls?.setSpace('local');
-    updateBaseJogTransformAxes();
-    el.btnBaseGizmoTranslate?.classList.toggle('active', mode === 'translate');
-    el.btnBaseGizmoRotate?.classList.toggle('active', mode === 'rotate');
-    if (el.baseJogView && !el.baseJogView.classList.contains('hidden')) {
-        setBaseJogGizmoEnabled(true);
-    } else if (state.baseJogGizmoRobot) {
-        syncBaseJogGizmoFromRobot(state.baseJogGizmoRobot);
-    }
-    requestRender();
-}
-
 function setBaseJogGizmoEnabled(enabled) {
     const controls = state.baseJogTransformControls;
     const target = state.baseJogGizmoTarget;
@@ -33455,7 +33300,7 @@ function setBaseJogGizmoEnabled(enabled) {
         && !el.jogPanel.classList.contains('hidden')
         && !el.jogPanel.classList.contains('panel-user-hidden');
     const baseModeVisible = el.baseJogView && !el.baseJogView.classList.contains('hidden');
-    const shouldEnable = Boolean(enabled && panelVisible && baseModeVisible
+    const shouldEnable = Boolean(enabled && state.showBaseJogGizmo && panelVisible && baseModeVisible
         && state.jogCoordinateMode === 'base'
         && robot?.userData.tcpFrame
         && getJogTargetRobots().length > 0
@@ -33463,6 +33308,10 @@ function setBaseJogGizmoEnabled(enabled) {
         && !state.snapMoveMode
         && !isMotionActive());
 
+    if (el.baseGizmoVisible) {
+        el.baseGizmoVisible.checked = shouldEnable;
+        el.baseGizmoVisible.disabled = !robot || state.snapMoveMode || isMotionActive() || !isModelTreeVisible(robot);
+    }
     if (!shouldEnable) {
         if (state.baseJogGizmoDragging) endBaseJogGizmoDrag();
         controls.detach();
@@ -33486,9 +33335,8 @@ function setBaseJogGizmoEnabled(enabled) {
         quaternion: pose.quaternion.clone()
     };
     syncBaseJogGizmoFromRobot(robot, pose);
-    controls.setMode(state.baseJogGizmoMode);
     controls.setSpace('local');
-    updateBaseJogTransformAxes(robot);
+    updateBaseJogTransformAxes();
     controls.attach(target);
     controls.visible = true;
     controls.enabled = true;
@@ -33517,26 +33365,17 @@ function updateBaseJogCapabilities(robot = getJogTargetRobot()) {
     document.querySelectorAll('[data-base-rotation-row]').forEach((row) => {
         row.classList.toggle('hidden', !rotationAxes.has(row.dataset.baseRotationRow));
     });
-    if (el.baseGizmoRotateLabel) {
-        el.baseGizmoRotateLabel.textContent = [...rotationAxes].map((axis) => `R${axis.toUpperCase()}`).join(' · ');
-    }
-    updateBaseJogTransformAxes(robot);
+    if (el.baseGizmoVisible) el.baseGizmoVisible.disabled = !hasTargets || state.snapMoveMode || isMotionActive();
+    updateBaseJogTransformAxes();
     updateJointJogCapabilities(robot);
 }
 
-function updateBaseJogTransformAxes(robot = getJogTargetRobot()) {
+function updateBaseJogTransformAxes() {
     const controls = state.baseJogTransformControls;
     if (!controls) return;
-    if (state.baseJogGizmoMode === 'translate') {
-        controls.showX = true;
-        controls.showY = true;
-        controls.showZ = true;
-        return;
-    }
-    const rotationAxes = new Set(getSharedJogRotationAxes());
-    controls.showX = rotationAxes.has('x');
-    controls.showY = rotationAxes.has('y');
-    controls.showZ = rotationAxes.has('z');
+    controls.userData.rotationAxes = new Set(getSharedJogRotationAxes());
+    if (controls.mode === 'rotate' && !controls.dragging
+        && !controls.userData.rotationAxes.has(controls.axis?.toLowerCase())) controls.axis = null;
 }
 
 function syncBaseJogGizmoFromRobot(robot, pose = null) {
@@ -33545,8 +33384,15 @@ function syncBaseJogGizmoFromRobot(robot, pose = null) {
     if (!target || target.parent !== getRobotControllerBaseFrame(robot)) return;
     const resolvedPose = pose || getCurrentTcpPoseBase(robot);
     if (!resolvedPose) return;
+    // Only Wobj retains a rotated grip across redraws and re-grabs.
+    const frame = getCartesianJogFrame(robot, resolvedPose).quaternion;
+    const grip = state.baseJogGizmoGrip;
+    if (grip && (grip.robotId !== robot.uuid || grip.frame.angleTo(frame) > 1e-7
+        || grip.tcp.angleTo(resolvedPose.quaternion) > JOG_ROTATION_TOLERANCE)) {
+        state.baseJogGizmoGrip = null;
+    }
     target.position.copy(resolvedPose.position);
-    target.quaternion.copy(getCartesianJogFrame(robot, resolvedPose).quaternion);
+    target.quaternion.copy(state.baseJogGizmoGrip?.quaternion ?? frame);
     target.scale.set(1, 1, 1);
     target.updateMatrixWorld(true);
 }
@@ -33557,19 +33403,23 @@ function beginBaseJogGizmoDrag() {
     Object.values(el.tcpReadouts).find(input => input && (input.ownerDocument || document).activeElement === input)?.blur();
     stopBaseJogHold();
 
-    state.baseJogGizmoTranslationSnap = Number.isFinite(state.baseJogTransformControls.translationSnap)
-        ? state.baseJogTransformControls.translationSnap
-        : null;
+    const mode = state.baseJogTransformControls.mode;
     state.baseJogGizmoSnapAxis = state.baseJogTransformControls.axis || null;
 
-    const pose = getCurrentTcpPoseBase(robot);
-    if (!pose) return;
+    const actual = getCurrentTcpPoseBase(robot);
+    if (!actual) return;
+    // Reuse only a solved target still within the numeric JOG tolerance. This
+    // avoids accumulating small IK residuals on consecutive handle drags.
+    const last = robot.userData.baseJogTarget;
+    const pose = last && last.position.distanceTo(actual.position) < 0.001
+        && last.quaternion.angleTo(actual.quaternion) < JOG_ROTATION_TOLERANCE ? last : actual;
     robot.userData.baseJogTarget = {
         position: pose.position.clone(),
         quaternion: pose.quaternion.clone()
     };
     syncBaseJogGizmoFromRobot(robot, pose);
     state.baseJogGizmoStartTarget = {
+        mode,
         position: pose.position.clone(),
         quaternion: pose.quaternion.clone(),
         gizmoQuaternion: state.baseJogGizmoTarget.quaternion.clone()
@@ -33589,85 +33439,87 @@ function applyBaseJogGizmoTarget() {
     if (!robot || !proxy || !start) return;
 
     const controls = state.baseJogTransformControls;
-    const liveTranslationSnap = Number.isFinite(controls?.translationSnap)
-        ? controls.translationSnap
-        : state.baseJogGizmoTranslationSnap;
-    if (Number.isFinite(controls?.translationSnap)) {
-        state.baseJogGizmoTranslationSnap = controls.translationSnap;
-    }
-    const snapAxis = controls?.userData?.baseJogActiveAxis
-        || controls?.axis
-        || state.baseJogGizmoSnapAxis
-        || 'XYZ';
-    const targetPosition = state.baseJogGizmoMode === 'translate'
-        ? snapCartesianJogPosition(proxy.position, liveTranslationSnap, snapAxis, start)
-        : start.position.clone();
-    const desired = {
-        position: targetPosition,
-        quaternion: state.baseJogGizmoMode === 'rotate'
-            ? proxy.quaternion.clone().normalize()
-                .multiply((start.gizmoQuaternion || new THREE.Quaternion()).clone().invert())
-                .multiply(start.quaternion).normalize()
-            : start.quaternion.clone()
-    };
-    if (getJogTargetRobots().length > 1) {
-        state.baseJogGizmoApplying = true;
-        try {
-            applyJogPoseDelta(robot, desired);
-        } finally {
-            state.baseJogGizmoApplying = false;
+    const axis = controls.userData.baseJogActiveAxis || controls.axis || state.baseJogGizmoSnapAxis;
+    const previous = robot.userData.baseJogTarget;
+    const desired = { position: start.position.clone(), quaternion: start.quaternion.clone() };
+    if (start.mode === 'translate') {
+        state.baseJogGizmoTranslationSnap = controls.translationSnap || JOG_DRAG_STEP;
+        desired.position = snapCartesianJogPosition(proxy.position, state.baseJogGizmoTranslationSnap, axis, start, previous.position);
+    } else {
+        // Quantize the rotation from the original grip pose, never the three
+        // Euler readouts independently. The local axis stays fixed through ±180°.
+        const turn = quaternionErrorVector(proxy.quaternion, start.gizmoQuaternion);
+        const step = controls.rotationSnap || THREE.MathUtils.degToRad(JOG_DRAG_STEP);
+        const angle = Math.round(turn.length() / step) * step;
+        if (!controls.rotationSnap && start.lastGrip?.angleTo(proxy.quaternion) < THREE.MathUtils.degToRad(JOG_DRAG_HOLD)) {
+            desired.quaternion.copy(previous.quaternion);
+        } else if (angle) {
+            desired.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(turn.normalize(), angle)).normalize();
         }
-        return;
     }
-    const previousTarget = robot.userData.baseJogTarget
-        ? {
-            position: robot.userData.baseJogTarget.position.clone(),
-            quaternion: robot.userData.baseJogTarget.quaternion.clone()
-        }
-        : start;
-    const previousAngles = (robot.userData.joints || []).map((joint) => joint.angle);
 
     state.baseJogGizmoApplying = true;
     try {
-        const result = solveRobotIK(robot, desired);
+        // Repeated pointer samples in one grid cell need no new IK solve.
+        if (previous && previous.position.distanceToSquared(desired.position) < 1e-16
+            && previous.quaternion.angleTo(desired.quaternion) < 1e-7) {
+            setBaseJogStatus('');
+            return;
+        }
+        if (getJogTargetRobots().length > 1) {
+            applyJogPoseDelta(robot, desired);
+            return;
+        }
+        const previousAngles = robot.userData.joints.map(joint => joint.angle);
+        const result = solveRobotIK(robot, desired, {
+            positionTolerance: 0.001,
+            rotationTolerance: JOG_ROTATION_TOLERANCE
+        });
         if (!result.success) {
             previousAngles.forEach((angle, index) => setJointAngle(robot.userData.joints[index], angle, false));
-            robot.userData.baseJogTarget = previousTarget;
+            robot.userData.baseJogTarget = previous;
             robot.updateMatrixWorld(true);
-            syncJointControls(robot);
-            updateTcpPresentation(robot);
             setBaseJogStatus('Target is outside the reachable range or joint limits.', 'error');
         } else {
             robot.userData.baseJogTarget = desired;
-            syncJointControls(robot);
-            updateTcpPresentation(robot);
             queueCollaborationRobotState(robot);
             setBaseJogStatus('');
             clearJogCollisionLock();
         }
+        syncJointControls(robot);
     } finally {
         state.baseJogGizmoApplying = false;
+        // The visual grip and readout follow only the last accepted command.
+        const accepted = robot.userData.baseJogTarget;
+        proxy.position.copy(accepted.position);
+        if (start.mode === 'rotate') {
+            proxy.quaternion.copy(accepted.quaternion)
+                .multiply(start.quaternion.clone().invert()).multiply(start.gizmoQuaternion).normalize();
+            start.lastGrip = proxy.quaternion.clone();
+        }
+        proxy.updateMatrixWorld(true);
+        updateTcpPresentation(robot, accepted);
     }
 }
 
 function endBaseJogGizmoDrag() {
     if (!state.baseJogGizmoDragging) return;
     const robot = state.baseJogGizmoRobot;
+    const start = state.baseJogGizmoStartTarget;
     state.baseJogGizmoDragging = false;
-    if (robot && Number.isFinite(state.baseJogGizmoTranslationSnap) && robot.userData.baseJogTarget) {
-        robot.userData.baseJogTarget = {
-            position: snapCartesianJogPosition(
-                robot.userData.baseJogTarget.position,
-                state.baseJogGizmoTranslationSnap,
-                state.baseJogGizmoSnapAxis || 'XYZ',
-                state.baseJogGizmoStartTarget
-            ),
-            quaternion: robot.userData.baseJogTarget.quaternion.clone()
-        };
+    if (robot?.userData.baseJogTarget) {
+        // BASE returns to the robot axes on release. Tool follows the TCP.
+        if (start?.lastGrip && state.jogCartesianFrame === 'wobj') {
+            const pose = robot.userData.baseJogTarget;
+            state.baseJogGizmoGrip = {
+                robotId: robot.uuid,
+                frame: getCartesianJogFrame(robot, pose).quaternion.clone(),
+                tcp: pose.quaternion.clone(),
+                quaternion: start.lastGrip
+            };
+        }
         updateTcpPresentation(robot, robot.userData.baseJogTarget);
         syncBaseJogGizmoFromRobot(robot, robot.userData.baseJogTarget);
-    } else if (robot) {
-        captureCurrentTcpTarget(robot);
     }
     state.baseJogGizmoTranslationSnap = null;
     state.baseJogGizmoStartTarget = null;
@@ -33675,11 +33527,23 @@ function endBaseJogGizmoDrag() {
     commitPendingHistory('Base 3D JOG', 'pendingBaseJogGizmoHistory');
 }
 
-function snapCartesianJogPosition(position, snap, axis, start) {
-    if (state.jogCartesianFrame === 'base' || !start) return snapBaseJogPosition(position, snap, axis);
-    const orientation = start.gizmoQuaternion || new THREE.Quaternion();
-    const local = position.clone().sub(start.position).applyQuaternion(orientation.clone().invert());
-    return snapBaseJogPosition(local, snap, axis).applyQuaternion(orientation).add(start.position);
+function snapCartesianJogPosition(position, snap, axis, start, previous) {
+    // BASE uses its absolute grid. Tool and Wobj measure travel from the grip.
+    const absolute = state.jogCartesianFrame === 'base' && axis;
+    const inverse = start.gizmoQuaternion.clone().invert();
+    const toGrid = p => absolute ? p.clone() : p.clone().sub(start.position).applyQuaternion(inverse);
+    const local = toGrid(position);
+    if (snap === JOG_DRAG_STEP) {
+        const last = toGrid(previous);
+        for (const key of ['x', 'y', 'z']) {
+            if (Math.abs(local[key] - last[key]) < JOG_DRAG_HOLD
+                && Math.abs(last[key] - Math.round(last[key] / snap) * snap) < 1e-8) {
+                local[key] = last[key];
+            }
+        }
+    }
+    const snapped = snapBaseJogPosition(local, snap, axis);
+    return absolute ? snapped : snapped.applyQuaternion(start.gizmoQuaternion).add(start.position);
 }
 
 function snapBaseJogPosition(position, snap, axis = 'XYZ') {
@@ -39345,7 +39209,7 @@ function readOlpTorqueFeedback(axis, runtime) {
         appendOlpConsole('OLP torque feedback is estimated from the robot dynamics model.');
     }
     const options = getRobotRapidMoveOptions(robot);
-    const requestedSource = runtime?.project?.projectInfo?.RobotName;
+    const requestedSource = projectMotionSource(runtime?.project, options.modelFolder);
     const catalog = RAPID_MODEL_DATA.models[options.modelFolder] || resolveRapidDynamicsModel(options)?.catalog;
     if (requestedSource && catalog?.variantIds.includes(requestedSource)) options.sourceModel = requestedSource;
     if (!olpTorqueServices.has(robot)) olpTorqueServices.set(robot, new OlpTorqueFeedback());
@@ -39379,7 +39243,7 @@ function handleOlpSavedPoints({path,text}, runtime) {
 }
 
 
-function getRobotRapidMoveOptions(robot, motionOptions = {}) {
+function getRobotRapidMoveOptions(robot, motionOptions = {}, runtime = null) {
     const data = robot?.userData || {};
     const manifest = data.manifest || {};
     const definition = data.motionModelDefinition || {};
@@ -39487,6 +39351,7 @@ function getRobotRapidMoveOptions(robot, motionOptions = {}) {
         stopJerkPercent: motionOptions.stopJerkPercent ?? motionOptions.accelerationRamp?.[1],
         loadDiagnostics: [...loadDiagnostics, ...(motionOptions.loadDiagnostics || [])]
     };
+    if (runtime?.adapter?.motionSource) options.sourceModel = runtime.adapter.motionSource;
     // Native AsmLoadMassWithMat adds the selected Tool translation to GripCog.
     // That observed path does not rotate GripCog; do not rotate it here again.
     // The dynamics estimator receives the resulting physical-flange CoG.
@@ -39563,7 +39428,9 @@ async function animateOlpJointMove(robot, targetAngles, speed, {
 } = {}) {
     if (runtime) runtime.activeInterpolatedMotions = (runtime.activeInterpolatedMotions || 0) + 1;
     try {
-    const starts = robot.userData.joints.map((joint) => joint.angle);
+    const entry = motionOptions.motionQueueEntry;
+    let stroke = entry?.stroke;
+    const starts = stroke?.starts ?? robot.userData.joints.map((joint) => joint.angle);
     const targets = robot.userData.joints.map((joint, index) => Number(targetAngles[index] ?? starts[index]));
     const isLinear = motion === 'MOVL' && startPose && targetPose;
     if (targets.every((target, index) => Math.abs(target - starts[index]) <= 1e-7)) {
@@ -39600,23 +39467,24 @@ async function animateOlpJointMove(robot, targetAngles, speed, {
         }
         return scaledDuration * 1000;
     };
-    const rapidMove = !isLinear
+    const rapidMove = !isLinear && !stroke
         ? createRapidMoveState(
             starts,
             targets,
             robot.userData.joints,
             speedProvider?.() ?? speed,
-            getRobotRapidMoveOptions(robot, motionOptions)
+            getRobotRapidMoveOptions(robot, motionOptions, runtime)
         )
         : null;
     // A queued Z0 sequence follows one motion timeline. A late display
     // callback must not move every subsequent segment's start into the future.
-    const queueTiming = rapidMove?.nativeScalarProfile === true
-        ? motionOptions.motionQueueTiming : null;
+    const analytic = Boolean(stroke || rapidMove?.nativeScalarProfile);
+    const queueTiming = analytic ? motionOptions.motionQueueTiming : null;
     let startAt = Number.isFinite(queueTiming?.nextStartAt)
-        ? queueTiming.nextStartAt : performance.now();
+        ? queueTiming.nextStartAt : (stroke && motionOptions.tactRecord?.wallStart) ?? performance.now();
     let previousAt = startAt;
     let distanceProgress = 0;
+    let strokeTime = 0, transition;
     while (true) {
         if (runtime?.cancelled) throw new Error('OLP stopped');
         if (runtime?.paused) {
@@ -39629,20 +39497,36 @@ async function animateOlpJointMove(robot, targetAngles, speed, {
             finishOlpJointMotion(robot);
             return { interrupted: true, progress: distanceProgress };
         }
+        if (stroke && (stroke.profile.endJerkMs > 0 || continuousPath) && entry.next && transition === undefined && !runtime?.stepMode) {
+            transition = previewOlpTransition(robot, runtime, stroke, entry.next, zone, strokeTime);
+            if (transition) stroke = entry.stroke = transition.previous;
+        }
+        if (runtime?.stepMode) transition = null;
         const now = performance.now();
-        const durationMilliseconds = rapidMove?.durationSeconds
-            ? rapidMove.durationSeconds * 1000 : getDuration();
+        // A successor may be admitted after the first frame. Re-evaluate the
+        // scan boundary until handoff, independent of browser scheduling.
+        const timing = stroke && spc25StrokeTiming(stroke.profile.duration, transition?.overlap ?? 0,
+            Boolean(entry.next) && !runtime?.stepMode);
+        if (transition && !timing.overlapMs) transition = null;
+        const durationMilliseconds = stroke ? timing.durationMs
+            : rapidMove?.durationSeconds ? rapidMove.durationSeconds * 1000 : getDuration();
         const overrideScale = normalizeProgramSpeedOverride(state.programSpeedOverride) / 100;
         const elapsedMilliseconds = Math.max(0, now - previousAt) * overrideScale;
-        const deltaSeconds = rapidMove?.nativeScalarProfile === true
+        const deltaSeconds = analytic
             ? elapsedMilliseconds / 1000
             : Math.max(0, Math.min(
                 RAPID_MOVE_DEFAULTS.maxStepSeconds,
                 elapsedMilliseconds / 1000 / overrideScale
             )) * overrideScale;
         previousAt = now;
-        let progress;
-        if (rapidMove?.enabled) {
+        let progress, frame;
+        if (stroke) {
+            strokeTime += elapsedMilliseconds;
+            // Hold the endpoint while the final scan observes completion.
+            frame = sampleOlpStroke(stroke, entry.incoming,
+                Math.min(strokeTime, durationMilliseconds, stroke.profile.duration), overrideScale);
+            distanceProgress = progress = frame.progress;
+        } else if (rapidMove?.enabled) {
             const rapidMoveResult = advanceRapidMoveState(
                 rapidMove,
                 deltaSeconds,
@@ -39658,13 +39542,13 @@ async function animateOlpJointMove(robot, targetAngles, speed, {
             distanceProgress += elapsedMilliseconds / durationMilliseconds;
             progress = Math.min(1, distanceProgress);
         }
-        const eased = rapidMove?.enabled || continuousPath
+        const eased = stroke || rapidMove?.enabled || continuousPath
             ? progress
             : sCurveProgress(progress);
         if (isLinear) {
             // MOVL is a TCP line, not a joint-angle interpolation. Solve each
             // Cartesian sample in the already resolved controller BASE frame.
-            const pose = {
+            const pose = frame?.pose ?? {
                 position: startPose.position.clone().lerp(targetPose.position, eased),
                 quaternion: startPose.quaternion.clone().slerp(targetPose.quaternion, eased).normalize()
             };
@@ -39679,13 +39563,14 @@ async function animateOlpJointMove(robot, targetAngles, speed, {
                 throw new Error('IK failed for MOVL path: ' + (solved.reason || 'interpolated TCP pose is unreachable'));
             }
         } else {
-            targets.forEach((target, index) => setJointAngle(robot.userData.joints[index], starts[index] + (target - starts[index]) * eased, false));
+            targets.forEach((target, index) => setJointAngle(robot.userData.joints[index],
+                frame?.angles?.[index] ?? starts[index] + (target - starts[index]) * eased, false));
         }
         robot.updateMatrixWorld(true);
-        sampleOlpJointMotion(robot, performance.now(), rapidMove?.nativeScalarProfile ? {
+        sampleOlpJointMotion(robot, performance.now(), frame?.rates ?? (rapidMove?.nativeScalarProfile ? {
             velocities: targets.map((value,index) => (value-starts[index])*rapidMove.velocity*overrideScale),
             accelerations: targets.map((value,index) => (value-starts[index])*rapidMove.acceleration*overrideScale*overrideScale)
-        } : null);
+        } : null));
         syncJointControls(robot);
         captureCurrentTcpTarget(robot);
         appendTcpPathPoint(robot);
@@ -39696,28 +39581,32 @@ async function animateOlpJointMove(robot, targetAngles, speed, {
             durationSeconds: durationMilliseconds / 1000,
             distance: pathDistance
         });
-        if (progress >= 1) {
+        const elapsed = stroke ? strokeTime : rapidMove?.elapsedSeconds * 1000;
+        if (stroke ? strokeTime >= durationMilliseconds : progress >= 1) {
+            if (transition) {
+                entry.next.stroke = transition.planned;
+                entry.next.incoming = { stroke, overlap: timing.overlapMs };
+            }
             if (queueTiming) {
-                const overrunMilliseconds = Math.max(0,
-                    rapidMove.elapsedSeconds - rapidMove.durationSeconds) * 1000 / overrideScale;
+                const overrunMilliseconds = Math.max(0, elapsed - durationMilliseconds) / overrideScale;
                 queueTiming.nextStartAt = now - overrunMilliseconds;
             }
             break;
         }
-        if (isLinear) {
+        if (isLinear && !stroke) {
             await waitForOlpLinearFrame();
             continue;
         }
-        const waitMilliseconds = rapidMove?.nativeScalarProfile === true
+        const waitMilliseconds = analytic
             ? Math.min(16, Math.max(0,
-                (rapidMove.durationSeconds - rapidMove.elapsedSeconds) * 1000 / overrideScale
+                (durationMilliseconds - elapsed) / overrideScale
                 - (performance.now() - now)))
             : 16;
         await new Promise((resolve) => window.setTimeout(resolve, waitMilliseconds));
     }
     captureCurrentTcpTarget(robot);
-    finishOlpJointMotion(robot);
-    return { interrupted: false, progress: 1 };
+    if (!transition) finishOlpJointMotion(robot);
+    return { interrupted: false, progress: 1, blendedNext: continuousPath && Boolean(transition) };
     } finally {
         if (runtime) runtime.activeInterpolatedMotions -= 1;
     }
@@ -39876,14 +39765,10 @@ function formatOlpIkFailure(robot, point, target, solved) {
     return parts.join('; ');
 }
 
-async function moveOlpTarget(robot, motion, point, speed, runtime = null, options = {}) {
-    const speedProvider = () => getOlpEffectiveMotionSpeed(robot, motion, speed, runtime, options);
-    const callbacks = getOlpMotionCallbacks(runtime, options);
-    const accelerationScale = getOlpAccelerationScale(options);
+function resolveOlpMove(robot, motion, point, options, precise = false) {
+    const starts = robot.userData.joints.map(joint => joint.angle);
     if (point.kind === 'jointPoint') {
-        return animateOlpJointMove(robot, point.values, speed, {
-            motion: 'MOVJ', speedProvider, accelerationScale, zone: options.zone, runtime, motionOptions: options, ...callbacks
-        });
+        return { motion: 'MOVJ', starts, targets: starts.map((angle, i) => Number(point.values[i] ?? angle)) };
     }
     const target = buildOlpCartesianTarget(robot, point.values, options);
     target.armParameters = point.armParameters;
@@ -39900,12 +39785,11 @@ async function moveOlpTarget(robot, motion, point, speed, runtime = null, option
         }
     }
     const startPose = getCurrentTcpPoseBase(robot);
-    const starts = robot.userData.joints.map((joint) => joint.angle);
     const solved = solveRobotIK(robot, target, {
         // A coarse endpoint solve can accept the unchanged current joints for
         // a short MOVL, causing the no-motion fast path to discard that move.
-        positionTolerance: motion === 'MOVL' ? 0.01 : 0.8,
-        rotationTolerance: THREE.MathUtils.degToRad(motion === 'MOVL' ? 0.01 : 0.5),
+        positionTolerance: precise || motion === 'MOVL' ? 0.01 : 0.8,
+        rotationTolerance: THREE.MathUtils.degToRad(precise || motion === 'MOVL' ? 0.01 : 0.5),
         armParameters: point.armParameters
     });
     if (!solved.success) {
@@ -39914,16 +39798,156 @@ async function moveOlpTarget(robot, motion, point, speed, runtime = null, option
     }
     const targets = robot.userData.joints.map((joint) => joint.angle);
     restoreRobotJointAngles(robot, starts);
-    return animateOlpJointMove(robot, targets, speed, {
-        motion: motion === 'MOVL' ? 'MOVL' : 'MOVJ',
-        startPose,
-        targetPose: target,
-        speedProvider,
-        accelerationScale,
-        zone: options.zone,
-        runtime,
-        motionOptions: options,
-        ...callbacks
+    return { motion: motion === 'MOVL' ? 'MOVL' : 'MOVJ', starts, targets, startPose, targetPose: target };
+}
+
+// Sample the programmed line, including both endpoints. As in SPC25
+// LineAndArcLimitVelCalc, bound the probe step by 10 mm and 0.1745 rad.
+// The inverse Jacobian maps the full TCP displacement and rotation to
+// joint degrees per unit of path progress, without clamping to a jog step.
+function olpLinearJointSlopes(robot, move) {
+    const { startPose: start, targetPose: end } = move;
+    const { joints, tcpFrame } = robot.userData;
+    const saved = joints.map(joint => joint.angle);
+    const base = getRobotControllerBaseFrame(robot).getWorldQuaternion(new THREE.Quaternion());
+    const linear = end.position.clone().sub(start.position).applyQuaternion(base);
+    const angular = quaternionErrorVector(end.quaternion, start.quaternion).applyQuaternion(base);
+    const steps = Math.max(1, Math.ceil(linear.length() / 10), Math.ceil(angular.length() / .1745));
+    const tasks = [new THREE.Vector3(1,0,0), new THREE.Vector3(0,1,0), new THREE.Vector3(0,0,1)].map(axis => ({axis}));
+    const tolerance = {position: .01, rotation: 1e-5, finalPosition: .01, finalRotation: 1e-5};
+    return withCollisionPoseProbe(() => {
+        const samples = [];
+        try {
+            applyPlanningJointAngles(robot, move.starts);
+            for (let i = 0; i <= steps; i++) {
+                if (i === steps) {
+                    applyPlanningJointAngles(robot, move.targets);
+                } else if (i > 0) {
+                    const pose = {
+                        position: start.position.clone().lerp(end.position, i / steps),
+                        quaternion: start.quaternion.clone().slerp(end.quaternion, i / steps)
+                    };
+                    if (!solveRobotIKAttempt(robot, pose, tolerance).success) return null;
+                }
+                const rates = inverseJointStep(tcpFrame.getWorldPosition(new THREE.Vector3()),
+                    linear, angular, tasks, joints, IK_POSITION_SCALE, 0, Infinity, Infinity);
+                if (!rates) return null;
+                samples.push(rates);
+            }
+            return samples;
+        } finally {
+            applyPlanningJointAngles(robot, saved);
+        }
+    });
+}
+
+function planQueuedMotionStroke(robot, move, speed, runtime, options) {
+    if (move.targets.every((value,i) => Math.abs(value - move.starts[i]) <= 1e-7)) return null;
+    const effective = getOlpEffectiveMotionSpeed(robot, move.motion, speed, runtime, options);
+    const settings = getRobotRapidMoveOptions(robot, options, runtime);
+    const model = resolveRapidDynamicsModel(settings)?.model;
+    const policy = motionPolicy(model, settings.rapidMove);
+    if (!policy) return null;
+    const manifest = robot.userData.manifest;
+    let profile;
+    if (move.motion === 'MOVL') {
+        profile = planPlaybackLinear(model, move.startPose.position.distanceTo(move.targetPose.position),
+            THREE.MathUtils.radToDeg(move.startPose.quaternion.angleTo(move.targetPose.quaternion)),
+            effective, manifest.cartesianMotion, settings,
+            policy.projectAxisRates ? olpLinearJointSlopes(robot, move) : null);
+        if (profile) {
+            const xyz = move.targetPose.position.clone().sub(move.startPose.position);
+            const rotation = quaternionErrorVector(move.targetPose.quaternion, move.startPose.quaternion);
+            const vector = [...xyz.toArray(), ...rotation.toArray()].slice(0, model.axisCount);
+            if (model.axisCount === 4) vector[3] = rotation.z;
+            const length = Math.hypot(...vector);
+            profile = { ...profile, direction: vector.map(v => v / length) };
+        }
+    } else if (policy.joint === 'playback') {
+        profile = planPlaybackJoint(model, move.starts, move.targets, effective, manifest.joints, settings);
+    } else if (policy.joint === 'adaptive') {
+        profile = planAdaptiveJoint(model, move.starts, move.targets, effective, settings);
+    } else {
+        const rapid = createRapidMoveState(move.starts, move.targets, robot.userData.joints, effective,
+            {...settings, enabled: true});
+        // Keep the measured SCARA rapid stop policy separate from S-type CP.
+        if (rapid.nativeScalarProfile) profile = withJointDirection({ ...rapid.motionProfile, kind: 'joint',
+            distance: rapid.dynamics.scalarPathLengthRad, startJerkMs: 0, endJerkMs: 0,
+            firstJerkMs: rapid.motionProfile.segments[0].duration, lastJerkMs: rapid.motionProfile.segments.at(-1).duration
+        }, model, move.starts, move.targets);
+    }
+    return profile ? { ...move, profile } : null;
+}
+
+// Resolve the next endpoint from the nominal boundary. A probe must not
+// appear in the TCP trace, collision status or live joint controls.
+function planStrokeHandoff(stroke, planned, zone, elapsed = 0) {
+    if (!planned || stroke.profile.duration - elapsed < 10) return null;
+    const result = planSpc25Transition(stroke.profile, planned.profile, zone, elapsed);
+    if (!(result.overlap > 0) || result.previous.duration - elapsed < result.overlap) return null;
+    return { previous: { ...stroke, profile: result.previous },
+        planned: { ...planned, profile: result.next }, overlap: result.overlap };
+}
+
+function previewOlpTransition(robot, runtime, stroke, entry, zone, elapsed) {
+    const { command, options } = entry;
+    const saved = robot.userData.joints.map(joint => joint.angle);
+    return withCollisionPoseProbe(() => {
+        try {
+            applyPlanningJointAngles(robot, stroke.targets);
+            const point = getOlpMotionTarget(runtime.project, command.pointExpression, runtime, options);
+            const next = resolveOlpMove(robot, command.motion, point, options, true);
+            if (next.motion === 'MOVL') next.startPose = stroke.targetPose;
+            const planned = planQueuedMotionStroke(robot, next, command.speed, runtime, options);
+            return planStrokeHandoff(stroke, planned, zone, elapsed);
+        } catch {
+            // Do not raise a future instruction's error on the current line.
+            // Its ordinary invocation will report e.g. an unreachable point.
+            return null;
+        } finally {
+            applyPlanningJointAngles(robot, saved);
+        }
+    });
+}
+
+function sampleOlpStroke(stroke, incoming, time, override) {
+    const progress = (move, t) => {
+        const { position, velocity, acceleration } = move.profile.evaluate(t);
+        const scale = 1000 * override;
+        return { s: position / move.profile.distance, v: velocity * scale / move.profile.distance,
+            a: acceleration * scale * scale / move.profile.distance };
+    };
+    const current = progress(stroke, time);
+    const prior = incoming && time < incoming.overlap ? incoming.stroke : null;
+    const tail = prior && progress(prior, prior.profile.duration - incoming.overlap + time);
+    if (stroke.motion === 'MOVL') {
+        const { startPose, targetPose } = stroke;
+        const position = startPose.position.clone().lerp(targetPose.position, current.s);
+        const quaternion = startPose.quaternion.clone().slerp(targetPose.quaternion, current.s);
+        if (prior) {
+            position.addScaledVector(prior.startPose.position.clone().sub(prior.targetPose.position), 1 - tail.s);
+            const rotation = prior.startPose.quaternion.clone().slerp(prior.targetPose.quaternion, tail.s);
+            quaternion.premultiply(rotation.multiply(prior.targetPose.quaternion.clone().invert()));
+        }
+        return { progress: current.s, pose: { position, quaternion: quaternion.normalize() } };
+    }
+    const combine = (key, origin) => stroke.starts.map((start,i) => {
+        const value = (stroke.targets[i] - start) * current[key] + (origin ? start : 0);
+        return prior ? value + (prior.targets[i] - prior.starts[i]) * (tail[key] - (origin ? 1 : 0)) : value;
+    });
+    return { progress: current.s, angles: combine('s', true),
+        rates: { velocities: combine('v', false), accelerations: combine('a', false) } };
+}
+
+async function moveOlpTarget(robot, motion, point, speed, runtime = null, options = {}) {
+    const entry = options.motionQueueEntry;
+    const move = entry?.stroke ?? resolveOlpMove(robot, motion, point, options, Boolean(entry));
+    if (entry && !entry.stroke) entry.stroke = planQueuedMotionStroke(robot, move, speed, runtime, options);
+    return animateOlpJointMove(robot, move.targets, speed, {
+        motion: move.motion, startPose: move.startPose, targetPose: move.targetPose,
+        speedProvider: () => getOlpEffectiveMotionSpeed(robot, motion, speed, runtime, options),
+        accelerationScale: getOlpAccelerationScale(options),
+        zone: options.zone, runtime, motionOptions: options, ...getOlpMotionCallbacks(runtime, options)
     });
 }
 
@@ -40093,7 +40117,7 @@ async function animateOlpCartesianPath(robot, motion, poses, speed, runtime = nu
 async function tryOlpZoneBlend(robot, motion, point, speed, project, runtime, options) {
     const zone = String(options.zone || '').trim().toUpperCase();
     const numericZone = Number(zone);
-    if (!(zone === 'CP' || (Number.isFinite(numericZone) && numericZone > 0)) || point.kind === 'jointPoint'
+    if (!(Number.isFinite(numericZone) && numericZone > 0) || point.kind === 'jointPoint'
         || options.until || options.nwait || options.outEvents?.length) return null;
     const next = runtime?.peekNextMotion?.();
     if (!next || !['MOVJ', 'MOVL'].includes(next.motion) || next.options?.until || next.options?.nwait || next.options?.outEvents?.length) return null;
@@ -40114,12 +40138,9 @@ async function tryOlpZoneBlend(robot, motion, point, speed, project, runtime, op
     end.armParameters = nextArm;
     const inLength = start.position.distanceTo(corner.position);
     const outLength = corner.position.distanceTo(end.position);
-    const radius = zone === 'CP' ? null : Math.min(numericZone * 10, inLength / 2, outLength / 2);
-    if (zone !== 'CP' && radius < 1e-3) return null;
-    if (zone === 'CP' && Math.min(inLength, outLength) < 1e-3) return null;
-    const path = buildOlpRoundedPath([start, corner, end], () => zone === 'CP'
-        ? { incoming: inLength / 2, outgoing: outLength / 2 }
-        : radius);
+    const radius = Math.min(numericZone * 10, inLength / 2, outLength / 2);
+    if (radius < 1e-3) return null;
+    const path = buildOlpRoundedPath([start, corner, end], () => radius);
     try {
         const result = await animateOlpCartesianPath(robot, motion, path, speed, runtime, options);
         return { ...result, blendedNext: true };
@@ -40207,7 +40228,7 @@ async function runOlpMove(motion, pointExpression, speed, project, runtime = nul
     // Home status is pose-driven and project-specific.  The first changed joint
     // during this motion will update the detected Home_sts output accordingly.
     renderOlpIoMonitor();
-    const blendResult = motion === 'MOVJ' || motion === 'MOVL'
+    const blendResult = !options.motionQueueEntry && (motion === 'MOVJ' || motion === 'MOVL')
         ? await tryOlpZoneBlend(robot, motion, point, speed, project, runtime, options)
         : null;
     const result = blendResult || await moveOlpTarget(robot, motion, point, speed, runtime, options);
@@ -40885,13 +40906,22 @@ async function startOlpSession({ step = false, robot = null, remoteIo = false } 
     const savedMemory = olpProjectMemoryBanks.get(targetRobot);
     const globalMemory = existingRuntime?.project === targetProject ? existingRuntime.globalMemory
         : savedMemory?.project === targetProject ? savedMemory.memory : undefined;
+    const rapidOptions = getRobotRapidMoveOptions(targetRobot);
+    const motionSource = projectMotionSource(targetProject, rapidOptions.modelFolder);
+    if (motionSource) rapidOptions.sourceModel = motionSource;
+    const rapidModel = resolveRapidDynamicsModel(rapidOptions);
+    const policy = motionPolicy(rapidModel?.model);
     runtime = new OlpRuntime(targetProject, {
         ...sharedIoAdapter,
         // A mapped Remote IO Start selects the simulated Remote IO automatic
         // mode. A direct UI Start retains program-controlled Velset Rate.
         getControllerExecutionMode: () => ({controlMode: remoteIo ? 3 : null, remoteManual: false}),
         // Supported offline Z0 moves can be scanned ahead into the serial motion queue.
-        queueStopMoves: hasRapidDynamicsModel(getRobotRapidMoveOptions(targetRobot)),
+        queueStopMoves: Boolean(rapidModel),
+        motionSource,
+        queuePlaybackPtp: Boolean(policy),
+        queueJerkTransitions: Boolean(policy),
+        queueContinuousMoves: Boolean(policy),
         move: runOlpMove,
         jump: runOlpJump,
         home: runOlpHome,
@@ -41747,9 +41777,25 @@ let positionPointsUi = null;
 const positionPointOlpHistories = new WeakMap();
 
 function getSimulationPositionPoints(program) {
-    return [...(program?.positions || []), ...(program?.steps || [])]
-        .filter(point => isMotionPointMotion(point.motion))
+    const positions = program?.positions || [];
+    const registered = new Set(positions.map(point => point.pointIndex));
+    return [...positions, ...(program?.steps || []).filter(point => (
+        isMotionPointMotion(point.motion) && !registered.has(point.pointIndex)
+    ))]
         .sort((left, right) => left.pointIndex - right.pointIndex);
+}
+
+function findRegisteredProgramPoint(program, pointIndex) {
+    return program.positions?.find(point => point.pointIndex === pointIndex);
+}
+
+function updateSharedProgramPoint(program, point, previousIndex = point.pointIndex) {
+    const registered = program.positions?.find(candidate => candidate === point || candidate.pointIndex === previousIndex);
+    if (!registered) return;
+    if (registered !== point) copyMotionPointTarget(registered, point);
+    for (const step of program.steps) {
+        if (isMotionPointMotion(step.motion) && step.pointIndex === previousIndex) copyMotionPointTarget(step, registered);
+    }
 }
 
 function getPositionPointsFile(robot = getOlpRobot()) {
@@ -41837,6 +41883,7 @@ function savePositionPointRecord(record, sourceKey) {
     const existing = getSimulationPositionPoints(program).find(point => point.id === sourceKey);
     if (sourceKey && !existing) throw new Error(uiText('수정할 위치 포인트를 찾을 수 없습니다.'));
     const before = captureSceneSnapshot();
+    const previousIndex = existing?.pointIndex;
     const previous = existing && positionPointToRecord(robot, existing);
     if (previous && ['values', 'armParameters', 'externalAxes'].every(field => (
         record[field].length === previous[field].length && record[field].every((value, index) => value === previous[field][index])
@@ -41845,6 +41892,7 @@ function savePositionPointRecord(record, sourceKey) {
         existing.pointIndex = record.index;
         existing.name = formatMotionPointName(record.index);
         existing.label = record.label;
+        updateSharedProgramPoint(program, existing, previousIndex);
         recordHistory('위치 데이터 저장', before, captureSceneSnapshot());
         scheduleMotionProjectSave(); renderMotionProgramPanel(); requestRender();
         return existing.id;
@@ -41874,7 +41922,10 @@ function savePositionPointRecord(record, sourceKey) {
     const point = { ...(existing || captureRobotMotionStep(robot)), pointIndex: record.index,
         name: formatMotionPointName(record.index), label: record.label, tcp, joints: solvedAngles,
         armParameters: [...record.armParameters], armParametersExplicit: true, externalAxes: [...record.externalAxes] };
-    if (existing) Object.assign(existing, point);
+    if (existing) {
+        Object.assign(existing, point);
+        updateSharedProgramPoint(program, existing, previousIndex);
+    }
     else (program.positions ||= []).push(point);
     recordHistory('위치 데이터 저장', before, captureSceneSnapshot());
     scheduleMotionProjectSave(); renderMotionProgramPanel(); requestRender();
@@ -41979,8 +42030,8 @@ function deletePositionPointRecords(keys) {
         return;
     }
     const program = ensureMotionProgram(robot);
-    // A normal program stores each motion and its position in the same record.
-    if (program.steps.some(step => selected.has(step.id))) {
+    const usedIndices = new Set(program.steps.filter(step => isMotionPointMotion(step.motion)).map(step => step.pointIndex));
+    if (getSimulationPositionPoints(program).some(point => selected.has(point.id) && usedIndices.has(point.pointIndex))) {
         throw new Error(uiText('프로그램에서 사용하는 위치는 먼저 해당 이동 명령을 삭제하세요.'));
     }
     const before = captureSceneSnapshot();
@@ -43949,7 +44000,7 @@ function applyAutoPath() {
         .filter((step) => isMotionPointMotion(step.motion))
         .map((step) => step.id));
     const before = captureSceneSnapshot();
-    const used = new Set((program.steps || []).map((step) => Number(step.pointIndex)).filter(Number.isInteger));
+    const used = new Set(getSimulationPositionPoints(program).map(point => point.pointIndex));
     const externalAxes = Array.isArray(targetStep.externalAxes) && targetStep.externalAxes.length === 6
         ? [...targetStep.externalAxes]
         : [0, 0, 0, 0, 0, 0];
@@ -44326,6 +44377,7 @@ const PROGRAM_STEP_CONTROL_DATASETS = Object.freeze([
     'programStepPointIndex',
     'programStepLabel',
     'programStepMotion',
+    'programStepZone',
     'programStepViewSlot',
     'programStepGripObject',
     'programStepWaitRobot',
@@ -44452,26 +44504,11 @@ function handleProgramStepListInput(event) {
 
     if (control.dataset.programStepLabel === step.id) {
         const label = control.value.trim();
-        if (!label || isValidMotionPointLabel(label)) {
+        if (!findRegisteredProgramPoint(program, step.pointIndex) && (!label || isValidMotionPointLabel(label))) {
             step.label = label;
             scheduleMotionProjectSave();
         }
         return;
-    }
-
-    if (control.dataset.programStepPointIndex === step.id) {
-        const pointIndex = Number(control.value);
-        const duplicate = [...program.steps, ...(program.positions || [])].some((candidate) => candidate !== step
-            && isMotionPointMotion(candidate.motion)
-            && candidate.pointIndex === pointIndex);
-        if (Number.isInteger(pointIndex)
-            && pointIndex >= MIN_POINT_INDEX
-            && pointIndex <= MAX_POINT_INDEX
-            && !duplicate) {
-            step.pointIndex = pointIndex;
-            step.name = formatMotionPointName(pointIndex);
-            scheduleMotionProjectSave();
-        }
     }
 }
 
@@ -44746,7 +44783,18 @@ function renderMotionProgramPanel() {
             if (isIoMotion(step.motion)) {
                 const value = document.createElement('select'); value.dataset.programStepIoValue = step.id; value.dataset.programEdit = ''; value.setAttribute('aria-label', 'IO 상태'); value.add(new Option('ON', '1')); value.add(new Option('OFF', '0')); value.value = String(step.ioValue ?? 1); row.append(value);
             }
-            if (labelControl) row.appendChild(labelControl);
+            if (labelControl) {
+                const zone = document.createElement('select');
+                zone.className = 'program-step-zone';
+                zone.dataset.programStepZone = step.id;
+                zone.dataset.programEdit = '';
+                zone.setAttribute('aria-label', uiText('전환 방식'));
+                zone.add(new Option(uiText('비연속'), '0'));
+                zone.add(new Option(uiText('연속'), 'CP'));
+                zone.value = normalizeProgramZone(step.zone);
+                zone.title = uiText('비연속') + ' Z[0] · ' + uiText('연속') + ' Z[CP]';
+                row.append(zone, labelControl);
+            }
             el.programStepList.appendChild(row);
         });
     }
@@ -45208,6 +45256,7 @@ function applyPositionValueDialog() {
     step.externalAxes = externalAxes;
     step.label = label;
     step.name = formatMotionPointName(step.pointIndex);
+    updateSharedProgramPoint(program, step);
     updateTcpPresentation(robot);
     syncBaseJogGizmoFromRobot(robot);
     recordHistory('프로그램 포인트 위치 값 변경', before, captureSceneSnapshot());
@@ -45226,12 +45275,14 @@ function handleProgramStepListChange(event) {
     const waitRobotControl = event.target.closest('[data-program-step-wait-robot]');
     const waitLineControl = event.target.closest('[data-program-step-wait-line]');
     const speedControl = event.target.closest('[data-program-step-speed]');
+    const zoneControl = event.target.closest('[data-program-step-zone]');
     const stepId = ioAddressControl?.dataset.programStepIoAddress || ioValueControl?.dataset.programStepIoValue || pointIndexControl?.dataset.programStepPointIndex
         || labelControl?.dataset.programStepLabel
         || motionControl?.dataset.programStepMotion
         || viewSlotControl?.dataset.programStepViewSlot
         || waitRobotControl?.dataset.programStepWaitRobot
         || waitLineControl?.dataset.programStepWaitLine
+        || zoneControl?.dataset.programStepZone
         || speedControl?.dataset.programStepSpeed;
     const robot = state.activeProgramRobot;
     const program = ensureMotionProgram(robot);
@@ -45244,24 +45295,32 @@ function handleProgramStepListChange(event) {
         renderMotionProgramPanel(); return;
     }
     if (pointIndexControl) {
-        const pointIndex = Number(pointIndexControl.value);
-        const duplicate = [...program.steps, ...(program.positions || [])].some((candidate) => candidate !== step
-            && isMotionPointMotion(candidate.motion)
-            && candidate.pointIndex === pointIndex);
+        const value = pointIndexControl.value.trim();
+        const pointIndex = value ? Number(value) : NaN;
         if (!Number.isInteger(pointIndex)
             || pointIndex < MIN_POINT_INDEX
-            || pointIndex > MAX_POINT_INDEX
-            || duplicate) {
-            setMotionProgramStatus(duplicate
-                ? '이미 사용 중인 포인트 번호입니다.'
-                : '포인트 번호는 0부터 9999 사이의 정수여야 합니다.', 'error');
+            || pointIndex > MAX_POINT_INDEX) {
+            pointIndexControl.value = String(step.pointIndex);
+            setMotionProgramStatus('포인트 번호는 0부터 9999 사이의 정수여야 합니다.', 'error');
             renderMotionProgramPanel();
             return;
         }
         if (step.pointIndex === pointIndex) return;
         const before = captureSceneSnapshot();
-        step.pointIndex = pointIndex;
-        step.name = formatMotionPointName(pointIndex);
+        let point = findRegisteredProgramPoint(program, pointIndex);
+        if (!point) {
+            const owner = program.steps.find(candidate => isMotionPointMotion(candidate.motion) && candidate.pointIndex === pointIndex);
+            if (owner) {
+                point = { ...structuredClone(owner), id: createMotionId('point') };
+                (program.positions ||= []).push(point);
+            }
+        }
+        if (point) copyMotionPointTarget(step, point);
+        else {
+            step.pointIndex = pointIndex;
+            step.name = formatMotionPointName(pointIndex);
+        }
+        setMotionProgramStatus('');
         recordHistory('프로그램 포인트 번호 변경', before, captureSceneSnapshot());
         renderMotionProgramPanel();
         return;
@@ -45276,6 +45335,7 @@ function handleProgramStepListChange(event) {
         if ((step.label || '') === label) return;
         const before = captureSceneSnapshot();
         step.label = label;
+        updateSharedProgramPoint(program, step);
         recordHistory('프로그램 포인트 라벨 변경', before, captureSceneSnapshot());
         renderMotionProgramPanel();
         return;
@@ -45336,7 +45396,9 @@ function handleProgramStepListChange(event) {
         return;
     }
     const before = captureSceneSnapshot();
-    if (motionControl) {
+    if (zoneControl && isMotionPointMotion(step.motion)) {
+        step.zone = normalizeProgramZone(zoneControl.value);
+    } else if (motionControl) {
         const wasPoint = isMotionPointMotion(step.motion);
         const nextMotion = ['MOVJ', 'MOVL', 'HOME', 'DELAY', 'WAIT', 'TIME_START', 'TIME_OUT', 'VIEW',   'IO_OUT', 'IO_WAIT'].includes(motionControl.value)
             ? motionControl.value
@@ -45356,7 +45418,9 @@ function handleProgramStepListChange(event) {
             return;
         }
         step.motion = nextMotion;
+        if (!isPoint) delete step.zone;
         if (isPoint && !wasPoint) {
+            step.zone = '0';
             step.pointIndex = pointMetadata.pointIndex;
             step.name = formatMotionPointName(pointMetadata.pointIndex);
             step.label = pointMetadata.label;
@@ -45612,7 +45676,7 @@ function captureRobotMotionStep(robot, existing = null) {
         ...(motion === 'DELAY'
             ? { delaySeconds: existing?.delaySeconds ?? DEFAULT_DELAY_SECONDS }
             : motion === 'MOVJ' || motion === 'MOVL'
-                ? { speed: existing?.speed ?? defaultMotionSpeed }
+                ? { speed: existing?.speed ?? defaultMotionSpeed, zone: normalizeProgramZone(existing?.zone) }
                 : motion === 'VIEW'
                     ? { viewSlot: Number.isInteger(existing?.viewSlot)
                         ? THREE.MathUtils.clamp(existing.viewSlot, 0, VIEW_PRESET_COUNT - 1)
@@ -45730,6 +45794,7 @@ function updateSelectedMotionStep() {
     if (index < 0) return;
     const before = captureSceneSnapshot();
     program.steps[index] = captureRobotMotionStep(state.activeProgramRobot, program.steps[index]);
+    updateSharedProgramPoint(program, program.steps[index]);
     recordHistory('모션 포인트 덮어쓰기', before, captureSceneSnapshot());
     renderMotionProgramPanel();
     showProgramPointOverwriteFeedback(program.steps[index]);
@@ -46543,6 +46608,7 @@ function serializeWorkspaceSnapshot() {
         } : null,
         display: {
             gridVisible: state.grid?.visible !== false,
+            baseAxesVisible: state.baseAxes?.visible !== false,
             outlineMode: Boolean(state.outlineMode),
             tcpAxesVisible: state.tcpAxesVisible,
             collisionMode: state.collision.mode,
@@ -46629,7 +46695,7 @@ function serializeMotionProject() {
                     ...(step.motion === 'DELAY'
                         ? { delaySeconds: step.delaySeconds }
                         : step.motion === 'MOVJ' || step.motion === 'MOVL'
-                            ? { speed: step.speed }
+                            ? { speed: step.speed, zone: normalizeProgramZone(step.zone) }
                             : step.motion === 'VIEW'
                             ? { viewSlot: step.viewSlot, viewTransitionSeconds: step.viewTransitionSeconds }
                             : isWaitMotion(step.motion)
@@ -46820,13 +46886,11 @@ function resetMainOrbitControlsForWorkspaceView() {
 
 function applyWorkspaceDisplayState(snapshot) {
     Object.assign(state.teachingPoints, normalizeTeachingPointSettings(snapshot?.teachingPoints));
-    document.getElementById('teaching-point-labels').checked = state.teachingPoints.labels;
-    document.getElementById('teaching-point-xray').checked = state.teachingPoints.xray;
     el.teachingLabelMode.value = state.teachingPoints.labelMode;
     const display = snapshot?.display || {};
     const gridVisible = display.gridVisible !== false;
     if (state.grid) state.grid.visible = gridVisible;
-    if (state.baseAxes) state.baseAxes.visible = gridVisible;
+    setBaseAxesVisible(display.baseAxesVisible !== false);
     state.labels.forEach((label) => { label.visible = gridVisible; });
     el.btnToggleGrid?.classList.toggle('active', gridVisible);
     setCollisionModeState(display.collisionMode, display.collisionEnabled === true);
@@ -47672,10 +47736,10 @@ function workspaceSnapshotHasWork(snapshot) {
     if (Array.isArray(snapshot.olpProjects)
         && snapshot.olpProjects.some((project) => Array.isArray(project?.files) && project.files.length > 0)) return true;
     if (Array.isArray(snapshot.olpProject?.files) && snapshot.olpProject.files.length > 0) return true;
-    const summary = WorkspaceRecovery.getWorkspaceSummary({ state: snapshot });
-    if (summary.robots > 0 || summary.models > 0) return true;
+    if (workspaceSnapshotHasModels(snapshot)) return true;
     if (snapshot.viewConfiguration?.viewPresets?.some(Boolean)) return true;
     if (snapshot.display?.gridVisible === false
+        || snapshot.display?.baseAxesVisible === false
         || snapshot.display?.outlineMode === true
         || snapshot.display?.collisionEnabled === true
         || [COLLISION_MODE.STOP, COLLISION_MODE.DISPLAY].includes(snapshot.display?.collisionMode)) return true;
@@ -47692,6 +47756,11 @@ function workspaceSnapshotHasWork(snapshot) {
         && JSON.stringify(normalizeEndMonitoringObjects(project.endMonitoringObjects))
             !== JSON.stringify(normalizeEndMonitoringObjects());
     return interferenceChanged || monitoringChanged;
+}
+
+function workspaceSnapshotHasModels(snapshot) {
+    const { robots, models } = WorkspaceRecovery.getWorkspaceSummary({ state: snapshot });
+    return robots > 0 || models > 0;
 }
 
 function readSessionStorageValue(key) {
@@ -48389,7 +48458,7 @@ function clearCommittedWorkspaceExitSnapshot(record, snapshotCapturedAt) {
 
 async function findWorkspaceRecoveryCandidates(records, { sessionWorkspaceId = null } = {}) {
     const eligible = records.filter((record) => (
-        record && !record.archived && workspaceSnapshotHasWork(record.state)
+        record && !record.archived && workspaceSnapshotHasModels(record.state)
     ));
     const collapsed = WorkspaceRecovery.collapseWorkspaceRecoveryRecords(eligible, { sessionWorkspaceId });
     const candidates = await Promise.all(collapsed.map(async (candidate) => {
@@ -48454,7 +48523,7 @@ async function refreshWorkspaceRecoveryCandidate(candidate) {
         return { ...candidate, record: latest, live: false };
     }
     let record = readWorkspaceExitSnapshot(await state.workspaceRecovery.db.getWorkspace(candidate.record.id));
-    if (!record || record.archived || !workspaceSnapshotHasWork(record.state)) {
+    if (!record || record.archived || !workspaceSnapshotHasModels(record.state)) {
         const error = new Error('The selected workspace is no longer available.');
         error.code = 'WORKSPACE_NOT_FOUND';
         throw error;
@@ -48469,7 +48538,7 @@ async function refreshWorkspaceRecoveryCandidate(candidate) {
         record = await state.workspaceRecovery.db.getWorkspace(record.id) || record;
     }
     record = readWorkspaceExitSnapshot(record);
-    if (!record || record.archived || !workspaceSnapshotHasWork(record.state)) {
+    if (!record || record.archived || !workspaceSnapshotHasModels(record.state)) {
         const error = new Error('The selected workspace is no longer available.');
         error.code = 'WORKSPACE_NOT_FOUND';
         throw error;
@@ -48526,7 +48595,7 @@ function readLegacyWorkspaceCandidate() {
         viewConfiguration: viewConfiguration || { viewPresets: [] },
         collapsedModelIds: []
     };
-    if (!workspaceSnapshotHasWork(snapshot)) return null;
+    if (!workspaceSnapshotHasModels(snapshot)) return null;
     const record = createWorkspaceRecord(WorkspaceRecovery.createWorkspaceId('legacy'), snapshot, {
         updatedAt: Date.now()
     });
@@ -48627,7 +48696,7 @@ async function acquireSelectedWorkspaceRecovery(candidate) {
     try {
         if (!selected.legacy) {
             const latest = readWorkspaceExitSnapshot(await state.workspaceRecovery.db.getWorkspace(source.id));
-            if (!latest || latest.archived || !workspaceSnapshotHasWork(latest.state)) {
+            if (!latest || latest.archived || !workspaceSnapshotHasModels(latest.state)) {
                 const error = new Error('The selected workspace is no longer available.');
                 error.code = 'WORKSPACE_NOT_FOUND';
                 throw error;
@@ -49507,7 +49576,10 @@ function serializeMotionProgramFileStep(step, robotIndexByInstanceId) {
     }
     if (isIoMotion(motion)) Object.assign(record, normalizeProgramIoStep(step));
     if (motion === 'DELAY') record.delaySeconds = step.delaySeconds;
-    if (motion === 'MOVJ' || motion === 'MOVL') record.speed = step.speed;
+    if (isMotionPointMotion(motion)) {
+        record.speed = step.speed;
+        record.zone = normalizeProgramZone(step.zone);
+    }
     if (motion === 'VIEW') {
         record.viewSlot = step.viewSlot;
         record.viewTransitionSeconds = step.viewTransitionSeconds;
@@ -49630,7 +49702,8 @@ function normalizeMotionProgramFileStep(step, jointCount, stepIndex) {
     }
     if (motion === 'MOVJ' || motion === 'MOVL') {
         const speed = Number(step.speed);
-        if (!Number.isFinite(speed) || speed <= 0) throw new Error(`Program step ${stepIndex + 1} has an invalid speed.`);
+        if (!isProgramSpeedValid(motion, speed)) throw new Error(`Program step ${stepIndex + 1} has an invalid speed.`);
+        normalized.zone = normalizeProgramZone(step.zone);
         normalized.speed = speed;
     }
     if (motion === 'VIEW') {
@@ -49677,12 +49750,14 @@ function normalizeMotionProgramFile(input) {
         }
         const steps = (Array.isArray(entry.steps) ? entry.steps : []).filter(step => !['GRIP_USE','GRIP_RELEASE'].includes(step?.motion))
             .map((step, stepIndex) => normalizeMotionProgramFileStep(step, jointCount, stepIndex));
+        const positions = normalizeRegisteredPositions(entry.positions, steps, jointCount);
+        const registered = new Set(positions.map(point => point.pointIndex));
         const stepIds = new Set();
         const pointIndices = new Set();
         steps.forEach((step) => {
             if (stepIds.has(step.id)) throw new Error(`Duplicate program step id: ${step.id}`);
             stepIds.add(step.id);
-            if (isMotionPointMotion(step.motion)) {
+            if (isMotionPointMotion(step.motion) && !registered.has(step.pointIndex)) {
                 if (pointIndices.has(step.pointIndex)) throw new Error(`Duplicate program point index: ${step.pointIndex}`);
                 pointIndices.add(step.pointIndex);
             }
@@ -49693,7 +49768,7 @@ function normalizeMotionProgramFile(input) {
             included: entry.included !== false,
             selectedStepId: stepIds.has(entry.selectedStepId) ? entry.selectedStepId : null,
             workOrigin: normalizeMotionProgramFileWorkOrigin(entry.workOrigin, jointCount),
-            positions: normalizeRegisteredPositions(entry.positions, steps, jointCount),
+            positions,
             steps
         };
     });
@@ -49768,6 +49843,12 @@ function restoreMotionProgramFileData(input) {
             warnings.push(`Robot ${index + 1} joint count mismatch.`);
             nextPrograms.set(instanceId, createEmptyMotionProgram(false));
             return;
+        }
+        for (const step of saved.steps) {
+            if (isMotionPointMotion(step.motion) && !isProgramSpeedValid(step.motion, step.speed,
+                robot.userData.manifest?.cartesianMotion?.maxSpeed)) {
+                throw new Error(`${step.name}: speed is outside the selected robot's range.`);
+            }
         }
         const steps = saved.steps.map((step) => ({
             ...step,
@@ -50186,6 +50267,9 @@ function preflightRobotMotion(robot, steps, { reverseRepeat = false, timerOnly =
             }
             const motionCommand = resolveMotionSegmentCommand(steps, cursor, direction);
             if (motionCommand?.motion === 'MOVJ') {
+                if (!isProgramSpeedValid('MOVJ', motionCommand.speed)) {
+                    throw new Error(`${step.name}: MOVJ speed must be 1 to 100%.`);
+                }
                 validateMovjTarget(robot, step);
                 const startAngles = robot.userData.joints.map((joint) => joint.angle);
                 if (collisionStopsMotion()) {
@@ -50199,9 +50283,7 @@ function preflightRobotMotion(robot, steps, { reverseRepeat = false, timerOnly =
                 robot.updateMatrixWorld(true);
             } else if (motionCommand?.motion === 'MOVL') {
                 const maximumSpeed = robot.userData.manifest.cartesianMotion.maxSpeed;
-                if (!Number.isFinite(motionCommand.speed)
-                    || motionCommand.speed < 1
-                    || motionCommand.speed > maximumSpeed) {
+                if (!isProgramSpeedValid('MOVL', motionCommand.speed, maximumSpeed)) {
                     throw new Error(`${step.name}: MOVL speed must be 1 to ${maximumSpeed} mm/s.`);
                 }
                 validateMovjTarget(robot, step);
@@ -50964,7 +51046,72 @@ function setRobotInterferenceWaiting(session, waiting) {
     return true;
 }
 
+// Panel speeds are already percentages for MOVJ and mm/s for MOVL.
+// Reuse the OLP Z[0] and Z[CP] planner and sampler, including their nominal endpoints.
+function planPanelStroke(robot, move, speed) {
+    return planQueuedMotionStroke(robot, move, speed, null, { speedMode: 'absolute' });
+}
+
+function panelSuccessor(session, steps, cursor, motion, externalAxes) {
+    if (session.stepIntoStepId || state.robotInterferenceAvoidance.enabled || cursor < 0) return null;
+    const index = cursor + (session.direction < 0 ? -1 : 1);
+    const step = steps[index];
+    if (!step || !isMotionPointMotion(step.motion)) return null;
+    const command = resolveMotionSegmentCommand(steps, index, session.direction);
+    if (command.motion !== motion) return null;
+    if (normalizeExternalAxisValues(step.externalAxes).some((value, i) => value !== externalAxes[i])) return null;
+    return { step, speed: command.speed };
+}
+
+function panelSuccessorKey({ step, speed }) {
+    return JSON.stringify([step.id, step.motion, speed, step.joints, step.tcp]);
+}
+
+function previewPanelTransition(session, segment) {
+    const { stroke, startExternalAxes, targetExternalAxes } = segment;
+    if (!stroke || segment.type === 'HOME' || startExternalAxes.some((v, i) => v !== targetExternalAxes[i])) return null;
+    const next = panelSuccessor(session, session.steps, session.cursor, stroke.motion, targetExternalAxes);
+    if (!next) return null;
+    const preview = { key: panelSuccessorKey(next), overlap: 0 };
+    const zone = segment.step.zone;
+    if (zone !== 'CP' && !(stroke.profile.endJerkMs > 0)) return preview;
+    // Plan from the programmed endpoint, never the partially blended display pose.
+    try {
+        const { robot } = session;
+        validateMovjTarget(robot, next.step);
+        const planned = planPanelStroke(robot, {
+            motion: stroke.motion, starts: stroke.targets, targets: next.step.joints,
+            startPose: stroke.targetPose, targetPose: motionStepTargetPose(next.step, robot)
+        }, next.speed);
+        const handoff = planStrokeHandoff(stroke, planned, zone);
+        if (handoff) return { ...preview, ...handoff };
+    } catch {
+        // Validate a future command on its own row, as in the OLP interpreter.
+    }
+    return preview;
+}
+
+function setPanelStrokeTiming(segment, preview) {
+    if (preview?.previous) segment.stroke = preview.previous;
+    const timing = spc25StrokeTiming(segment.stroke.profile.duration, preview?.overlap ?? 0, Boolean(preview));
+    segment.preview = preview;
+    segment.overlap = timing.overlapMs;
+    segment.motionDuration = segment.duration = timing.durationMs;
+}
+
+function panelPreviewStillValid(session, segment) {
+    if (state.robotInterferenceAvoidance.enabled) return false;
+    if (!session.liveEdit) return true;
+    const steps = ensureMotionProgram(session.robot).steps;
+    const cursor = steps.findIndex(step => step.id === segment.step.id);
+    if (normalizeProgramZone(steps[cursor]?.zone) !== normalizeProgramZone(segment.step.zone)) return false;
+    const next = panelSuccessor(session, steps, cursor, segment.type, segment.targetExternalAxes);
+    return next && panelSuccessorKey(next) === segment.preview.key;
+}
+
 function createMotionSegment(session, timestamp) {
+    const handoff = session.handoff;
+    session.handoff = null;
     const { robot } = session;
     const step = session.steps[session.cursor];
     if (!step) return null;
@@ -51019,79 +51166,47 @@ function createMotionSegment(session, timestamp) {
     }
 
     const isHome = isHomeMotion(step.motion);
-    const motionCommand = isHome
+    const { motion, speed } = isHome
         ? { motion: 'MOVJ', speed: 100 }
         : resolveMotionSegmentCommand(session.steps, session.cursor, session.direction);
-    const motion = motionCommand?.motion;
     if (!isHome) validateMovjTarget(robot, step);
-    if (motion === 'MOVJ') {
-        const workOrigin = isHome ? validateWorkOriginMotion(robot, step) : null;
-        const startAngles = robot.userData.joints.map((joint) => joint.angle);
-        const startPose = getCurrentTcpPoseBase(robot);
-        const targetAngles = isHome ? workOrigin.joints : step.joints;
-        const targetPose = isHome ? workOriginTargetPose(workOrigin) : motionStepTargetPose(step, robot);
-        const rapidMove = createRapidMoveState(
-            startAngles, targetAngles, robot.userData.joints, motionCommand.speed,
-            getRobotRapidMoveOptions(robot)
-        );
-        const robotMotionDuration = (rapidMove.durationSeconds ?? calculateMovjDuration(
-            startAngles,
-            targetAngles,
-            robot.userData.joints,
-            motionCommand.speed
-        )) * 1000;
-        const robotPoseChanged = hasRobotPoseChanged(startPose, targetPose, startAngles, targetAngles);
-        const externalMotion = getExternalAxisSegmentState(
-            robot,
-            step,
-            robotMotionDuration,
-            robotPoseChanged
-        );
-        const motionDuration = robotPoseChanged
-            ? robotMotionDuration
-            : externalMotion.externalMotionDuration;
-        return {
-            type: isHome ? 'HOME' : motion,
-            step,
-            startAngles,
-            targetAngles: [...targetAngles],
-            targetPose,
-            startTime: timestamp,
-            motionDuration,
-            rapidMove,
-            ...externalMotion,
-            duration: motionDuration + MOTION_SETTLING_DELAY_SECONDS * 1000
-        };
-    }
+    const workOrigin = isHome ? validateWorkOriginMotion(robot, step) : null;
+    const targetAngles = isHome ? workOrigin.joints : step.joints;
+    const targetPose = isHome ? workOriginTargetPose(workOrigin) : motionStepTargetPose(step, robot);
+    const startAngles = robot.userData.joints.map(joint => joint.angle);
     const startPose = getCurrentTcpPoseBase(robot);
-    const targetPose = motionStepTargetPose(step, robot);
-    const robotMotionDuration = calculateMovlDuration(
-        startPose.position.distanceTo(targetPose.position),
-        THREE.MathUtils.radToDeg(startPose.quaternion.angleTo(targetPose.quaternion)),
-        motionCommand.speed,
-        robot.userData.manifest.cartesianMotion
-    ) * 1000;
-    const startAngles = robot.userData.joints.map((joint) => joint.angle);
-    const robotPoseChanged = hasRobotPoseChanged(startPose, targetPose, startAngles, step.joints);
-    const externalMotion = getExternalAxisSegmentState(
-        robot,
-        step,
-        robotMotionDuration,
-        robotPoseChanged
-    );
-    const motionDuration = robotPoseChanged
-        ? robotMotionDuration
-        : externalMotion.externalMotionDuration;
-    return {
-        type: motion,
-        step,
-        startPose,
-        targetPose,
-        startTime: timestamp,
-        motionDuration,
-        ...externalMotion,
-        duration: motionDuration + MOTION_SETTLING_DELAY_SECONDS * 1000
+    const robotPoseChanged = hasRobotPoseChanged(startPose, targetPose, startAngles, targetAngles);
+    const stroke = handoff?.planned ?? (robotPoseChanged && planPanelStroke(robot, {
+        motion, starts: startAngles, targets: targetAngles, startPose, targetPose
+    }, speed));
+    const segment = {
+        type: isHome ? 'HOME' : motion, step, startTime: timestamp,
+        startAngles, targetAngles: [...targetAngles], startPose, targetPose,
+        stroke, incoming: handoff?.incoming
     };
+    if (stroke) {
+        Object.assign(segment, getExternalAxisSegmentState(robot, step, stroke.profile.duration, true));
+        setPanelStrokeTiming(segment, previewPanelTransition(session, segment));
+        return segment;
+    }
+
+    // Custom models and paths without a controller profile retain the
+    // independent motion fallback. A stationary robot may still move its rail.
+    let duration = 0;
+    if (robotPoseChanged && motion === 'MOVJ') {
+        segment.rapidMove = createRapidMoveState(startAngles, targetAngles, robot.userData.joints,
+            speed, getRobotRapidMoveOptions(robot));
+        duration = (segment.rapidMove.durationSeconds
+            ?? calculateMovjDuration(startAngles, targetAngles, robot.userData.joints, speed)) * 1000;
+    } else if (robotPoseChanged) {
+        duration = calculateMovlDuration(startPose.position.distanceTo(targetPose.position),
+            THREE.MathUtils.radToDeg(startPose.quaternion.angleTo(targetPose.quaternion)),
+            speed, robot.userData.manifest.cartesianMotion) * 1000;
+    }
+    Object.assign(segment, getExternalAxisSegmentState(robot, step, duration, robotPoseChanged));
+    const railMoves = segment.startExternalAxes.some((v, i) => v !== segment.targetExternalAxes[i]);
+    segment.motionDuration = segment.duration = robotPoseChanged ? duration : railMoves ? segment.externalMotionDuration : 0;
+    return segment;
 }
 
 function advanceMotionSegment(session, timestamp) {
@@ -51100,13 +51215,18 @@ function advanceMotionSegment(session, timestamp) {
         const step = segment.step;
         if (segment.type === 'IO_OUT') { writeOlpAddress('Out[' + step.ioAddress + ']', step.ioValue, null, null, robot); return true; }
         ensureMotionProgram(robot).progress = motionSessionProgress(session, 0);
-        return readRobotProgramIoBit(robot, 'IN', step.ioAddress) === step.ioValue;
+        const ready = readRobotProgramIoBit(robot, 'IN', step.ioAddress) === step.ioValue;
+        if (!ready) segment.waiting = true;
+        if (segment.waiting) segment.duration = timestamp - segment.startTime;
+        return ready;
     }
     if (segment.type === 'WAIT') {
         const waitState = getMotionWaitState(session, segment);
         if (waitState.error) throw new Error(waitState.error);
         const program = ensureMotionProgram(robot);
         program.progress = motionSessionProgress(session, 0);
+        if (!waitState.ready) segment.waiting = true;
+        if (segment.waiting) segment.duration = timestamp - segment.startTime;
         return waitState.ready;
     }
     if (segment.type === 'TIME_START' || segment.type === 'TIME_OUT') {
@@ -51156,56 +51276,57 @@ function advanceMotionSegment(session, timestamp) {
         return completed;
     }
 
-    const rawElapsed = timestamp - segment.startTime;
+    const rawElapsed = Math.max(0, timestamp - segment.startTime);
     const moving = ['MOVJ', 'MOVL', 'HOME'].includes(segment.type);
     const clock = moving ? advanceMotionSpeedClock(segment, rawElapsed, state.programSpeedOverride) : null;
     const elapsed = clock ? clock.elapsedMilliseconds : rawElapsed;
-    const rapidMoveEnabled = (segment.type === 'MOVJ' || segment.type === 'HOME')
-        && segment.rapidMove?.enabled === true;
-    let linearProgress;
-    let progress;
-    let rapidMoveSettling = false;
-    if (rapidMoveEnabled) {
+    let linearProgress, progress, frame;
+    let completed = elapsed >= segment.duration;
+    if (segment.stroke) {
+        // A live edit can replace the next row after it has been previewed.
+        // In that case finish at the current endpoint before reading it again.
+        if (segment.preview && elapsed >= segment.motionDuration && !panelPreviewStillValid(session, segment)) {
+            setPanelStrokeTiming(segment, null);
+        }
+        completed = elapsed >= segment.motionDuration;
+        frame = sampleOlpStroke(segment.stroke, segment.incoming,
+            Math.min(elapsed, segment.motionDuration, segment.stroke.profile.duration), clock.scale);
+        linearProgress = progress = frame.progress;
+        if (completed && segment.overlap > 0) {
+            session.handoff = {
+                planned: segment.preview.planned,
+                incoming: {stroke: segment.stroke, overlap: segment.overlap}
+            };
+        }
+    } else if (moving && segment.rapidMove?.enabled) {
         const deltaSeconds = (segment.rapidMove.nativeScalarProfile === true
             ? clock.deltaMilliseconds / 1000
             : Math.min(RAPID_MOVE_DEFAULTS.maxStepSeconds, clock.deltaMilliseconds / 1000)) * clock.scale;
-        segment.rapidMove.lastTimestamp = timestamp;
-        const rapidMoveResult = advanceRapidMoveState(
-            segment.rapidMove,
-            deltaSeconds,
-            segment.startAngles,
-            segment.targetAngles,
-            robot.userData.manifest?.structure,
-            robot.userData.manifest?.robotType,
-            1
-        );
-        linearProgress = rapidMoveResult.progress;
-        progress = rapidMoveResult.progress;
-        if (rapidMoveResult.completed && !Number.isFinite(segment.rapidMove.completedAt)) {
-            segment.rapidMove.completedAt = timestamp;
-            segment.motionDuration = elapsed;
-            // The next segment is scheduled on performance.now(), not the
-            // speed-override clock. Using virtual elapsed here starts it early.
-            segment.duration = rawElapsed + MOTION_SETTLING_DELAY_SECONDS * 1000;
-        }
-        rapidMoveSettling = rapidMoveResult.completed
-            && timestamp < segment.rapidMove.completedAt + MOTION_SETTLING_DELAY_SECONDS * 1000;
+        const result = advanceRapidMoveState(segment.rapidMove, deltaSeconds, segment.startAngles,
+            segment.targetAngles, robot.userData.manifest?.structure, robot.userData.manifest?.robotType, 1);
+        linearProgress = progress = result.progress;
+        completed = result.completed;
+        if (completed && !segment.rapidMove.nativeScalarProfile) segment.motionDuration = elapsed;
     } else {
-        const motionDuration = Number.isFinite(segment.motionDuration)
-            ? segment.motionDuration
-            : segment.duration;
-        linearProgress = THREE.MathUtils.clamp(elapsed / motionDuration, 0, 1);
+        const duration = segment.motionDuration ?? segment.duration;
+        linearProgress = duration > 0 ? THREE.MathUtils.clamp(elapsed / duration, 0, 1) : 1;
         progress = sCurveProgress(linearProgress);
+        completed = linearProgress >= 1;
+    }
+    if (moving && completed) {
+        // Preserve the exact scan boundary even if the display frame ran late.
+        // Only the excess of this frame uses the current override.
+        segment.duration = rawElapsed - Math.max(0, elapsed - segment.motionDuration) / clock.scale;
     }
     advanceRobotTravelAxis(robot, segment, elapsed, progress);
     if (segment.type === 'MOVJ' || segment.type === 'HOME') {
         segment.targetAngles.forEach((target, index) => {
             const value = THREE.MathUtils.lerp(segment.startAngles[index], target, progress);
-            setJointAngle(robot.userData.joints[index], value, false);
+            setJointAngle(robot.userData.joints[index], frame?.angles?.[index] ?? value, false);
         });
         robot.updateMatrixWorld(true);
     } else if (segment.type === 'MOVL') {
-        const target = {
+        const target = frame?.pose ?? {
             position: new THREE.Vector3().fromArray(interpolateLinearPosition(
                 segment.startPose.position.toArray(),
                 segment.targetPose.position.toArray(),
@@ -51218,12 +51339,14 @@ function advanceMotionSegment(session, timestamp) {
             ))
         };
         const previousAngles = robot.userData.joints.map((joint) => joint.angle);
-        const result = solveRobotIK(robot, target);
+        const result = solveRobotIK(robot, target, frame ? {
+            positionTolerance: 0.01, rotationTolerance: THREE.MathUtils.degToRad(0.01)
+        } : {});
         if (!result.success) {
             restoreRobotJointAngles(robot, previousAngles);
             throw new Error(`${segment.step.name}: runtime IK failed.`);
         }
-        if (linearProgress >= 1) {
+        if (completed && !segment.overlap) {
             segment.step.joints.forEach((angle, index) => setJointAngle(robot.userData.joints[index], angle, false));
             robot.updateMatrixWorld(true);
         }
@@ -51235,9 +51358,7 @@ function advanceMotionSegment(session, timestamp) {
     else updateTcpPresentation(robot);
     if (segment.type === 'HOME' && linearProgress >= 1) syncWorkOriginOutputStates();
     appendTcpPathPoint(robot);
-    return rapidMoveEnabled
-        ? Boolean(segment.rapidMove.completed && !rapidMoveSettling)
-        : elapsed >= segment.duration;
+    return completed;
 }
 
 function updateMotionSessions(timestamp) {
@@ -51261,6 +51382,7 @@ function updateMotionSessions(timestamp) {
                         renderNeeded = setRobotInterferenceWaiting(session, true) || renderNeeded;
                         break;
                     }
+                    if (session.waitingForInterference) session.nextSegmentStartAt = timestamp;
                     renderNeeded = setRobotInterferenceWaiting(session, false) || renderNeeded;
                     session.segment = createMotionSegment(session, session.nextSegmentStartAt);
                     renderNeeded = true;
@@ -51379,6 +51501,9 @@ function getModelTransparencyForObject(object, model) {
 
 function isModelOutlineSelectionTarget(mesh, model) {
     if (!mesh || !model) return false;
+    if (state.selectedViewPivot.robotLink && model === state.selectedModel) {
+        return mesh === state.selectedViewPivot.robotLink;
+    }
     if (state.modelSelection?.size) {
         for (let current = mesh; current; current = current.parent) {
             if (state.modelSelection.get(current) === model) return true;
@@ -51453,22 +51578,13 @@ function syncModelOutlines() {
                             : index % 3 === 1 ? positions.getY(Math.floor(index / 3)) : positions.getZ(Math.floor(index / 3))
                     )) : positions.array;
                 const edgeGeometry = new THREE.BufferGeometry();
-                const isRobot = Boolean(model.userData.manifest);
-                const excludedIndexRanges = isRobot && mesh.userData.robotLogoMaterialIndex === 1
-                    ? mesh.geometry.groups.filter(group => group.materialIndex === 1) : [];
-                const excludedBounds = buildRobotLogoOutlineBounds(packedPositions, mesh.geometry.index?.array, {
-                    faceRanges: excludedIndexRanges,
-                    projection: isRobot ? mesh.userData.robotLogoProjection : null
-                });
-                edgeGeometry.setAttribute('position', new THREE.BufferAttribute(
-                    buildCleanOutlinePositions(packedPositions, mesh.geometry.index?.array, {
-                        thresholdAngle: isRobot ? 55 : 40,
-                        pruneDanglingEdges: isRobot,
-                        excludedIndexRanges,
-                        excludedBounds,
-                        minimumAspectRatio: model.userData.manifest || model.userData.sourceExtension === 'stl' ? 0.01 : 0
-                    }), 3
-                ));
+                const edges = model.userData.manifest
+                    ? buildRobotOutlinePositions(packedPositions, mesh.geometry, mesh.userData)
+                    : buildCleanOutlinePositions(packedPositions, mesh.geometry.index?.array, {
+                        thresholdAngle: 40,
+                        minimumAspectRatio: model.userData.sourceExtension === 'stl' ? 0.01 : 0
+                    });
+                edgeGeometry.setAttribute('position', new THREE.BufferAttribute(edges, 3));
                 const lineMaterial = new THREE.LineBasicMaterial({
                     color: MODEL_DEFAULT_OUTLINE_COLOR,
                     transparent: true,
@@ -51833,6 +51949,7 @@ function deleteSelectedModel({ allowDuringMotion = false } = {}) {
 }
 
 function syncEmptyStateVisibility() {
+    refreshCaptureButton();
     if (!el.emptyState) return;
     const hasTrackedModel = state.models.length > 0;
     const hasSceneModel = state.scene?.children?.some((child) => (
@@ -52481,15 +52598,259 @@ function requestRender() {
     });
 }
 
+function updateMainPixelRatio() {
+    const limited = state.largeModelPerformanceMode || usesSoftwareRasterizer(state.renderer);
+    const native = Math.min(window.devicePixelRatio || 1, limited ? 1 : 2);
+    // Supersample fine lettering and fasteners on standard DPI monitors.
+    // Respect the existing large-assembly and software rendering limits.
+    const area = el.canvasContainer.clientWidth * el.canvasContainer.clientHeight;
+    const ratio = state.highQuality && !limited && area > 0
+        ? Math.max(native, Math.min(1.5, Math.sqrt(4_000_000 / area))) : native;
+    if (state.renderer.getPixelRatio() !== ratio) state.renderer.setPixelRatio(ratio);
+}
+
+function setHighQuality(enabled) {
+    state.highQuality = enabled;
+    updateMainPixelRatio();
+    el.btnHighQuality.classList.toggle('active', enabled);
+    el.btnHighQuality.setAttribute('aria-pressed', String(enabled));
+    if (!enabled) {
+        disposeStudio(state.renderer);
+        state.viewWindow?.cells.forEach(cell => disposeStudio(cell.renderer));
+    } else {
+        for (const model of state.models) {
+            if (model.userData.manifest) loadStudioParts(model).then(() => requestRender());
+        }
+    }
+    requestRender();
+}
+
+function refreshCaptureButton() {
+    el.btnCapture.disabled = !state.models.length || state.sketch.active || el.btnCapture.ariaBusy === 'true';
+}
+
+function selectedCaptureWidth() {
+    return Number(el.viewPresetsPanel.querySelector('input[name="capture-resolution"]:checked').value);
+}
+
+function setupViewCapture() {
+    // Hidden handles must not steal an orbit drag or move the robot.
+    for (const controls of [state.baseJogTransformControls, state.transformControls, state.zeroPointEdit.transformControls]) {
+        const hover = controls.pointerHover.bind(controls);
+        controls.pointerHover = pointer => {
+            if (state.captureBackground && !state.sketch.active) controls.axis = null;
+            else hover(pointer);
+        };
+    }
+    el.btnCapture.addEventListener('click', saveTransparentPng);
+    for (const input of el.viewPresetsPanel.querySelectorAll('input[name="view-background"]')) {
+        let background;
+        if (input.value.startsWith('#')) {
+            background = new THREE.Color(input.value);
+            input.style.setProperty('--swatch', input.value);
+        }
+        input.addEventListener('change', () => {
+            if (!input.checked) return;
+            if (input.value === 'black' && !background) {
+                background = createBackdrop(['#44474b', '#25282c', '#050608']);
+                background.userData.exposureScale = 0.90;
+            }
+            state.captureBackground = background;
+            requestRender();
+        });
+    }
+}
+
+function measureCaptureBounds(renderer, camera, software, size) {
+    // Measure the actual transparent render so cables, tools and nearby models count,
+    // but selection handles, shadows and hidden geometry do not.
+    const scale = 1920 / Math.max(size.x, size.y);
+    const width = Math.max(1, Math.round(size.x * scale));
+    const height = Math.max(1, Math.round(size.y * scale));
+    renderer.setDrawingBufferSize(width, height, 1);
+    drawSimulationFrame(renderer, camera, software, null);
+    const gl = renderer.getContext();
+    const pixels = new Uint8Array(width * height * 4);
+    gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+    let left = width, right = -1, top = height, bottom = -1;
+    for (let y = 0; y < height; y++) {
+        // WebGL rows start at the bottom. Only the outermost alpha pixels matter.
+        const row = (height - 1 - y) * width * 4 + 3;
+        let first = 0, last = width - 1;
+        while (first < width && !pixels[row + 4 * first]) first++;
+        if (first === width) continue;
+        while (last > first && !pixels[row + 4 * last]) last--;
+        left = Math.min(left, first);
+        right = Math.max(right, last);
+        top = Math.min(top, y);
+        bottom = y;
+    }
+    if (right < 0) return null;
+    return { width, height, left, top, spanX: right - left + 1, spanY: bottom - top + 1 };
+}
+
+function captureFraming(size, longEdge, bounds) {
+    if (bounds) {
+        // Re-render at the selected resolution instead of enlarging the measured pixels.
+        const margin = Math.round(longEdge * 0.025);
+        const scale = (longEdge - 2 * margin) / Math.max(bounds.spanX, bounds.spanY);
+        return {
+            width: Math.round(bounds.spanX * scale) + 2 * margin,
+            height: Math.round(bounds.spanY * scale) + 2 * margin,
+            fullWidth: bounds.width * scale, fullHeight: bounds.height * scale,
+            left: margin - Math.round(bounds.left * scale),
+            top: margin - Math.round(bounds.top * scale)
+        };
+    }
+    const shortEdge = longEdge * 9 / 16;
+    const width = size.y > size.x ? shortEdge : longEdge;
+    const height = size.y > size.x ? longEdge : shortEdge;
+    const scale = Math.min(width / size.x, height / size.y);
+    const fullWidth = Math.max(1, Math.round(size.x * scale));
+    const fullHeight = Math.max(1, Math.round(size.y * scale));
+    return { width, height, fullWidth, fullHeight,
+        left: Math.floor((width - fullWidth) / 2), top: Math.floor((height - fullHeight) / 2) };
+}
+
+function renderCaptureCanvas(longEdge, trim) {
+    const { renderer, camera } = state;
+    const software = usesSoftwareRasterizer(renderer);
+    const size = renderer.getSize(new THREE.Vector2());
+    const ratio = renderer.getPixelRatio();
+    try {
+        const bounds = trim && measureCaptureBounds(renderer, camera, software, size);
+        const frame = captureFraming(size, longEdge, bounds);
+        const output = document.createElement('canvas');
+        output.width = frame.width;
+        output.height = frame.height;
+        const ctx = output.getContext('2d');
+        if (!ctx) throw new Error('Capture canvas unavailable');
+
+        // Do not reveal off-screen objects when the margin crosses a viewport edge.
+        const { fullWidth, fullHeight, left, top } = frame;
+        const startX = Math.max(0, left), startY = Math.max(0, top);
+        const endX = Math.min(frame.width, left + Math.round(fullWidth));
+        const endY = Math.min(frame.height, top + Math.round(fullHeight));
+        // Render 4K in four overlapping tiles to limit GPU memory and keep contact AO continuous.
+        const tiled = longEdge > 1920;
+        const view = tiled || bounds ? camera.clone(false) : camera;
+        const pad = tiled && !software ? 64 : 0;
+        const tileWidth = Math.ceil((endX - startX) / (tiled ? 2 : 1));
+        const tileHeight = Math.ceil((endY - startY) / (tiled ? 2 : 1));
+        const bufferWidth = tileWidth + 2 * pad, bufferHeight = tileHeight + 2 * pad;
+        renderer.setDrawingBufferSize(bufferWidth, bufferHeight, 1);
+        for (let y = startY; y < endY; y += tileHeight) {
+            for (let x = startX; x < endX; x += tileWidth) {
+                if (view !== camera) view.setViewOffset(fullWidth, fullHeight, x - left - pad, y - top - pad, bufferWidth, bufferHeight);
+                drawSimulationFrame(renderer, view, software, null);
+                const width = Math.min(tileWidth, endX - x), height = Math.min(tileHeight, endY - y);
+                ctx.drawImage(renderer.domElement, pad, pad, width, height, x, y, width, height);
+            }
+        }
+        return output;
+    } finally {
+        renderer.setDrawingBufferSize(size.x, size.y, ratio);
+        drawSimulationFrame(renderer, camera, software, state.captureBackground);
+    }
+}
+
+async function saveTransparentPng() {
+    el.btnCapture.ariaBusy = 'true';
+    refreshCaptureButton();
+    try {
+        const trim = el.viewPresetsPanel.querySelector('#capture-trim').checked;
+        const output = renderCaptureCanvas(selectedCaptureWidth(), trim);
+        const blob = await new Promise(resolve => output.toBlob(resolve, 'image/png'));
+        if (!blob) throw new Error('PNG encoding failed');
+        const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+        downloadGeneratedModelBlob(blob, `InoRobot-${timestamp}.png`);
+    } catch (error) {
+        console.warn('Could not capture simulation', error);
+        setStatus('PNG 이미지를 저장할 수 없습니다.', '#ef4444');
+    } finally {
+        el.btnCapture.ariaBusy = 'false';
+        refreshCaptureButton();
+    }
+}
+
+function withCaptureBackground(renderer, background, draw) {
+    const { scene, models } = state;
+    const original = scene.background;
+    const exposure = renderer.toneMappingExposure;
+    const clearAlpha = renderer.getClearAlpha();
+    const hidden = [];
+    const highlights = [];
+    const roots = new Set(models);
+    try {
+        scene.background = background;
+        renderer.toneMappingExposure = exposure * (background?.userData?.exposureScale ?? 1);
+        if (background === null) renderer.setClearAlpha(0);
+        // Keep model hierarchies (including attached tools) and lights. The
+        // other scene roots are the grid, labels, guides and edit controls.
+        scene.traverseVisible(object => {
+            const data = object.userData;
+            if ((object.parent === scene && !object.isLight && !roots.has(object))
+                || object.type === 'AxesHelper' || (background === null && data.outlineSource) || data.virtualVisionHelper
+                || data.simulationSnapFaceOverlay || data.collisionDebugMesh) {
+                hidden.push(object);
+                object.visible = false;
+            }
+            // With outlines off, selection is shown by the material itself.
+            if (!state.outlineMode && data.modelPartMaterials) {
+                for (const entry of data.modelPartMaterials) {
+                    const m = entry.material;
+                    if (!entry.emissive || m.emissive?.getHex() !== MODEL_SELECTION_OUTLINE_COLOR) continue;
+                    highlights.push([m, m.emissive, m.emissiveIntensity]);
+                    m.emissive = entry.emissive;
+                    m.emissiveIntensity = entry.emissiveIntensity;
+                }
+            }
+        });
+        draw();
+    } finally {
+        for (const object of hidden) object.visible = true;
+        for (const [m, emissive, intensity] of highlights) {
+            m.emissive = emissive;
+            m.emissiveIntensity = intensity;
+        }
+        scene.background = original;
+        renderer.toneMappingExposure = exposure;
+        if (background === null) renderer.setClearAlpha(clearAlpha);
+    }
+}
+
+function drawSimulationFrame(renderer, camera, software, background) {
+    // undefined keeps the viewer backdrop, null exports an alpha channel.
+    const capture = background !== undefined;
+    function draw() {
+        if (state.highQuality && !state.sketch.active) {
+            try {
+                renderStudio(renderer, state.scene, camera, state.models, software, capture);
+                return;
+            } catch (error) {
+                console.warn('Could not render high quality view', error);
+                setHighQuality(false);
+            }
+        }
+        if (software) renderer.render(state.scene, camera);
+        else renderWithContactAO(renderer, state.scene, camera, state.models);
+    }
+    if (capture) withCaptureBackground(renderer, background, draw);
+    else draw();
+}
+
 function renderSimulationScene(renderer, camera) {
+    const software = usesSoftwareRasterizer(renderer);
+    const draw = () => drawSimulationFrame(renderer, camera, software,
+        state.sketch.active ? undefined : state.captureBackground);
     // CPU rasterizers in VMs can block the transport timer during AO passes.
     // Keep every original mesh, transform and collision shape; omit only the
     // optional lighting post-process and render at the existing reduced DPR.
-    if (usesSoftwareRasterizer(renderer)) {
-        const painted = renderPacedSoftwareFrame(renderer, () => renderer.render(state.scene, camera), undefined, 0);
+    if (software) {
+        const painted = renderPacedSoftwareFrame(renderer, draw, undefined, 0);
         // Also retry an on-demand edit; a skipped final frame must not be lost.
         if (!painted) requestRender();
-    } else renderWithContactAO(renderer, state.scene, camera, state.models);
+    } else draw();
 }
 
 function animate(timestamp = performance.now(), paintTime = timestamp) {
@@ -52565,6 +52926,7 @@ function onResize() {
         state.camera.aspect = w / h;
     }
     state.camera.updateProjectionMatrix();
+    if (state.highQuality) updateMainPixelRatio();
     state.renderer.setSize(w, h);
     [el.modelBrowserPanel, el.jogPanel, el.tcpProfilePanel, el.workObjectPanel, el.virtualControllerPanel, el.collaborationPanel, el.viewPresetsPanel, el.interferenceZonePanel, el.ioSimulatorPanel, el.programPanel, el.tracePanel, el.measurementPanel, el.shapePanel, el.toolLoadInfoPanel, el.workOriginDialog].forEach((panel) => {
         if (panel?.dataset.userResized === 'true') normalizePanelResizeBox(panel, { viewportResize: true });
@@ -52633,17 +52995,16 @@ async function populateModelList() {
             if (m.group) {
                 currentGroup = document.createElement('optgroup');
                 currentGroup.label = m.group;
-                el.modelSelect.appendChild(currentGroup);
             } else {
                 const catalogKey = m.file || `robot:${m.folder}`;
                 state.catalog.set(catalogKey, m);
+                // Saved workspaces can still reference controller FBXs. Only
+                // add a group to the robot picker when it has a selectable robot.
+                if (m.type !== 'articulated-stl') return;
+                if (currentGroup && !currentGroup.parentNode) el.modelSelect.appendChild(currentGroup);
                 const opt = document.createElement('option');
                 opt.value = catalogKey;
-                opt.textContent = currentGroup?.label === 'Controller'
-                    ? m.name.replace('-6-axis-', '-6-Axis-')
-                        .replace('-Highpower', '-HighPower')
-                        .replace('-Highprotection', '-HighProtection')
-                    : m.name;
+                opt.textContent = m.name;
                 (currentGroup || el.modelSelect).appendChild(opt);
             }
         });

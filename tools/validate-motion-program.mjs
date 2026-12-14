@@ -5,7 +5,6 @@ import {
     MOTION_PROJECT_SCHEMA_VERSION,
     S_CURVE_PEAK_VELOCITY,
     S_CURVE_PEAK_ACCELERATION,
-    MOTION_SETTLING_DELAY_SECONDS,
     RAPID_MOVE_ACCELERATION_BOOST,
     MAX_MOVL_SPEED,
     DEFAULT_MOVJ_SPEED,
@@ -73,7 +72,7 @@ const revolute = { definition: { type: 'revolute', maxSpeed: 360, maxAcceleratio
 const prismatic = { definition: { type: 'prismatic', maxSpeed: 1000 } };
 closeTo(S_CURVE_PEAK_VELOCITY, 1.875);
 closeTo(S_CURVE_PEAK_ACCELERATION, 10 / Math.sqrt(3));
-closeTo(MOTION_SETTLING_DELAY_SECONDS, 0.02);
+
 closeTo(calculateMovjDuration([0], [180], [revolute], 100), Math.sqrt(180 * S_CURVE_PEAK_ACCELERATION / 720));
 closeTo(calculateMovjDuration([0], [250], [prismatic], 50), 250 * S_CURVE_PEAK_VELOCITY / 500);
 closeTo(
@@ -2163,8 +2162,9 @@ assert.deepEqual(programControlRows, [
     'const startAt = performance.now() + 40',
     'slerpQuaternion(',
     'sCurveProgress(linearProgress)',
-    'duration: motionDuration + MOTION_SETTLING_DELAY_SECONDS * 1000',
-    ': elapsed >= segment.duration;',
+    'planQueuedMotionStroke(robot, move, speed, null,',
+    'spc25StrokeTiming(segment.stroke.profile.duration,',
+    'sampleOlpStroke(segment.stroke, segment.incoming,',
     "if (step.motion === 'DELAY')",
     "type: 'DELAY'",
     'timerActions,',
@@ -2189,6 +2189,7 @@ assert.deepEqual(programControlRows, [
 assert.ok(!mainSource.includes('updateRobotCollisions'), 'Approximate robot collision checks must remain removed.');
 assert.ok(!mainSource.includes('prepareRobotCollisionParts'), 'Robot links must not create box collision volumes.');
 assert.ok(!mainSource.includes('collisionHelpers'), 'Collision warning boxes must remain removed.');
+assert.doesNotMatch(mainSource, /MOTION_SETTLING_DELAY_SECONDS/, 'Motion steps must use the planner clock without a fixed settling delay.');
 assert.doesNotMatch(motionCoreSource, /SIMULATION_MOTION_DURATION_SCALE|MOVJ_EASING_PEAK_SLOPE/, 'The former fixed motion-time correction must stay removed.');
 // The S-curve is evaluated by the Rust simulation engine.
 assert.match(motionCoreSource, /export function sCurveProgress\(value\) \{\s*return engine\.eased_progress\(/, 'Motion interpolation must use the fifth-order S-curve.');
@@ -2253,7 +2254,11 @@ assert.ok(htmlSource.includes('id="program-toggle-robot-avoidance"')
     && mainSource.includes('poseProbeDepth'),
     'The Program Panel must expose robot interference avoidance and its priority robot.'
 );
-assert.ok(mainSource.includes('BASE_JOG_GIZMO_MESH_THICKNESS = 1.55'), 'Base JOG axis meshes must remain visually thicker than TCP axes.');
+const jogSource = await readFile(new URL('../2_3DSimulation/jog-handles.mjs', import.meta.url), 'utf8');
+assert.ok(mainSource.includes('configureJogHandles(controls, distanceToSegmentSq);')
+    && jogSource.includes('SHAFT_RADIUS = 0.0075 * 1.55')
+    && jogSource.includes('arrowGeometry(axis, curved, SHAFT_RADIUS + BORDER)'),
+    'JOG arrows must share a bordered stroke thicker than the TCP axes.');
 assert.ok(mainSource.includes('TCP_AXES_SCREEN_PIXELS = 40')
     && mainSource.includes('updateCameraScaledTcpAxes();'), 'TCP axes must stay compact at every camera zoom level.');
 assert.ok(mainSource.includes('el.snapMarker.dataset.snapType = snap.type;')
@@ -2262,21 +2267,24 @@ assert.ok(mainSource.includes('function updateSimulationSnapMarkerCameraScale()'
     && mainSource.includes('Math.sqrt(cameraDistance / referenceDistance)')
     && mainSource.includes('SNAP_MARKER_CAMERA_SCALE.min')
     && mainSource.includes('updateSimulationSnapMarkerCameraScale();'), 'Simulation snap symbols must shrink as the camera moves closer.');
-assert.ok(mainSource.includes('BASE_JOG_GIZMO_STROKE_RADIUS = 0.014'), 'Base JOG line handles must use a cross-platform mesh stroke.');
-assert.ok(mainSource.includes('BASE_JOG_GIZMO_ACTIVE_STROKE_RADIUS = 0.022'), 'The selected Base JOG axis must use a thicker active stroke.');
+assert.ok(jogSource.includes('new THREE.CylinderGeometry(width, width, SHAFT_LENGTH')
+    && jogSource.includes('new THREE.TorusGeometry(ARC_RADIUS, width,')
+    && jogSource.includes('drawTip(handle.geometry, base, direction, side, TIP_WIDTH, TIP_LENGTH,'),
+    'JOG must use solid shafts, circular rotation arcs and camera-facing move tips.');
+assert.ok(jogSource.includes('const ARC_SPAN = Math.PI / 2;') && !jogSource.includes('CatmullRomCurve3'),
+    'JOG rotation handles must use quarter circles without spline warping.');
+assert.ok(jogSource.includes('dragging && selected === axis') && jogSource.includes('fill.set(pressed ? idleEdge : idleFill)'),
+    'Only the active JOG axis must grow thicker during a drag.');
 assert.ok(mainSource.includes('BASE_JOG_GIZMO_ACTIVE_COLOR_SCALE = 0.58'), 'The selected Base JOG axis must use a darker active color.');
-assert.ok(mainSource.includes('emphasizeBaseJogTransformControls(controls)'), 'Base JOG controls must apply the emphasized handle treatment.');
-assert.ok(mainSource.includes('function createPolylineCurve(points, closed)'), 'Rotation handles must preserve their source polyline without spline warping.');
-assert.ok(!mainSource.includes('new THREE.CatmullRomCurve3(points'), 'Base JOG rotation strokes must not use spline interpolation.');
-assert.ok(mainSource.includes('configureBaseJogActiveStroke(activeStroke, transformControls)'), 'Base JOG handles must render an active-axis stroke.');
-assert.ok(mainSource.includes('function isNegativeBaseJogArrow(object)'), 'Base JOG controls must identify reverse arrowheads.');
-assert.ok(mainSource.includes('negativeArrowHandles.forEach((arrowHandle) => arrowHandle.removeFromParent())'), 'Base JOG controls must show arrowheads only in positive directions.');
+assert.ok(jogSource.includes('group.remove(handle)') && jogSource.includes('shape.translate(0, SHAFT_LENGTH / 2, 0)')
+    && jogSource.includes('indices.set([position.count, position.count + 1, position.count + 2]'),
+    'Replace the stock cones with one positive move tip.');
 assert.ok(!mainSource.includes('rebaseEquipmentToFloorCenter'), '3D model import must not recenter the source geometry.');
 assert.ok(mainSource.includes("importedModel.userData.sceneModelAnchor = 'source-origin'"), '3D model imports must record source-origin anchoring.');
 assert.ok(mainSource.includes('importedModel.position.set(0, 0, 0)'), '3D model source origin must align with the scene Base origin.');
-assert.ok(mainSource.includes('BASE_JOG_MAX_VISIBLE_LINE_SPAN = 10'), 'Base JOG controls must identify oversized guide lines.');
-assert.ok(mainSource.includes("object.tag === 'helper' || scaledSpan > BASE_JOG_MAX_VISIBLE_LINE_SPAN"), 'Base JOG helper axes must be excluded from visible strokes.');
-assert.ok(mainSource.includes('infiniteGuideHandles.forEach((guideHandle) => guideHandle.removeFromParent())'), 'Base JOG controls must remove infinite drag guides.');
+assert.ok(jogSource.includes('layer.helper[mode].children')
+    && jogSource.includes("if (AXES.includes(guide.name) || guide.name === 'AXIS') guide.removeFromParent()"),
+    'Base JOG must remove infinite helper axes from both layers.');
 assert.match(htmlSource, /style\.css\?v=[^"'\s]+/, 'Stylesheet cache token must load the current simulation styles.');
 assert.match(cssSource, /body\.fullscreen-ui-mode #main-content\s*\{[^}]*top:\s*0[^}]*bottom:\s*0/s, 'Fullscreen UI mode must expand the 3D viewport.');
 assert.doesNotMatch(htmlSource, /id="collision-alert"/);
@@ -2453,8 +2461,9 @@ assert.ok(
     mainSource.includes('playablePlans.forEach(({ robot, steps, reverseRepeat }) => preflightRobotMotion(robot, steps, { reverseRepeat }));'),
     'Starting a reverse-repeat program must retain full timer and kinematics preflight.'
 );
-assert.ok(cssSource.includes('width: min(340px, calc(100% - 32px))'), 'Program Panel compact width must remain 340px.');
-assert.match(cssSource, /\.program-panel\s*\{[^}]*top:\s*0[^}]*left:\s*320px[^}]*transform:\s*none/s, 'Program Panel must initially appear beside the model tree.');
+assert.match(cssSource, /\.program-panel\s*\{[^}]*width:\s*min\(450px,\s*calc\(100% - var\(--program-panel-left\) - 12px\)\)/, 'Program Panel must default to 450px and fit the remaining canvas width.');
+assert.match(cssSource, /\.program-panel\s*\{[^}]*--program-panel-left:\s*320px[^}]*top:\s*0[^}]*left:\s*var\(--program-panel-left\)[^}]*transform:\s*none/, 'Program Panel must initially appear beside the model tree.');
+assert.match(mainSource, /panelId === 'program-panel'\s*\? 'popup=yes,width=450,/, 'The detached Program Panel must open at 450px.');
 assert.ok(htmlSource.includes('id="program-repeat" class="program-repeat-toggle"'), 'Repeat must be an icon toggle button.');
 assert.ok(htmlSource.includes('id="program-repeat-robot" class="program-repeat-toggle"'), 'Current robot repeat must be an icon toggle button.');
 assert.ok(htmlSource.includes('id="program-reverse-repeat" class="program-repeat-toggle"'), 'Reverse repeat must be an icon toggle button.');

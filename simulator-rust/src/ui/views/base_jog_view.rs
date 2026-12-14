@@ -3,9 +3,9 @@ use crate::ui::{tag, text, Node};
 #[rustfmt::skip]
 pub(super) const VIEW: Node = tag("div", &[("id", "base-jog-view"), ("class", "jog-view hidden"), ("role", "tabpanel")], &[
     text("\n                    "),
-    tag("label", &[("class", "jog-frame-setting")], &[
+    tag("div", &[("class", "jog-frame-setting")], &[
         text("\n                        "),
-        tag("span", &[("data-i18n", "legacy.Coordinate system")], &[text("좌표계")]),
+        tag("label", &[("for", "jog-cartesian-frame"), ("data-i18n", "legacy.Coordinate system")], &[text("좌표계")]),
         text("\n                        "),
         tag("select", &[("id", "jog-cartesian-frame"), ("aria-label", "좌표계"), ("data-i18n-aria-label", "legacy.Coordinate system")], &[
             text("\n                            "),
@@ -16,28 +16,14 @@ pub(super) const VIEW: Node = tag("div", &[("id", "base-jog-view"), ("class", "j
             tag("option", &[("value", "wobj"), ("data-i18n-skip", "")], &[text("Wobj")]),
             text("\n                        "),
         ]),
-        text("\n                    "),
+        tag("label", &[("class", "jog-handle-toggle")], &[
+            tag("input", &[("id", "base-gizmo-visible"), ("type", "checkbox"),
+                ("title", "3D 이동·회전 핸들 표시/숨기기"), ("data-i18n-title", "legacy.3D 이동·회전 핸들 표시/숨기기")], &[]),
+            tag("span", &[("data-i18n", "legacy.핸들러 표시")], &[text("핸들러 표시")]),
+        ]),
     ]),
     text("\n                    "),
     tag("p", &[("id", "jog-tool-frame-hint"), ("class", "jog-tool-frame-hint hidden"), ("data-i18n", "legacy.Tool jog offset hint")], &[text("Tool 값은 현재 TCP 기준 상대 이동값입니다.")]),
-    text("\n                    "),
-    tag("div", &[("class", "base-gizmo-mode"), ("role", "group"), ("aria-label", "BASE 3D handle mode")], &[
-        text("\n                        "),
-        tag("button", &[("id", "btn-base-gizmo-translate"), ("type", "button"), ("class", "active"), ("title", "X/Y/Z translate handle")], &[
-            text("\n                            "),
-            tag("i", &[("class", "fa-solid fa-up-down-left-right")], &[]),
-            text(" X · Y · Z\n                        "),
-        ]),
-        text("\n                        "),
-        tag("button", &[("id", "btn-base-gizmo-rotate"), ("type", "button"), ("title", "RX/RY/RZ rotate handle")], &[
-            text("\n                            "),
-            tag("i", &[("class", "fa-solid fa-rotate")], &[]),
-            text(" "),
-            tag("span", &[("id", "base-gizmo-rotate-label")], &[text("RZ · RY · RX")]),
-            text("\n                        "),
-        ]),
-        text("\n                    "),
-    ]),
     text("\n                    "),
     tag("div", &[("class", "base-step-settings")], &[
         text("\n                        "),

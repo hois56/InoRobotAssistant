@@ -1,5 +1,46 @@
 import { test, expect } from '@playwright/test';
 
+test('Wobj 0 controls the base axes independently of the floor grid', async ({ page }) => {
+  await page.route('**/2_3DSimulation/main.js*', async route => {
+    const response = await route.fetch();
+    await route.fulfill({ response, body: `${await response.text()}
+window.__baseAxes = { state, serializeWorkspaceSnapshot, applyWorkspaceDisplayState };` });
+  });
+  await page.goto('/2_3DSimulation/index.html');
+  await page.waitForFunction(() => window.__baseAxes?.state.workspaceRecovery.ready);
+  await page.locator('#model-select').selectOption('robot:IR-S7-60Z20');
+  await page.waitForFunction(() => window.__baseAxes.state.activeArticulatedModel?.userData.tcpFrame);
+  await page.locator('[data-panel-toggle="workobject-panel"]').click();
+
+  const grid = page.locator('#btn-toggle-grid');
+  const axes = page.locator('#workobject-visible');
+  const readVisibility = () => page.evaluate(() => {
+    const { state } = window.__baseAxes;
+    return { grid: state.grid.visible, axes: state.baseAxes.visible,
+      labels: state.labels.every(label => label.visible === state.grid.visible) };
+  });
+
+  await expect(axes).toBeChecked();
+  await grid.click();
+  expect(await readVisibility()).toEqual({ grid: false, axes: true, labels: true });
+  await axes.uncheck();
+  await grid.click();
+  expect(await readVisibility()).toEqual({ grid: true, axes: false, labels: true });
+  const display = await page.evaluate(() => window.__baseAxes.serializeWorkspaceSnapshot().display);
+  expect(display.baseAxesVisible).toBe(false);
+
+  await axes.check();
+  expect(await readVisibility()).toEqual({ grid: true, axes: true, labels: true });
+  await page.evaluate(display => window.__baseAxes.applyWorkspaceDisplayState({ display }), display);
+  await expect(axes).not.toBeChecked();
+  expect(await readVisibility()).toEqual({ grid: true, axes: false, labels: true });
+
+  await page.evaluate(() => window.__baseAxes.applyWorkspaceDisplayState({ display: { gridVisible: false } }));
+  await expect(axes).toBeChecked();
+  expect(await readVisibility()).toEqual({ grid: false, axes: true, labels: true });
+  await expect(page.locator('[data-workobject-pose="x"]')).toBeDisabled();
+});
+
 test('TCP axes can stay hidden through robot loading, controller feedback and workspace restore', async ({ page }) => {
   test.setTimeout(120_000);
   const errors = [];

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
+import { measureScaraToolSeat } from '../../2_3DSimulation/collision-policy-core.mjs';
 import { RAPID_MOVE_DEFAULTS } from '../../2_3DSimulation/motion-program-core.mjs';
 
 const threeSource = readFileSync(new URL('../../3_ToolSelector/vendor/three/three.module.js', import.meta.url), 'utf8');
@@ -63,7 +64,7 @@ function stlGeometry(folder, mesh) {
 
 async function fixture(folder = 'IR-R7H-90') {
   const definition = { ...catalog.find(model => model.folder === folder), smoothNormalsAngle: undefined };
-  const context = vm.createContext({ THREE, performance, RAPID_MOVE_DEFAULTS,
+  const context = vm.createContext({ THREE, performance, measureScaraToolSeat, RAPID_MOVE_DEFAULTS,
     ROBOT_LOGO_FACES: {}, ROBOT_LOGO_PROJECTIONS: {}, createRobotLogoIndex: () => null,
     WOBJ_WORLD_INDEX: 0, TCP_PROFILE_COUNT: 1, TCP_AXES_LOCAL_SIZE: 100, TCP_AXES_SCREEN_PIXELS: 80,
     loadSTL: async url => ({ geometry: stlGeometry(folder, url.split('/').at(-1)) }),

@@ -126,7 +126,7 @@ body :is(input, select, textarea) { accent-color: var(--accent); }
 .numeric-position-editor, .jog-mode-tabs { background: var(--inset); }
 .model-transform-panel { border-color: var(--border); }
 .numeric-position-grid label, .base-jog-value input, .base-step-settings input, .jog-frame-setting select { background: #fff; }
-.jog-mode-btn.active:not(:disabled), .base-gizmo-mode button.active, .transform-mode-buttons button.active {
+.jog-mode-btn.active:not(:disabled), .transform-mode-buttons button.active {
     color: #fff;
     background: var(--accent);
     border-color: var(--accent);

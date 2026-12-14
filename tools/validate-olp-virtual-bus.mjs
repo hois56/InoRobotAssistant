@@ -6,6 +6,8 @@ import { createServer } from 'node:net';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
+import { resolveRapidDynamicsModel } from '../2_3DSimulation/robot-rapid-dynamics.mjs';
+import { motionPolicy, projectMotionSource } from '../2_3DSimulation/spc25-motion.mjs';
 
 const toolsDirectory = dirname(fileURLToPath(import.meta.url));
 const repositoryRoot = resolve(toolsDirectory, '..');
@@ -180,7 +182,9 @@ const startSource = sourceBetween(
         connectOlpVirtualBus: (...args) => { connectCalls.push(args); },
         // Later runtime options and per-robot controller memory.
         olpProjectMemoryBanks: new Map(),
-        hasRapidDynamicsModel: () => false,
+        resolveRapidDynamicsModel,
+        motionPolicy,
+        projectMotionSource,
         getRobotRapidMoveOptions: () => ({}),
         readOlpTorqueFeedback: () => 0,
         getRobotOlpSocketService: () => null,

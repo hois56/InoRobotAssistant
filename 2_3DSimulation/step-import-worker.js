@@ -159,7 +159,7 @@ function prepareMergedStepImport(fileBuffer) {
     const decoder = new TextDecoder();
     const products = new Map(), formations = new Map(), definitions = new Map(), occurrences = [];
     const edits = [];
-    let start = 0, quote = 0, comment = false;
+    let start = 0, quote = 0, comment = false, hasOverridingStyles = false;
     const trivia = (position, end) => {
         while (position < end) {
             if (source[position] <= 32) { position += 1; continue; }
@@ -188,6 +188,7 @@ function prepareMergedStepImport(fileBuffer) {
         const typeStart = position;
         while (source[position] >= 65 && source[position] <= 90 || source[position] === 95) position += 1;
         const type = decoder.decode(source.subarray(typeStart, position));
+        if (type === 'OVER_RIDING_STYLED_ITEM') { hasOverridingStyles = true; return; }
         const count = type === 'PRODUCT' || type === 'NEXT_ASSEMBLY_USAGE_OCCURRENCE' ? 3
             : type === 'PRODUCT_DEFINITION' || type.startsWith('PRODUCT_DEFINITION_FORMATION') ? 2 : 0;
         if (!count) return;
@@ -256,7 +257,7 @@ function prepareMergedStepImport(fileBuffer) {
         result.set(edit.replacement, targetOffset); targetOffset += edit.replacement.length; sourceOffset = edit.end;
     }
     result.set(source.subarray(sourceOffset), targetOffset);
-    return { fileBuffer: result.buffer, mergedTags: tags };
+    return { fileBuffer: result.buffer, mergedTags: tags, hasMergedFaceStyles: hasOverridingStyles && tags.size > 0 };
 }
 
 function packAtomicMergedStep(entries, partMeta) {
@@ -916,7 +917,7 @@ function getXcafRootDeflections(kernel, document, ratio) {
     return deflections;
 }
 
-async function parseLargeStepFile(message, requestId) {
+async function parseLargeStepFile(message, requestId, preparedStep = null) {
     const startedAt = performance.now();
     const kernel = await ensureLargeOcctKernel();
     const timings = { engineInitMs: performance.now() - startedAt, preparingMs: 0, readingMs: 0, tessellationMs: 0, packingMs: 0 };
@@ -927,7 +928,7 @@ async function parseLargeStepFile(message, requestId) {
     let sourceBuffer = null;
     try {
         self.postMessage({ type: 'progress', requestId, phase: 'reading' });
-        const prepared = measureStepPhase(timings, 'preparingMs', () => prepareMergedStepImport(message.fileBuffer));
+        const prepared = preparedStep ?? measureStepPhase(timings, 'preparingMs', () => prepareMergedStepImport(message.fileBuffer));
         sourceBuffer = prepared.fileBuffer;
         prepared.fileBuffer = null;
         // Keep the original transferred buffer. Decoding a large STEP file to
@@ -995,7 +996,7 @@ async function parseLargeStepFile(message, requestId) {
                     kernel.release(part.shapeHandle);
                 }
             }
-            self.postMessage({ type: 'done', requestId, rootName: message.fileName || 'STEP Assembly',
+            self.postMessage({ type: 'done', requestId, engine: message.engine, rootName: message.fileName || 'STEP Assembly',
                 meshCount, partCount: parts.length, failedPartCount: 0, segmented: true,
                 timings: { ...timings, totalMs: performance.now() - startedAt } });
             completed = true;
@@ -1030,6 +1031,7 @@ async function parseLargeStepFile(message, requestId) {
         self.postMessage({
             type: 'done',
             requestId,
+            engine: message.engine,
             rootName: message.fileName || 'STEP Assembly',
             meshCount,
             timings: { ...timings, totalMs: performance.now() - startedAt }
@@ -1088,17 +1090,24 @@ async function handleStepImportMessage(event) {
             await parseLargeStepFile(message, requestId);
             return;
         }
-        const occt = await ensureOcctImporter();
         if (message.type === 'init') {
+            await ensureOcctImporter();
             self.postMessage({ type: 'ready' });
             return;
         }
         if (message.type !== 'parse') return;
 
-        self.postMessage({ type: 'progress', requestId, phase: 'tessellating' });
         const tessellationStartedAt = performance.now();
         const prepared = prepareMergedStepImport(message.fileBuffer);
         message.fileBuffer = null;
+        // Standard OCCT reads a CAD_Lightweight merged compound, but can lose its face override styles.
+        // Reuse the tagged bytes with XCAF so those styles and the single merged part both survive.
+        if (prepared.hasMergedFaceStyles) {
+            await parseLargeStepFile({ ...message, engine: 'xcaf' }, requestId, prepared);
+            return;
+        }
+        const occt = await ensureOcctImporter();
+        self.postMessage({ type: 'progress', requestId, phase: 'tessellating' });
         const result = occt.ReadStepFile(new Uint8Array(prepared.fileBuffer), message.parameters || null);
         prepared.fileBuffer = null;
         const tessellationMs = performance.now() - tessellationStartedAt;

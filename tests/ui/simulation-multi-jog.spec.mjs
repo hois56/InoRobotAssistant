@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { readFileSync } from 'node:fs';
 
 async function setup(page, models = ['IR-S7-60Z20', 'IR-S4-40Z15', 'IR-S7-60Z20']) {
     await page.route('**/2_3DSimulation/main.js*', async route => {
@@ -392,11 +393,12 @@ test('마주 보는 6축 로봇의 회전 버튼과 숫자·3D 회전도 같은 
     await fillNumber(page.locator('#tcp-ry'), ry + 1); await page.locator('#tcp-ry').press('Tab');
     await compareDeltas(before, await worldPoses(page));
 
-    await page.locator('#btn-base-gizmo-rotate').click();
     before = await worldPoses(page);
     await page.evaluate(() => {
         const a = window.__multiJog;
-        a.setBaseJogGizmoEnabled(true); a.beginBaseJogGizmoDrag();
+        a.setBaseJogGizmoEnabled(true);
+        a.state.baseJogTransformControls.setMode('rotate');
+        a.beginBaseJogGizmoDrag();
         a.state.baseJogGizmoTarget.quaternion.setFromAxisAngle(new a.THREE.Vector3(1, 0, 0), Math.PI / 180);
         a.applyBaseJogGizmoTarget(); a.endBaseJogGizmoDrag();
     });
@@ -424,6 +426,17 @@ test('JOG 위치·회전 제목은 언어와 BASE·Wobj 전환 및 이동 후에
         await page.locator('#inorobot-language-select').selectOption(locale);
         const cartesian = { ko: '직교', en: 'Cartesian', 'zh-CN': '直角坐标', vi: 'Đề-các', tr: 'Kartezyen', ru: 'Декартовы' };
         await expect(page.locator('#btn-jog-base-mode')).toHaveText(cartesian[locale]);
+        const labels = JSON.parse(readFileSync(new URL(`../../Language/${locale}/robot-3d-viewer.json`, import.meta.url))).legacy;
+        const pivot = page.locator('#btn-selected-view-pivot');
+        const enabled = await pivot.getAttribute('aria-pressed') === 'true';
+        await expect(pivot).toHaveAttribute('data-simulation-tooltip',
+            labels[enabled ? '선택 모델 중심 회전 끄기 (Space)' : '선택 모델 중심 회전 켜기 (Space)']);
+        await pivot.click();
+        await expect(pivot).toHaveAttribute('aria-label',
+            labels[enabled ? '선택 모델 중심 회전 켜기 (Space)' : '선택 모델 중심 회전 끄기 (Space)']);
+        await expect(page.locator('.jog-handle-toggle')).toHaveText(labels['핸들러 표시']);
+        await expect(page.locator('#base-gizmo-visible')).toHaveAttribute('title',
+            labels['3D 이동·회전 핸들 표시/숨기기']);
         await expect(page.locator('#jog-cartesian-frame option')).toHaveText([base, 'Tool', 'Wobj']);
         await expect(titles.nth(0)).toHaveText(`${position} ${base}`);
         await expect(titles.nth(1)).toHaveText(`${rotation} ${base}`);

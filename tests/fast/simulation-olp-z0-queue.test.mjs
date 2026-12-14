@@ -83,6 +83,40 @@ test('read ahead is enabled only by the adapter; physical movements remain seria
     assert.equal(f.runtime.stopMoveQueue, null);
 });
 
+test('a default PTP adapter can queue Z0 without a RapidMove instruction and respects explicit OFF', async () => {
+    const f = fixture([move(1), move(2), 'RapidMove(PTP,OFF);', move(3)], {rapidLine: false});
+    f.runtime.motionSettings.rapidMove = null;
+    const command = f.runtime.parseMotion(move(1));
+    assert.equal(f.runtime.isStopMoveQueueCommand(command), false);
+    f.runtime.adapter.defaultRapidPtp = true;
+    assert.equal(f.runtime.isStopMoveQueueCommand(command), true);
+    const running = f.runtime.run();
+    await finishMoves(f, 3, running);
+    assert.ok(f.calls[0].timing);
+    assert.equal(f.calls[1].timing, f.calls[0].timing);
+    assert.equal(f.calls[2].timing, undefined);
+    assert.equal(f.calls[2].options.rapidMove.ptp, false);
+    assert.equal(f.maxActive, 1);
+});
+
+test('linear Z0 links only compatible admitted points, stopping at a joint move or CP mode', async () => {
+    const line = i => move(i).replace('MovJ', 'MovL');
+    const f = fixture([line(1), line(2), move(3), 'RapidMove(CP,ON);', line(4)], { rapidLine: false });
+    assert.equal(f.runtime.isStopMoveQueueCommand(f.runtime.parseMotion(line(1))), false);
+    f.runtime.adapter.queueJerkTransitions = true;
+    const running = f.runtime.run();
+    await until(() => f.runtime.pendingMotions.size === 2);
+    const first = f.calls[0].options.motionQueueEntry;
+    assert.equal(first.next.command.pointExpression, 'P[2]');
+    assert.equal(first.next.options.tool, 1);
+    assert.equal(first.next.next, null);
+    await finishMoves(f, 4, running);
+    assert.equal(first.next, f.calls[1].options.motionQueueEntry);
+    assert.notEqual(f.calls[1].timing, f.calls[2].timing);
+    assert.equal(f.calls[3].options.motionQueueEntry, undefined);
+    assert.equal(f.maxActive, 1);
+});
+
 test('implementation backpressure keeps at most three outstanding movements', async () => {
     const f = fixture([1, 2, 3, 4, 5].map(index => move(index)));
     const running = f.runtime.run();

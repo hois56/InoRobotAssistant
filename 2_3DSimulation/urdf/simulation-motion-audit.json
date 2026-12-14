@@ -2171,13 +2171,8 @@
     },
     {
       "folder": "IR-R35-185",
-      "status": "source-selection-required",
-      "sourceId": null,
-      "sourceVariants": [
-        "IR-R35-185S7-B1NH_01740676",
-        "IR-R35-185S7-B1ZD_01740679",
-        "IR-R35-185S7-D1SD_01741293"
-      ],
+      "sourceId": "IR-R35-185S15-H1SD-INT_01741659",
+      "status": "matched",
       "actual": {
         "speed": [
           200,
@@ -2212,20 +2207,55 @@
           "rotationStopDeceleration": 2800
         }
       },
-      "rapidPlanner": "catalog-based estimate until an exact controller variant is selected"
+      "expected": {
+        "speed": [
+          200,
+          180,
+          242,
+          450,
+          336,
+          407
+        ],
+        "acceleration": [
+          350,
+          250,
+          350,
+          1000,
+          1200,
+          1000
+        ],
+        "deceleration": [
+          350,
+          250,
+          350,
+          1000,
+          1200,
+          1000
+        ],
+        "cartesian": {
+          "maxSpeed": 2000,
+          "maxAcceleration": 5000,
+          "maxRotationSpeed": 533.3,
+          "maxRotationAcceleration": 2800,
+          "stopDeceleration": 5000,
+          "rotationStopDeceleration": 2800
+        }
+      },
+      "rapidAccelerationDefaultsControllerUnits": [
+        11000,
+        8000,
+        12000,
+        10000,
+        12000,
+        12000
+      ],
+      "rapidPlanner": "firmware dynamics estimate: stBest defaults, torque/posture/load and instruction percentages",
+      "mismatches": []
     },
     {
       "folder": "IR-R50-250",
-      "status": "source-selection-required",
-      "sourceId": null,
-      "sourceVariants": [
-        "IR-R50-250S7-E1N_01740564",
-        "IR-R50-250S7-E1N_01740675",
-        "IR-R50-250S7-E1ZN_01740600",
-        "IR-R50-250S7-E1ZN_01740674",
-        "IR-R50-250S7-E1ZY_01741085",
-        "IR-R50-250S7-F1S_01741336"
-      ],
+      "sourceId": "IR-R50-250S7-H1N-TP-INT_01741577",
+      "status": "matched",
       "actual": {
         "speed": [
           175,
@@ -2260,7 +2290,50 @@
           "rotationStopDeceleration": 2800
         }
       },
-      "rapidPlanner": "catalog-based estimate until an exact controller variant is selected"
+      "expected": {
+        "speed": [
+          175,
+          150,
+          175,
+          250,
+          250,
+          355
+        ],
+        "acceleration": [
+          300,
+          235,
+          300,
+          450,
+          750,
+          750
+        ],
+        "deceleration": [
+          300,
+          235,
+          300,
+          450,
+          750,
+          750
+        ],
+        "cartesian": {
+          "maxSpeed": 2000,
+          "maxAcceleration": 5000,
+          "maxRotationSpeed": 533.3,
+          "maxRotationAcceleration": 2800,
+          "stopDeceleration": 5000,
+          "rotationStopDeceleration": 2800
+        }
+      },
+      "rapidAccelerationDefaultsControllerUnits": [
+        1600,
+        1600,
+        3000,
+        6000,
+        6000,
+        6000
+      ],
+      "rapidPlanner": "firmware dynamics estimate: stBest defaults, torque/posture/load and instruction percentages",
+      "mismatches": []
     }
   ]
 }

@@ -19,6 +19,7 @@ mod planner;
 mod positions;
 mod project_files;
 mod stl;
+mod studio;
 mod trajectory;
 #[cfg(target_arch = "wasm32")]
 mod ui;

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
+import { measureScaraToolSeat } from '../../2_3DSimulation/collision-policy-core.mjs';
 import { RAPID_MOVE_DEFAULTS } from '../../2_3DSimulation/motion-program-core.mjs';
 
 const evidence = JSON.parse(readFileSync(new URL('../fixtures/simulation-arm-load-catalog.json', import.meta.url), 'utf8'));
@@ -162,7 +163,7 @@ const loaderFunctions = [
 async function loadScara(folder) {
   const definition = { ...catalog.find(model => model.folder === folder), smoothNormalsAngle: undefined };
   const runtime = vm.createContext({
-    THREE, performance, RAPID_MOVE_DEFAULTS,
+    THREE, performance, measureScaraToolSeat, RAPID_MOVE_DEFAULTS,
     ROBOT_LOGO_FACES: {}, ROBOT_LOGO_PROJECTIONS: {}, createRobotLogoIndex: () => null,
     WOBJ_WORLD_INDEX: 0, TCP_PROFILE_COUNT: 1, TCP_AXES_LOCAL_SIZE: 100, TCP_AXES_SCREEN_PIXELS: 80,
     loadSTL: async url => ({ geometry: new THREE.BufferGeometry().setAttribute('position',
@@ -185,6 +186,8 @@ for (const folder of ['IR-S4-40Z15', 'IR-TS4-35Z15', 'IR-S60-120Z40']) {
     const mount = model.mounts[0];
     const datum = independentDatum(loadStl(folder, mount.mesh), mount, folder);
     const { runtime, robot } = await loadScara(folder);
+    const expectedStop = { 'IR-S4-40Z15': 26.7, 'IR-TS4-35Z15': 30, 'IR-S60-120Z40': 34 };
+    assert.equal(robot.userData.scaraToolSeat.stop, expectedStop[folder]);
     const load = new THREE.Group();
     assert.equal(runtime.mountArmLoadModelAtJoint(robot, load), true, 'Default SCARA attachment must choose J2');
     const joint = robot.userData.joints[1];

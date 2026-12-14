@@ -1,0 +1,44 @@
+{
+  "source": "InoRobotLab V4R24C4SPC25, IR-R10-140S5-D1NH-INT_01741041. D[0..7] after two iterations, override 100%. Each listed mass gave the same readings.",
+  "loads": [
+    1,
+    6,
+    9
+  ],
+  "cog": [
+    0,
+    0,
+    30
+  ],
+  "inertia": [
+    0.01,
+    0.01,
+    0.01
+  ],
+  "paths": [
+    "short",
+    "wide",
+    "mixed",
+    "vertical"
+  ],
+  "seconds": [
+    0.84,
+    1.638,
+    1.534,
+    1.304,
+    1.14,
+    2.454,
+    2.334,
+    2.182
+  ],
+  "files": {
+    "Data/BreakPoints.jsn": "{\r\n  \"ProgramsCount\": 0,\r\n  \"ProgramsBreaks\": []\r\n}",
+    "Data/JP.pts": "ProgramInfo\r\n    Version = \"S4.24\"\r\n    VRC = \"V4R24\"\r\n    Time = \"2026-12-13 오후 11:38:05\"\r\n    RobotName = \"IR-R10-140S5-D1NH-INT_01741041\"\r\nEndProgramInfo\r\nJP[0] = 0.000000, 0.000000, 0.000000, 0.000000, -90.000000, 0.000000, 0.000000, 0.000000; 0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000;\r\n",
+    "Data/Labels.jsn": "{\r\n  \"InputBitLabels\": {\r\n    \"nNumberOfLabels\": 0,\r\n    \"LabelsArray\": []\r\n  },\r\n  \"InputByteLabels\": {\r\n    \"nNumberOfLabels\": 0,\r\n    \"LabelsArray\": []\r\n  },\r\n  \"InputWordLabels\": {\r\n    \"nNumberOfLabels\": 0,\r\n    \"LabelsArray\": []\r\n  },\r\n  \"OutputBitLabels\": {\r\n    \"nNumberOfLabels\": 0,\r\n    \"LabelsArray\": []\r\n  },\r\n  \"OutputByteLabels\": {\r\n    \"nNumberOfLabels\": 0,\r\n    \"LabelsArray\": []\r\n  },\r\n  \"OutputWordLabels\": {\r\n    \"nNumberOfLabels\": 0,\r\n    \"LabelsArray\": []\r\n  },\r\n  \"AdLabels\": {\r\n    \"nNumberOfLabels\": 0,\r\n    \"LabelsArray\": []\r\n  },\r\n  \"DaLabels\": {\r\n    \"nNumberOfLabels\": 0,\r\n    \"LabelsArray\": []\r\n  },\r\n  \"BVarLabels\": {\r\n    \"nNumberOfLabels\": 0,\r\n    \"LabelsArray\": []\r\n  },\r\n  \"RVarLabels\": {\r\n    \"nNumberOfLabels\": 0,\r\n    \"LabelsArray\": []\r\n  },\r\n  \"DVarLabels\": {\r\n    \"nNumberOfLabels\": 0,\r\n    \"LabelsArray\": []\r\n  }\r\n}",
+    "Data/P.pts": "ProgramInfo\r\n    Version = \"S4.24\"\r\n    VRC = \"V4R24\"\r\n    Time = \"2026-12-13 오후 11:52:38\"\r\n    RobotName = \"IR-R10-140S5-D1NH-INT_01741041\"\r\nEndProgramInfo\r\nP[0] = 800.000000, -30.000000, 1050.000000, 0.000000, 0.000000, 180.000000; 0, 0, 0, 1;0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000;\r\nP[1] = 800.000000, 30.000000, 1050.000000, 0.000000, 0.000000, 180.000000; 0, 0, 0, 1;0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000;\r\nP[2] = 800.000000, 50.000000, 1050.000000, 0.000000, 0.000000, 180.000000; 0, 0, 0, 1;0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000;\r\nP[3] = 800.000000, -50.000000, 1050.000000, 0.000000, 0.000000, 180.000000; 0, 0, 0, 1;0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000;\r\nP[4] = 820.000000, -420.000000, 950.000000, 0.000000, 0.000000, 180.000000; 0, 0, 0, 1;0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000;\r\nP[5] = 820.000000, 420.000000, 950.000000, 0.000000, 0.000000, 180.000000; 0, 0, 0, 1;0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000;\r\nP[6] = 820.000000, 480.000000, 950.000000, 0.000000, 0.000000, 180.000000; 0, 0, 0, 1;0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000;\r\nP[7] = 820.000000, -480.000000, 950.000000, 0.000000, 0.000000, 180.000000; 0, 0, 0, 1;0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000;\r\nP[8] = 760.000000, -170.000000, 900.000000, 0.000000, 0.000000, 180.000000; 0, 0, 0, 1;0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000;\r\nP[9] = 785.000000, -150.000000, 920.000000, 0.000000, 0.000000, 180.000000; 0, 0, 0, 1;0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000;\r\nP[10] = 1030.000000, 210.000000, 1020.000000, 0.000000, 0.000000, 180.000000; 0, 0, 0, 1;0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000;\r\nP[11] = 870.000000, 230.000000, 810.000000, 0.000000, 0.000000, 180.000000; 0, 0, 0, 1;0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000;\r\nP[12] = 850.000000, 35.000000, 730.000000, 0.000000, 0.000000, 180.000000; 0, 0, 0, 1;0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000;\r\nP[13] = 850.000000, 35.000000, 790.000000, 0.000000, 0.000000, 180.000000; 0, 0, 0, 1;0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000;\r\nP[14] = 850.000000, 35.000000, 1170.000000, 0.000000, 0.000000, 180.000000; 0, 0, 0, 1;0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000;\r\nP[15] = 850.000000, 35.000000, 1080.000000, 0.000000, 0.000000, 180.000000; 0, 0, 0, 1;0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000;\r\n",
+    "Data/RobPointMappingFile.dat": "FileInfo\r\n    FileType=\"PosMappingFile\"\r\n    Version=\"1.0\"\r\n    SystemVersion=\"V4R24\"\r\n    RobotName=\"IR-R10-140S5-D1NH-INT_01741041\"\r\n    Time=\"2026-12-13 23:36:20.470\"\r\n    CheckCode=\"558447AB\"\r\nEndFileInfo\r\n0-P.pts\r\n",
+    "Data/UserDefineWarning.jsn": "{\r\n  \"Warings\": [\r\n    \"\",\r\n    \"\",\r\n    \"\",\r\n    \"\",\r\n    \"\",\r\n    \"\",\r\n    \"\",\r\n    \"\",\r\n    \"\",\r\n    \"\",\r\n    \"\",\r\n    \"\",\r\n    \"\",\r\n    \"\",\r\n    \"\",\r\n    \"\"\r\n  ]\r\n}",
+    "main.pro": "ProgramInfo\r\n    Version = \"S4.24\"\r\n    VRC = \"V4R24\"\r\n    Time = \"2026-12-13 오후 11:37:39\"\r\n    RobotName = \"IR-R10-140S5-D1NH-INT_01741041\"\r\nEndProgramInfo\r\nStart;\r\n    int i;\r\n    For i=0,i < 2,Step[1]\r\n        TimeStart(0);\r\n        Movj P[0],V[100],Z[0],Tool[1],Wobj[0];\r\n        Movj P[1],V[100],Z[0],Tool[1],Wobj[0];\r\n        Movj P[2],V[100],Z[0],Tool[1],Wobj[0];\r\n        Movj P[3],V[100],Z[0],Tool[1],Wobj[0];\r\n        TimeOut(0,D[0]);\r\n    EndFor;\r\n    For i=0,i < 2,Step[1]\r\n        TimeStart(0);\r\n        Movj P[4],V[100],Z[0],Tool[1],Wobj[0];\r\n        Movj P[5],V[100],Z[0],Tool[1],Wobj[0];\r\n        Movj P[6],V[100],Z[0],Tool[1],Wobj[0];\r\n        Movj P[7],V[100],Z[0],Tool[1],Wobj[0];\r\n        TimeOut(0,D[1]);\r\n    EndFor;\r\n    For i=0,i < 2,Step[1]\r\n        TimeStart(0);\r\n        Movj P[8],V[100],Z[0],Tool[1],Wobj[0];\r\n        Movj P[9],V[100],Z[0],Tool[1],Wobj[0];\r\n        Movj P[10],V[100],Z[0],Tool[1],Wobj[0];\r\n        Movj P[11],V[100],Z[0],Tool[1],Wobj[0];\r\n        TimeOut(0,D[2]);\r\n    EndFor;\r\n    For i=0,i < 2,Step[1]\r\n        TimeStart(0);\r\n        Movj P[12],V[100],Z[0],Tool[1],Wobj[0];\r\n        Movj P[13],V[100],Z[0],Tool[1],Wobj[0];\r\n        Movj P[14],V[100],Z[0],Tool[1],Wobj[0];\r\n        Movj P[15],V[100],Z[0],Tool[1],Wobj[0];\r\n        TimeOut(0,D[3]);\r\n    EndFor;\r\n    For i=0,i < 2,Step[1]\r\n        TimeStart(0);\r\n        Movl P[0],V[100],Z[0],Tool[1],Wobj[0];\r\n        Movl P[1],V[100],Z[0],Tool[1],Wobj[0];\r\n        Movl P[2],V[100],Z[0],Tool[1],Wobj[0];\r\n        Movl P[3],V[100],Z[0],Tool[1],Wobj[0];\r\n        TimeOut(0,D[4]);\r\n    EndFor;\r\n    For i=0,i < 2,Step[1]\r\n        TimeStart(0);\r\n        Movl P[4],V[100],Z[0],Tool[1],Wobj[0];\r\n        Movl P[5],V[100],Z[0],Tool[1],Wobj[0];\r\n        Movl P[6],V[100],Z[0],Tool[1],Wobj[0];\r\n        Movl P[7],V[100],Z[0],Tool[1],Wobj[0];\r\n        TimeOut(0,D[5]);\r\n    EndFor;\r\n    For i=0,i < 2,Step[1]\r\n        TimeStart(0);\r\n        Movl P[8],V[100],Z[0],Tool[1],Wobj[0];\r\n        Movl P[9],V[100],Z[0],Tool[1],Wobj[0];\r\n        Movl P[10],V[100],Z[0],Tool[1],Wobj[0];\r\n        Movl P[11],V[100],Z[0],Tool[1],Wobj[0];\r\n        TimeOut(0,D[6]);\r\n    EndFor;\r\n    For i=0,i < 2,Step[1]\r\n        TimeStart(0);\r\n        Movl P[12],V[100],Z[0],Tool[1],Wobj[0];\r\n        Movl P[13],V[100],Z[0],Tool[1],Wobj[0];\r\n        Movl P[14],V[100],Z[0],Tool[1],Wobj[0];\r\n        Movl P[15],V[100],Z[0],Tool[1],Wobj[0];\r\n        TimeOut(0,D[7]);\r\n    EndFor;\r\n    Print D[0];\r\n    Print D[1];\r\n    Print D[2];\r\n    Print D[3];\r\n    Print D[4];\r\n    Print D[5];\r\n    Print D[6];\r\n    Print D[7];\r\nEnd;\r\n",
+    "R10_140.prj": "{\r\n  \"FileType\": \"RobotProjectConfigFile\",\r\n  \"Company\": \"Inovance\",\r\n  \"MajorVersion\": 2,\r\n  \"MinorVersion\": 1,\r\n  \"IsMainActive\": true,\r\n  \"MultiTaskCount\": 0,\r\n  \"MultiTaskInfos\": [],\r\n  \"ProgramFilesCount\": 1,\r\n  \"ProgramFiles\": [\r\n    \"main.pro\"\r\n  ],\r\n  \"RobPointFilesCount\": 1,\r\n  \"RobPointFiles\": [\r\n    \"P.pts\"\r\n  ]\r\n}"
+  }
+}

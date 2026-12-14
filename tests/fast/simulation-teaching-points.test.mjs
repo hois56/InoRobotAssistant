@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import { isMotionPointMotion } from '../../2_3DSimulation/motion-program-core.mjs';
 import { collectTeachingPoints, normalizeTeachingPointSettings, formatTeachingPointLabel } from '../../2_3DSimulation/teaching-point-core.mjs';
 
 test('티칭 마커는 이동 포인트만 수집하고 잘못된 좌표를 원점으로 바꾸지 않는다', () => {
@@ -55,11 +56,13 @@ test('OLP 포인트는 로봇·파일·심볼·번호별로 구분하고 원본�
     assert.deepEqual(normalizeTeachingPointSettings(), { enabled: true, labels: true, xray: true, labelMode: 'id' });
 });
 
-test('티칭 표시 기본값은 모두 켜고 저장된 끄기 설정은 유지한다', () => {
+test('구버전 티칭 표시 설정은 가려진 위치를 항상 표시하고 텍스트만 숨긴다', () => {
     const defaults = { enabled: true, labels: true, xray: true, labelMode: 'id' };
     for (const value of [undefined, null, {}]) assert.deepEqual(normalizeTeachingPointSettings(value), defaults);
     assert.deepEqual(normalizeTeachingPointSettings({ enabled: false, labels: false, xray: false }),
-        { enabled: false, labels: false, xray: false, labelMode: 'id' });
+        { enabled: false, labels: false, xray: true, labelMode: 'none' });
+    assert.deepEqual(normalizeTeachingPointSettings({ xray: false }), defaults);
+    assert.equal(normalizeTeachingPointSettings({ labels: false, labelMode: 'both' }).labelMode, 'none');
 });
 
 test('OLP 기본 이름 P0·LP0·JP0는 라벨로 중복 표시하지 않는다', () => {
@@ -75,12 +78,14 @@ test('OLP 기본 이름 P0·LP0·JP0는 라벨로 중복 표시하지 않는다'
     assert.equal(records[0].name, 'P0');
 });
 
-test('포인트 표시 방식은 ID만·라벨명만·둘 다를 구분하고 저장한다', () => {
+test('포인트 표시 방식은 ID만·라벨명만·둘 다·표시 안 함을 구분하고 저장한다', () => {
     const point = { name: 'P[0]', label: '픽업 위치' };
     assert.equal(formatTeachingPointLabel(point, 'id'), 'P[0]');
     assert.equal(formatTeachingPointLabel(point, 'label'), '픽업 위치');
     assert.equal(formatTeachingPointLabel(point, 'both'), 'P[0] · 픽업 위치');
-    for (const labelMode of ['id', 'label', 'both']) {
+    assert.equal(formatTeachingPointLabel(point, 'none'), '');
+    for (const labelMode of ['id', 'label', 'both', 'none']) {
+        assert.equal(normalizeTeachingPointSettings({ labelMode }).labels, labelMode !== 'none');
         assert.equal(normalizeTeachingPointSettings({ labelMode }).labelMode, labelMode);
     }
     assert.equal(normalizeTeachingPointSettings({ labelMode: 'invalid' }).labelMode, 'id');
@@ -89,14 +94,18 @@ test('포인트 표시 방식은 ID만·라벨명만·둘 다를 구분하고 �
 
 test('겹친 포인트의 연속 클릭은 다음 렌더링 전에도 각각 선택한다', () => {
     const source = fs.readFileSync(new URL('../../2_3DSimulation/main.js', import.meta.url), 'utf8');
-    const points = ['first', 'second'].map(key => ({ key, source: 'motion', record: { id: key } }));
-    const program = { selectedStepId: 'first' };
+    const steps = ['first', 'second'].map((id, pointIndex) => ({ id, pointIndex, motion: 'MOVJ' }));
+    const points = steps.map(step => ({ key: step.id, source: 'motion', record: { ...step, id: `stored-${step.id}` } }));
+    const program = { steps, selectedStepId: 'first' };
     const context = vm.createContext({
         state: { teachingPoints: { enabled: true, scene: { points, selectedKey: 'first' } } },
         getTeachingPointContext: () => ({ program }),
+        isMotionPointMotion,
         selectTeachingPoint: key => { program.selectedStepId = key; }
     });
-    vm.runInContext(source.match(/function pickTeachingPoint\([^]*?\n\}/)[0], context);
+    for (const name of ['findSelectedTeachingPointIndex', 'pickTeachingPoint']) {
+        vm.runInContext(source.match(new RegExp(`function ${name}\\([^]*?\\n\\}`))[0], context);
+    }
     context.pickTeachingPoint({}, ['first', 'second']);
     assert.equal(program.selectedStepId, 'second');
     context.pickTeachingPoint({}, ['first', 'second']);

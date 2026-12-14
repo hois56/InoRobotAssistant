@@ -3,7 +3,7 @@ import { test, expect } from '@playwright/test';
 async function setup(page, model) {
   await page.route('**/2_3DSimulation/main.js*', async route => {
     const response = await route.fetch();
-    await route.fulfill({ response, body: await response.text() + '\nwindow.__programJog = { state, setJointAngle, captureCurrentTcpTarget, captureRobotMotionStep, ensureMotionProgram, createMotionSegment, advanceMotionSegment, finishRobotMotionSession, getCurrentTcpPoseBase, animateOlpJointMove };' });
+    await route.fulfill({ response, body: await response.text() + '\nwindow.__programJog = { state, setJointAngle, captureCurrentTcpTarget, captureRobotMotionStep, ensureMotionProgram, createMotionSegment, advanceMotionSegment, finishRobotMotionSession, getCurrentTcpPoseBase, animateOlpJointMove, createRapidMoveState, getRobotRapidMoveOptions };' });
   });
   await page.goto('/2_3DSimulation/index.html');
   await page.waitForFunction(() => window.__programJog);
@@ -66,10 +66,19 @@ test('OLP 이동을 취소한 뒤 좌표 입력 JOG는 정지한 위치의 다�
     const a = window.__programJog, robot = a.state.models.find(m => m.userData.tcpFrame);
     const angles = robot.userData.joints.map(joint => joint.angle); angles[0] += 30;
     const runtime = { cancelled: false };
+    // Sample the middle of the planned move before a slow display frame can
+    // carry this short SCARA stroke all the way to its endpoint.
+    const start = robot.userData.joints.map(joint => joint.angle);
+    const plan = a.createRapidMoveState(start, angles, robot.userData.joints, 50, a.getRobotRapidMoveOptions(robot));
     try {
-      await a.animateOlpJointMove(robot, angles, 50, { runtime, onProgress: ({ progress }) => { if (progress > 0.1) runtime.cancelled = true; } });
+      await a.animateOlpJointMove(robot, angles, 50, {
+        runtime, motionOptions: {motionQueueTiming: {nextStartAt: performance.now() - plan.durationSeconds * 500}},
+        onProgress: ({ progress }) => { if (progress > 0.1 && progress < 1) runtime.cancelled = true; }
+      });
       throw new Error('이동 취소가 재현되지 않았습니다.');
     } catch (error) { if (error.message !== 'OLP stopped') throw error; }
+    const stopped = robot.userData.joints[0].angle;
+    if (!(stopped > start[0] && stopped < angles[0])) throw new Error('이동 중간에 정지하지 않았습니다.');
   });
   const before = await pose(page);
   await page.locator('#tcp-z').focus();

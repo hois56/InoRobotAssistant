@@ -192,11 +192,11 @@ test('빈 공간·숨긴 모델·스케치의 휠 동작을 유지하고 표면 
     return { emptyDistance, hiddenDistance, surfaceCameraY, disabledCameraY,
       sketchZoom: state.camera.zoom, sketchTargetShift: state.controls.target.distanceTo(sketchTarget) };
   });
-  expect(result.emptyDistance).toBeCloseTo(9.6, 6);
-  expect(result.hiddenDistance).toBeCloseTo(result.emptyDistance - 0.4, 6);
+  expect(result.emptyDistance).toBeCloseTo(9.4, 6);
+  expect(result.hiddenDistance).toBeCloseTo(result.emptyDistance - 0.6, 6);
   expect(result.surfaceCameraY).toBeCloseTo(99.8, 5);
   expect(result.disabledCameraY).toBe(result.surfaceCameraY);
-  expect(result.sketchZoom).toBeCloseTo(1 / 0.95, 6);
+  expect(result.sketchZoom).toBeCloseTo(1 / 0.95 ** 1.5, 6);
   expect(result.sketchTargetShift).toBe(0);
 });
 
@@ -301,8 +301,8 @@ for (const selectedPivot of [false, true]) {
       wheel(-100, false);
       return { fineStep, returnError, normalStep: state.camera.position.distanceTo(initial), speed: state.controls.zoomSpeed };
     }, selectedPivot);
-    expect(result.fineStep).toBeCloseTo(0.04, 6);
-    expect(result.normalStep).toBeCloseTo(0.4, 6);
+    expect(result.fineStep).toBeCloseTo(0.06, 6);
+    expect(result.normalStep).toBeCloseTo(0.6, 6);
     expect(result.returnError).toBeLessThan(1e-6);
     expect(result.speed).toBe(1);
   });
@@ -326,7 +326,7 @@ for (const selectedPivot of [false, true]) {
       for (let i = 0; i < 20; i++) wheel(100);
       return { steps, position: state.camera.position.toArray() };
     }, selectedPivot);
-    result.steps.forEach(step => expect(step).toBeCloseTo(0.4, 6));
+    result.steps.forEach(step => expect(step).toBeCloseTo(0.6, 6));
     expect(result.position[1]).toBeCloseTo(-10, 6);
   });
   test(`선택 중심 OFF는 기존 중심, ON은 커서 표면 기준으로 확대한다 (${selectedPivot})`, async ({ page }) => {
@@ -359,7 +359,7 @@ for (const selectedPivot of [false, true]) {
         projected: new THREE.Vector3(25, 100, 0).project(state.camera).toArray(),
         contract: !state.controls.zoomToCursor && state.controls.zoomSpeed === 1 && state.controls.mouseButtons.RIGHT === THREE.MOUSE.PAN };
     });
-    expect(result.cameraY).toBeCloseTo(-6.8, 5);
+    expect(result.cameraY).toBeCloseTo(-5.2, 5);
     // Native mouse coordinates are rounded to pixels by Chromium.
     if (selectedPivot) expect(Math.abs(result.projected[0] - point.projected[0]) * point.width / 2).toBeLessThan(1);
     expect(Math.abs(result.projected[1] - point.projected[1]) * point.height / 2).toBeLessThan(1);

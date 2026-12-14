@@ -86,12 +86,13 @@ function drawFrame(context, image, elapsed = null) {
 async function exportEdit(source, cuts, progress, signal) {
     const reader = await openFrameReader(source, signal);
     try {
-        const { width, height } = recordingSize(source.height);
+        // The simulation reader fixes its resolution when Save is clicked. Imported files keep their source height.
+        const { width, height } = source.createReader ? reader : recordingSize(source.height);
         const canvas = document.createElement('canvas');
         canvas.width = width;
         canvas.height = height;
         const context = canvas.getContext('2d', { alpha: false });
-        const config = source.createReader ? source.config : await selectFormat(width, height);
+        const config = await selectFormat(width, height);
         return await encodeVideo({ width, height, config, count: cuts.length, progress, signal,
             async draw(frame) {
                 drawFrame(context, await reader.frame(cuts.sourceFrame(frame)), cuts.elapsed(frame));

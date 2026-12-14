@@ -21,7 +21,7 @@ def catalog_sources():
     # Read the existing explicit model-to-firmware mapping, not a family-name
     # guess. Families without an INT default export each actual source variant.
     code = """import {pathToFileURL} from 'node:url';
-const {RAPID_MODEL_DATA:d}=await import(pathToFileURL(process.argv[1]));
+const {SPC25_MODEL_DATA:d}=await import(pathToFileURL(process.argv[1]));
 console.log(JSON.stringify(Object.values(d.models).flatMap(m=>(m.defaultVariantId
 ?[m.defaultVariantId]:m.variantIds).map(id=>({id,folder:m.catalogFolder,
 robotType:m.robotType,kinematicVariant:m.kinematicVariant,axisCount:m.axisCount,

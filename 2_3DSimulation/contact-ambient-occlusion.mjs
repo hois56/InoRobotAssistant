@@ -26,7 +26,19 @@ function attachMaterial(material) {
         shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>
 uniform sampler2D contactAoMap;
 uniform vec2 contactAoViewport;
-uniform float contactAoEnabled;`).replace('#include <opaque_fragment>', `
+uniform float contactAoEnabled;`);
+        if (material.isShadowMaterial) {
+            // Only add opacity near actual contact. The grid and backdrop
+            // remain visible everywhere else on the transparent catcher.
+            shader.fragmentShader = shader.fragmentShader.replace('#include <tonemapping_fragment>', `
+if (contactAoEnabled > 0.5) {
+    float ao = texture2D(contactAoMap, gl_FragCoord.xy / contactAoViewport).r;
+    gl_FragColor.a = 1.0 - (1.0 - gl_FragColor.a) * ao;
+}
+#include <tonemapping_fragment>`);
+            return;
+        }
+        shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
 #ifdef OPAQUE
 if (contactAoEnabled > 0.5) {
     outgoingLight *= texture2D(contactAoMap, gl_FragCoord.xy / contactAoViewport).r;
@@ -55,6 +67,13 @@ uniform sampler2D surfaceNormal;
 uniform mat4 inverseProjection;
 uniform vec2 resolution;
 uniform float radius;
+// Both passes read single-level targets. Use an explicit level on WebGL2
+// so conditional sample loops do not need implicit derivatives on D3D11.
+#if __VERSION__ >= 300
+#define readSurface(tex, coord) textureLod(tex, coord, 0.0)
+#else
+#define readSurface(tex, coord) texture2D(tex, coord)
+#endif
 vec3 viewPosition(vec2 uv, float depth) {
     vec4 p = inverseProjection * vec4(uv * 2.0 - 1.0, depth * 2.0 - 1.0, 1.0);
     return p.xyz / p.w;
@@ -78,7 +97,7 @@ class ContactAmbientOcclusion {
             inverseProjection: { value: new THREE.Matrix4() },
             projectionScale: { value: 1 }, perspective: { value: 1 },
             resolution: { value: new THREE.Vector2() }, radius: { value: 35 },
-            aoMap: { value: this.raw.texture }
+            aoMap: { value: this.raw.texture }, minAmbient: { value: 0.75 }
         };
         this.aoMaterial = new THREE.ShaderMaterial({
             uniforms: this.passUniforms, vertexShader, depthTest: false, depthWrite: false,
@@ -86,6 +105,7 @@ class ContactAmbientOcclusion {
             fragmentShader: `${reconstruction}
 uniform float projectionScale;
 uniform float perspective;
+uniform float minAmbient;
 void main() {
     float depth = texture2D(surfaceDepth, vUv).r;
     if (depth >= 1.0 || texture2D(surfaceNormal, vUv).a < 0.5) { gl_FragColor = vec4(1.0); return; }
@@ -98,14 +118,14 @@ void main() {
         vec2 offset = vec2(cos(angle), sin(angle)) * sqrt((float(i) + 0.5) / 16.0) * pixels / resolution;
         vec2 uv = vUv + offset;
         if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)))) continue;
-        float sampleDepth = texture2D(surfaceDepth, uv).r;
-        if (sampleDepth >= 1.0 || texture2D(surfaceNormal, uv).a < 0.5) continue;
+        float sampleDepth = readSurface(surfaceDepth, uv).r;
+        if (sampleDepth >= 1.0 || readSurface(surfaceNormal, uv).a < 0.5) continue;
         vec3 delta = viewPosition(uv, sampleDepth) - center;
         float distanceToSurface = length(delta);
         float alignment = max(dot(normal, delta / max(distanceToSurface, 0.001)) - 0.12, 0.0);
         occlusion += alignment * (1.0 - smoothstep(radius * 0.15, radius, distanceToSurface));
     }
-    float ao = max(0.75, 1.0 - occlusion * 2.8 / 16.0);
+    float ao = max(minAmbient, 1.0 - occlusion * 2.8 / 16.0);
     gl_FragColor = vec4(vec3(ao), 1.0);
 }`
         });
@@ -124,10 +144,10 @@ void main() {
     for (int i = 0; i < 8; i++) {
         float angle = float(i) * 0.78539816;
         vec2 uv = vUv + vec2(cos(angle), sin(angle)) * 1.5 / resolution;
-        float d = texture2D(surfaceDepth, uv).r;
-        vec3 n = texture2D(surfaceNormal, uv).xyz * 2.0 - 1.0;
+        float d = readSurface(surfaceDepth, uv).r;
+        vec3 n = readSurface(surfaceNormal, uv).xyz * 2.0 - 1.0;
         if (d < 1.0 && dot(normal, n) > 0.85 && abs(viewPosition(uv, d).z - center.z) < radius * 0.2) {
-            total += texture2D(aoMap, uv).r;
+            total += readSurface(aoMap, uv).r;
             weight += 1.0;
         }
     }
@@ -140,7 +160,7 @@ void main() {
         this.passCamera = new THREE.Camera();
     }
 
-    prepare(scene, camera, models) {
+    prepare(scene, camera, models, ground) {
         const { renderer } = this;
         if (!this.depthCamera || this.depthCamera.type !== camera.type) this.depthCamera = camera.clone(false);
         else this.depthCamera.copy(camera, false);
@@ -150,7 +170,9 @@ void main() {
         this.depthCamera.near = Math.min(camera.far * 0.5, Math.max(camera.near, 5));
         this.depthCamera.updateProjectionMatrix();
         renderer.getDrawingBufferSize(this.size);
-        const scale = Math.min(0.65, 1024 / Math.max(this.size.x, this.size.y));
+        const longest = Math.max(this.size.x, this.size.y);
+        const scale = ground ? Math.min(1, 1920 / longest) : Math.min(0.65, 1024 / longest);
+        this.passUniforms.minAmbient.value = ground ? 0.45 : 0.75;
         const width = Math.max(1, Math.round(this.size.x * scale));
         const height = Math.max(1, Math.round(this.size.y * scale));
         if (this.normal.width !== width || this.normal.height !== height) {
@@ -165,6 +187,10 @@ void main() {
             materials.forEach(attachMaterial);
         });
         if (!meshes.size) return false;
+        if (ground?.visible && camera.position.z > ground.position.z) {
+            meshes.add(ground);
+            attachMaterial(ground.material);
+        }
         const hidden = [];
         const original = {
             target: renderer.getRenderTarget(), clear: renderer.getClearColor(new THREE.Color()),
@@ -217,12 +243,12 @@ void main() {
     }
 }
 
-export function renderWithContactAO(renderer, scene, camera, models) {
+export function renderWithContactAO(renderer, scene, camera, models, ground = null) {
     uniforms.contactAoEnabled.value = 0;
     if (models.length && (renderer.capabilities.isWebGL2 || renderer.extensions.has('WEBGL_depth_texture'))) {
         let pipeline = pipelines.get(renderer);
         if (!pipeline) { pipeline = new ContactAmbientOcclusion(renderer); pipelines.set(renderer, pipeline); }
-        uniforms.contactAoEnabled.value = pipeline.prepare(scene, camera, models) ? 1 : 0;
+        uniforms.contactAoEnabled.value = pipeline.prepare(scene, camera, models, ground) ? 1 : 0;
     }
     try { renderer.render(scene, camera); }
     finally { uniforms.contactAoEnabled.value = 0; }

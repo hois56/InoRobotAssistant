@@ -127,6 +127,77 @@ test('OFF에서 휠 확대 후 회전해도 확대된 위치와 중심을 유지
     expect(rotated.radius).toBeCloseTo(zoomed.radius, 5);
 });
 
+for (const { label, steps, offset = 0, selectAt, background } of [
+    { label: '회전 중심 직전', steps: 16 },
+    { label: '회전 중심 통과', steps: 17 },
+    { label: '화면 중앙이 빈 경우', steps: 17, offset: 70 },
+    { label: '부품 사이로 먼 배경이 보이는 경우', steps: 17, offset: 70, background: true },
+    { label: '선택 부품 표면까지 확대', steps: 16, selectAt: 'before' },
+    { label: '확대 직후 Space로 선택 중심 켜기', steps: 16, selectAt: 'after' },
+]) {
+    test(`근접 확대 후 제자리에서 시선만 돌지 않고 모델을 중심으로 회전한다 (${label})`, async ({ page }) => {
+        const errors = await setup(page);
+        if (selectAt) {
+            await page.evaluate(() => {
+                const { state, selectSceneModelPart } = window.__pivotTest;
+                selectSceneModelPart(state.models[0], state.models[0].children[0]);
+            });
+            if (selectAt === 'before') await page.locator('#btn-selected-view-pivot').click();
+        }
+        const start = await page.evaluate(({ steps, offset, selectAt, background }) => {
+            const { state, THREE } = window.__pivotTest;
+            const { camera, controls } = state, canvas = state.renderer.domElement;
+            const rect = canvas.getBoundingClientRect();
+            const x = 500 - offset, y = selectAt === 'before' ? 200 : 0;
+            if (background) {
+                const wall = window.__pivotTest.createPrimitiveShapeRoot('box', { x: 1000, y: 20, z: 500 });
+                wall.position.set(x, 1000, 0);
+                state.scene.add(wall); state.models.push(wall);
+            }
+            camera.position.set(x, y - 1000, 140);
+            controls.target.set(x, y, 140);
+            controls.update();
+            for (let i = 0; i < steps; i++) canvas.dispatchEvent(new WheelEvent('wheel', {
+                clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2,
+                deltaY: -100, bubbles: true, cancelable: true
+            }));
+            // The first box faces the camera at y=160. Its centre is 40 mm farther away.
+            camera.updateMatrixWorld(true);
+            const point = new THREE.Vector3(500, 160, 140).project(camera);
+            return { x: rect.left + rect.width * (1 + point.x) / 2, y: rect.top + rect.height / 2,
+                camera: camera.position.toArray(), quaternion: camera.quaternion.toArray(),
+                focus: [x, selectAt ? 200 : 160, 140] };
+        }, { steps, offset, selectAt, background });
+        if (selectAt === 'after') await page.keyboard.press('Space');
+        if (selectAt) await expect(page.locator('#btn-selected-view-pivot')).toHaveAttribute('aria-pressed', 'true');
+        await page.mouse.move(start.x, start.y);
+        await page.mouse.down();
+        const pressed = await page.evaluate(() => window.__pivotTest.state.camera.position.toArray());
+        await page.mouse.move(start.x + 36, start.y + 12, { steps: 6 });
+        await page.mouse.up();
+        const result = await page.evaluate(start => {
+            const { state, THREE } = window.__pivotTest;
+            const focus = new THREE.Vector3().fromArray(start.focus);
+            return { error: state.controls.target.distanceTo(focus),
+                angle: state.camera.quaternion.angleTo(new THREE.Quaternion().fromArray(start.quaternion)),
+                radius: state.controls.getDistance() };
+        }, start);
+        pressed.forEach((v, i) => expect(v).toBeCloseTo(start.camera[i], 5));
+        expect(result.angle).toBeGreaterThan(0.1);
+        expect(result.error).toBeLessThan(1e-5);
+        expect(result.radius).toBeCloseTo(start.focus[1] - start.camera[1], 5);
+        if (background) {
+            // The new centre still falls in a gap. Starting a second drag in
+            // empty space must not replace the recovered depth with the wall.
+            await page.mouse.move(start.x, start.y - 200); await page.mouse.down();
+            await page.mouse.move(start.x - 30, start.y - 200, { steps: 3 }); await page.mouse.up();
+            const next = await page.evaluate(() => window.__pivotTest.state.controls.target.toArray());
+            next.forEach((v, i) => expect(v).toBeCloseTo(start.focus[i], 5));
+        }
+        expect(errors).toEqual([]);
+    });
+}
+
 test('ON의 실제 회전은 선택 중심을 사용하고 우클릭 팬과 기존 마우스 설정을 유지한다', async ({ page }) => {
     const errors = await setup(page);
     await page.evaluate(() => window.__pivotTest.selectSceneModel(window.__pivotTest.state.models[0]));

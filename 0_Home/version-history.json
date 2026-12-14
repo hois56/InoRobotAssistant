@@ -386,6 +386,20 @@
             "title": "3D Simulation",
             "versions": [
               {
+                "title": "Ver 26.12.12",
+                "items": [
+                  "`[추가]` 고품질 모드를 기본 적용해 로봇과 CAD 모델의 곡면, 재질, 그림자와 부품 디테일을 개선했습니다.",
+                  "`[추가]` 투명 PNG 캡처와 영상 녹화를 FHD 또는 4K로 저장하고 화면 배경을 선택할 수 있습니다.",
+                  "`[개선]` 직교 JOG 핸들의 표시와 조작을 개선해 미세 이동과 회전, 선택 부품 중심의 화면 조작이 쉬워졌습니다.",
+                  "`[개선]` 모델에 가려진 티칭 포인트도 볼 수 있고, 프로그램 패널에서 ID와 라벨 표시를 선택할 수 있습니다.",
+                  "`[수정]` STEP 툴을 불러올 때 원본 색상을 유지하도록 수정했습니다.",
+                  "`[수정]` 확대 상태에서 화면을 회전할 때 카메라가 튀거나, 저장한 뷰로 전환한 뒤 조작이 느려지는 문제를 수정했습니다.",
+                  "`[수정]` 일부 스카라의 배관 부품과 중형 다관절 로봇의 노출 모터 색상을 검은색으로 바로잡았습니다.",
+                  "`[수정]` 툴 장착부와 로봇 베이스의 정상 접촉에 대한 충돌 오탐을 줄이고 경고를 더 쉽게 알아볼 수 있게 했습니다.",
+                  "`[개선]` 시뮬레이션 프로그램의 사이클 타임을 실제 로봇 소프트웨어의 가상 컨트롤러와 같은 수준으로 개선했습니다."
+                ]
+              },
+              {
                 "title": "Ver 26.12.10",
                 "items": [
                   "`[개선]` 웹 가상 비전은 가상 컨트롤러의 최신 관절 위치를 반영해 InoRobotLab 캘리브레이션의 촬영 요청을 처리합니다. 컨트롤러 연결이 끊기면 촬영 연결을 해제합니다."
@@ -2397,6 +2411,20 @@
           {
             "title": "3D Simulation",
             "versions": [
+              {
+                "title": "Ver 26.12.12",
+                "items": [
+                  "`[Added]` High quality mode is now on by default, with smoother surfaces, improved materials and shadows, and clearer part details on robots and CAD models.",
+                  "`[Added]` Save transparent PNG captures and recordings in Full HD or 4K and choose the view background.",
+                  "`[Improved]` Improved Cartesian JOG handles make fine movements, rotations, and navigation around a selected part easier.",
+                  "`[Improved]` Teaching points remain visible behind models, with configurable ID and label display in the program panel.",
+                  "`[Fixed]` Imported STEP tools retain their original colors.",
+                  "`[Fixed]` Fixed camera jumps while orbiting at close range and slow camera controls after switching to a saved view.",
+                  "`[Fixed]` Restored the correct black finish on some SCARA conduit parts and exposed motors on mid-sized articulated robots.",
+                  "`[Fixed]` Reduced false collision warnings from normal contact at tool mounts and robot bases and made warnings easier to see.",
+                  "`[Improved]` Simulation program cycle times now match those of the virtual controller in the actual robot software."
+                ]
+              },
               {
                 "title": "Ver 26.12.10",
                 "items": [
@@ -4410,6 +4438,20 @@
             "title": "3D Simulation",
             "versions": [
               {
+                "title": "Ver 26.12.12",
+                "items": [
+                  "`[新增]` 默认启用高画质模式，改善机器人和 CAD 模型的曲面、材质、阴影和部件细节。",
+                  "`[新增]` 支持以全高清或 4K 保存透明 PNG 截图和录像，并可选择视图背景。",
+                  "`[改进]` 改进直角坐标 JOG 手柄，使微调平移和旋转以及围绕所选部件操作视图更加便捷。",
+                  "`[改进]` 被模型遮挡的示教点也可显示，并可在程序面板中选择显示 ID 和标签。",
+                  "`[修复]` 导入 STEP 工具时保留其原始颜色。",
+                  "`[修复]` 修复近距离旋转视图时相机跳变以及切换到已保存的视图后操作变慢的问题。",
+                  "`[修复]` 将部分 SCARA 机器人的线管部件及中型多关节机器人的外露电机恢复为正确的黑色。",
+                  "`[修复]` 减少工具安装处和机器人底座正常接触时的碰撞误报，并使警告更醒目。",
+                  "`[改进]` 将仿真程序的周期时间优化至与实际机器人软件中的虚拟控制器相当的水平。"
+                ]
+              },
+              {
                 "title": "Ver 26.12.10",
                 "items": [
                   "`[改进]` 网页虚拟视觉使用虚拟控制器的最新关节位置响应 InoRobotLab 标定拍摄请求。控制器断开时会结束拍摄会话。"
@@ -6421,6 +6463,20 @@
           {
             "title": "3D Simulation",
             "versions": [
+              {
+                "title": "Ver 26.12.12",
+                "items": [
+                  "`[Thêm]` Chế độ chất lượng cao được bật mặc định, giúp bề mặt, vật liệu, bóng đổ và chi tiết của robot và mô hình CAD hiển thị rõ hơn.",
+                  "`[Thêm]` Có thể lưu ảnh PNG trong suốt và video ở độ phân giải Full HD hoặc 4K, đồng thời chọn nền hiển thị.",
+                  "`[Cải tiến]` Cải tiến tay điều khiển JOG theo tọa độ Descartes để dễ tinh chỉnh vị trí, góc xoay và xoay góc nhìn quanh bộ phận đã chọn.",
+                  "`[Cải tiến]` Điểm dạy vẫn hiển thị khi bị mô hình che khuất, với tùy chọn hiển thị ID và nhãn trong bảng chương trình.",
+                  "`[Sửa lỗi]` Giữ nguyên màu gốc của công cụ STEP khi nhập.",
+                  "`[Sửa lỗi]` Khắc phục hiện tượng camera nhảy khi xoay ở góc nhìn cận cảnh và thao tác chậm sau khi chuyển sang góc nhìn đã lưu.",
+                  "`[Sửa lỗi]` Khôi phục màu đen chính xác của một số chi tiết ống dẫn trên robot SCARA và động cơ lộ ra trên robot khớp nối cỡ trung.",
+                  "`[Sửa lỗi]` Giảm cảnh báo va chạm nhầm do tiếp xúc bình thường tại vị trí lắp công cụ và đế robot, đồng thời làm nổi bật cảnh báo.",
+                  "`[Cải tiến]` Đã cải thiện thời gian chu kỳ của chương trình mô phỏng để tương đương với bộ điều khiển ảo trong phần mềm robot thực tế."
+                ]
+              },
               {
                 "title": "Ver 26.12.10",
                 "items": [
@@ -8434,6 +8490,20 @@
             "title": "3D Simulation",
             "versions": [
               {
+                "title": "Ver 26.12.12",
+                "items": [
+                  "`[Eklendi]` Varsayılan yüksek kalite modu, robotların ve CAD modellerinin yüzeylerini, malzemelerini, gölgelerini ve parça ayrıntılarını iyileştirir.",
+                  "`[Eklendi]` Şeffaf PNG görüntüleri ve kayıtlar Full HD veya 4K olarak kaydedilebilir ve görünüm arka planı seçilebilir.",
+                  "`[İyileştirildi]` Kartezyen JOG tutamaçları, hassas hareketleri, dönüşleri ve seçili parça etrafında görünümü döndürmeyi kolaylaştırır.",
+                  "`[İyileştirildi]` Öğretme noktaları modelin arkasında da görünür ve program panelinde kimlik ile etiket gösterimi seçilebilir.",
+                  "`[Düzeltildi]` İçe aktarılan STEP takımlarının özgün renkleri korunur.",
+                  "`[Düzeltildi]` Yakın görünümde kameranın sıçraması ve kayıtlı görünüme geçildikten sonra kontrollerin yavaşlaması düzeltildi.",
+                  "`[Düzeltildi]` Bazı SCARA robotların kablo borusu parçaları ve orta boy eklemli robotların açıkta kalan motorları doğru siyah renge döndürüldü.",
+                  "`[Düzeltildi]` Takım bağlantısı ve robot tabanındaki normal temasın yol açtığı yanlış çarpışma uyarıları azaltıldı ve uyarılar daha görünür hale getirildi.",
+                  "`[İyileştirildi]` Simülasyon programının çevrim süresi, gerçek robot yazılımındaki sanal kontrolörle aynı düzeye getirildi."
+                ]
+              },
+              {
                 "title": "Ver 26.12.10",
                 "items": [
                   "`[İyileştirme]` Web sanal görüşü, InoRobotLab kalibrasyon çekim isteklerini sanal kontrolörün en güncel eklem konumlarıyla işler. Kontrolörün bağlantısı kesilirse çekim oturumu kapanır."
@@ -10445,6 +10515,20 @@
           {
             "title": "3D Simulation",
             "versions": [
+              {
+                "title": "Ver 26.12.12",
+                "items": [
+                  "`[Добавлено]` Режим высокого качества включён по умолчанию и улучшает отображение поверхностей, материалов, теней и деталей роботов и моделей САПР.",
+                  "`[Добавлено]` Снимки в PNG с прозрачным фоном и записи можно сохранять в Full HD или 4K, а фон вида можно выбирать.",
+                  "`[Улучшено]` Улучшенные рукоятки декартового JOG упрощают точное перемещение, вращение и управление видом вокруг выбранной детали.",
+                  "`[Улучшено]` Точки обучения видны за моделью, а показ ID и меток настраивается на панели программы.",
+                  "`[Исправлено]` При импорте инструментов STEP сохраняются их исходные цвета.",
+                  "`[Исправлено]` Устранены скачки камеры при вращении вблизи модели и замедление управления после перехода к сохранённому виду.",
+                  "`[Исправлено]` Некоторым деталям кабельных рукавов SCARA и открытым двигателям шарнирных роботов среднего размера возвращён чёрный цвет.",
+                  "`[Исправлено]` Реже появляются ложные предупреждения о столкновении при нормальном контакте в местах крепления инструмента и основания робота, а сами предупреждения стали заметнее.",
+                  "`[Улучшено]` Время цикла программы в симуляторе доведено до уровня виртуального контроллера в программном обеспечении реального робота."
+                ]
+              },
               {
                 "title": "Ver 26.12.10",
                 "items": [

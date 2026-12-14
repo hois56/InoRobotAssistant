@@ -7,6 +7,14 @@ import { ROBOT_LOGO_FACES } from '../../2_3DSimulation/robot-logo-material-core.
 // Width of the black band on P5, excluding the separate rotating P6.
 const wristBandWidths = { 'IR-R4-56': 22, 'IR-R4H-54': 15.5, 'IR-R7H-70': 22, 'IR-R7H-90': 22, 'IR-R10H-120': 14 };
 
+// Connected shells above the motor seats. R16 has an empty lower cradle.
+const motorFaces = {
+    'IR-R10-140': { J1: 20833 + 20913, J3: 6500 },
+    'IR-R16-210': { J3: 41038 - 14 }, // The inlet pass drops 14 zero-area facets at (146, 187, 1283.67).
+    'IR-R25-178': { J1: 8976 + 8976, J3: 8362 },
+    'IR-R35-185': { J1: 4577 + 4447, J3: 4084 }
+};
+
 for (const [folder, mask] of Object.entries(ROBOT_JOINT_ACCENTS)) {
 const stl = readFileSync(new URL(`../../2_3DSimulation/models/${folder}/${mask.mesh || 'P4.stl'}`, import.meta.url));
 let originalArea = 0;
@@ -32,10 +40,19 @@ test(`${folder} 몸체·연결부 색상과 로고가 선택·충돌 후에도 �
         let joint;
         const accented = [];
         const bodyColors = {};
+        const motors = {};
         let wristRingColors;
         robot.traverse(mesh => {
             if (mesh.isMesh && /^(P0|J[1-6])$/.test(mesh.name)) {
                 bodyColors[mesh.name] = (Array.isArray(mesh.material) ? mesh.material[0] : mesh.material).color.getHex();
+                if (mesh.name === 'J1' || mesh.name === 'J3') {
+                    for (const group of mesh.geometry.groups) {
+                        const material = [].concat(mesh.material)[group.materialIndex];
+                        if (material?.color.getHex() === 0x292c2f) {
+                            motors[mesh.name] = (motors[mesh.name] || 0) + group.count / 3;
+                        }
+                    }
+                }
             }
             if (mesh.isMesh && mesh.name === 'J5' && wristBandWidth) {
                 const wrist = new THREE.Mesh(mesh.geometry, mesh.material);
@@ -64,9 +81,10 @@ test(`${folder} 몸체·연결부 색상과 로고가 선택·충돌 후에도 �
         let maxX = -Infinity, boundaryVertices = 0;
         const accentBounds = new THREE.Box3();
         for (let i = accentGroup.start; i < accentGroup.start + accentGroup.count; i++) {
-            maxX = Math.max(maxX, p.getX(i));
-            accentBounds.expandByPoint(new THREE.Vector3().fromBufferAttribute(p, i));
-            if (p.getX(i) === endX) boundaryVertices++;
+            const vertex = geometry.index.getX(i);
+            maxX = Math.max(maxX, p.getX(vertex));
+            accentBounds.expandByPoint(new THREE.Vector3().fromBufferAttribute(p, vertex));
+            if (p.getX(vertex) === endX) boundaryVertices++;
         }
         const materials = api.getCollisionMaterials(joint);
         const before = materials.map(material => material.color.getHex());
@@ -83,19 +101,21 @@ test(`${folder} 몸체·연결부 색상과 로고가 선택·충돌 후에도 �
         state.controls.target.copy(target);
         state.controls.update();
         state.renderer.render(state.scene, state.camera);
-        return { accented, bodyColors, wristRingColors, before, selected, collision, restored, area, maxX, boundaryVertices,
+        return { accented, bodyColors, motors, wristRingColors, before, selected, collision, restored, area, maxX, boundaryVertices,
             accentCount: accentGroup.count };
     }, { ...mask, wristBandWidth: wristBandWidths[folder] });
     expect(result.accented).toEqual([mask.mesh === 'P3.stl' ? 'J3' : 'J4']);
+    expect(result.motors).toEqual(motorFaces[folder] || {});
     expect(result.bodyColors).toEqual({
         P0: 0xd8d7df, J1: 0xd8d7df, J2: 0xd8d7df, J3: 0xd8d7df,
         J4: 0xd8d7df, J5: 0xd8d7df, J6: 0x303030
     });
     if (wristBandWidths[folder]) expect(result.wristRingColors).toEqual([0x303030, 0xd8d7df]);
     // R4H uses a projected logo; its unused material slot keeps the body color.
-    expect(result.before.slice(1)).toEqual([ROBOT_LOGO_FACES[`${folder}/${mask.mesh || 'P4.stl'}`] ? 0x108ccf : 0xd8d7df, 0x009cde]);
+    const logo = ROBOT_LOGO_FACES[`${folder}/${mask.mesh || 'P4.stl'}`] ? 0x108ccf : 0xd8d7df;
+    expect(result.before).toEqual([0xd8d7df, logo, 0x009cde, ...(motorFaces[folder] ? [0x292c2f] : [])]);
     expect(result.selected).toEqual(result.before);
-    expect(result.collision).toEqual([0xef4444, 0xef4444, 0xef4444]);
+    expect(result.collision).toEqual(result.before.map(() => 0xef4444));
     expect(result.restored).toEqual(result.before);
     expect(Math.abs(result.area - originalArea) / originalArea).toBeLessThan(1e-6);
     expect(result.maxX).toBe(mask.endX);

@@ -1,6 +1,6 @@
 # SPC25 펌웨어 대조 결과
 
-범위는 웹 카탈로그의 31개 로봇 계열 전체다. 대응 INT 원본이 있는 29종과 R35/R50의 실제 펌웨어 변형 9종을 합쳐 URDF 38개를 생성했다. R35/R50에는 INT 기본 원본이 없으므로 실제 원본 모델명으로 내보내고, 웹 시뮬레이션에서 임의의 변형을 자동 선택하지 않는다.
+범위는 웹 카탈로그의 31개 로봇 계열 전체다. 대응 INT 원본이 있는 29종과 R35/R50의 실제 펌웨어 변형 9종을 합쳐 URDF 38개를 생성했다. SPC25에 없는 R35/R50 INT 형식은 이 URDF 목록에서 제외했다. 웹 OLP는 두 계열의 기본값으로 R26C2 SPC4의 INT 원본을 사용하며 프로젝트에서 지정한 기존 형식을 우선한다.
 
 원본 대응표는 기존 `rapid-model-data.mjs`의 명시적인 source path를 사용한다. 원본 JSON과 기존 Rapid Move용 동역학 레코드는 변경하지 않았다. 웹 시뮬레이션은 일반 MOVJ의 가감속 지시값·보간식과 원본 미지정 모델의 추정 경로를 수정했다.
 
@@ -74,10 +74,12 @@ SCARA J3는 `2π × 정격 모터 토크 × 감속비 / 리드(m)`의 이상적�
 
 `simulation-motion-audit.json`은 31개 계열의 실제 카탈로그 값과 펌웨어를 구분해 대조한 결과다.
 
-- 원본이 대응되는 29종의 일반 관절 속도·가속도·정지 감속도와 직교 이동 설정은 `stMotion.stPlayback`과 일치한다. SCARA J3만 deg/s 및 deg/s²에서 mm/s 및 mm/s²로 환산한다.
-- Rapid Move 29종의 기준 속도·가속도는 원본의 `stRobotBody.stBest.defaultJointVel/defaultJointAcc`와 일치한다. UI 설정 허용 범위인 `stJointLimit.dMaxAccHigh`를 실제 Rapid Move 가속도로 잘못 해석하면 안 된다.
+R35와 R50의 기본값은 `IR-R35-185S15-H1SD-INT_01741659`와 `IR-R50-250S7-H1N-TP-INT_01741577`이다. `node tools/build-r26-motion-data.mjs <R26C2 SPC4 Standard/Body 경로>`로 두 원본 파일의 SHA-256과 형식, 치수, 축 한계를 확인하고 웹 동역학 데이터와 `firmware-r26-motion.json`을 생성한다. 이어서 `node tools/audit-simulation-motion.mjs`로 29종의 SPC25 원본과 두 종의 R26C2 원본을 대조한다. 제어 주기는 공통 SPC25 엔진의 설정을 유지한다.
+
+- 31종의 일반 관절 속도·가속도·정지 감속도와 직교 이동 설정은 `stMotion.stPlayback`과 일치한다. SCARA J3만 deg/s 및 deg/s²에서 mm/s 및 mm/s²로 환산한다.
+- Rapid Move 31종의 기준 속도·가속도는 원본의 `stRobotBody.stBest.defaultJointVel/defaultJointAcc`와 일치한다. UI 설정 허용 범위인 `stJointLimit.dMaxAccHigh`를 실제 Rapid Move 가속도로 잘못 해석하면 안 된다.
 - Rapid Move의 하중·자세·토크 제한과 명령의 Acc/Dec 비율은 기존 동역학 계산을 통해 적용된다. 이는 전체 제어기 펌웨어와 동등한 구현이나 실기 사이클타임의 보증은 아니다.
-- 원본 미지정 R35/R50과 사용자 모델의 추정 경로는 카탈로그 값 기준이다. 기존 10% 가감속 가산을 제거하고 Acc/Dec 비율을 각각 반영한다.
+- 원본이 없는 사용자 모델의 추정 경로는 카탈로그 값 기준이다. 기존 10% 가감속 가산을 제거하고 Acc/Dec 비율을 각각 반영한다.
 - Rapid Move OFF의 일반 MOVJ는 각 축의 속도·가속도·감속도와 Acc/Dec 지시값으로 시간을 계산하고, 같은 5차 S자 보간식을 OLP와 티칭 재생에 사용한다. OLP만 3차 보간식을 쓰던 불일치를 제거했다.
 - 양수인 1% 미만의 소수 Acc/Dec도 임의로 1%로 올리지 않고 반영하며, 0은 기존처럼 기본값을 사용한다.
 - 대칭 Cartesian 프로파일은 Acc/Dec의 작은 값을 기준으로 보수적으로 처리한다. 두 값을 평균내어 낮은 제한을 넘을 수 있던 동작을 수정했다. 서로 다른 가속·감속 시간을 최적으로 만드는 비대칭 Cartesian 플래너는 이번 구현 범위에 없다.

@@ -98,7 +98,7 @@ pub(super) const VIEW: Node = tag("footer", &[("id", "stats-bar")], &[
             tag("i", &[("class", "fa-solid fa-arrows-rotate")], &[]),
         ]),
         text("\n            "),
-        tag("button", &[("id", "btn-selected-view-pivot"), ("type", "button"), ("title", "선택 모델 중심 회전 켜기"), ("aria-label", "선택 모델 중심 회전 켜기"), ("aria-pressed", "false")], &[
+        tag("button", &[("id", "btn-selected-view-pivot"), ("aria-keyshortcuts", "Space"), ("type", "button"), ("title", "선택 모델 중심 회전 켜기 (Space)"), ("aria-label", "선택 모델 중심 회전 켜기 (Space)"), ("aria-pressed", "false")], &[
             tag("i", &[("class", "fa-solid fa-crosshairs"), ("aria-hidden", "true")], &[]),
         ]),
         text("\n            "),

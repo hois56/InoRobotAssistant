@@ -1,4 +1,4 @@
-use crate::ui::{tag, text, Node};
+use crate::ui::{svg, tag, text, Node};
 
 #[rustfmt::skip]
 pub(super) const VIEW: Node = tag("header", &[("id", "topbar")], &[
@@ -74,6 +74,13 @@ pub(super) const VIEW: Node = tag("header", &[("id", "topbar")], &[
             text("\n                "),
             tag("span", &[("data-i18n", "legacy.전체 화면")], &[text("전체 화면")]),
             text("\n            "),
+        ]),
+        text("\n            "),
+        tag("button", &[("id", "btn-high-quality"), ("class", "ui-btn active"), ("type", "button"), ("title", "고품질 모드"), ("aria-label", "고품질 모드"), ("aria-pressed", "true"), ("data-i18n-title", "legacy.고품질 모드"), ("data-i18n-aria-label", "legacy.고품질 모드")], &[
+            svg("svg", &[("viewBox", "0 0 24 24"), ("width", "16"), ("height", "16"), ("aria-hidden", "true"), ("fill", "currentColor")], &[
+                svg("path", &[("d", "M9 3Q10 12 18 13Q10 14 9 23Q8 14 0 13Q8 12 9 3ZM18 0Q18.7 5.3 24 6Q18.7 6.7 18 12Q17.3 6.7 12 6Q17.3 5.3 18 0ZM19 15L20.2 18L23 19L20.2 20L19 23L17.8 20L15 19L17.8 18Z")], &[]),
+            ]),
+            tag("span", &[("data-i18n", "legacy.고품질")], &[text("고품질")]),
         ]),
         text("\n            "),
         tag("button", &[("id", "btn-test-model"), ("class", "ui-btn"), ("type", "button"), ("title", "테스트용 모델 적용"), ("aria-label", "테스트용 모델 적용")], &[

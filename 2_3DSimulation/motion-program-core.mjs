@@ -1,7 +1,8 @@
 import { normalizeToolLoad } from './tool-data-core.mjs';
 import { planFirmwareSCurve } from './firmware-scurve.mjs?v=20261102-scurve160-1';
 import { buildS7RapidMoveLimits } from './s7-rapid-dynamics.mjs?v=20261102-s7-native-2';
-import { buildRobotRapidMoveLimits, resolveRapidDynamicsModel } from './robot-rapid-dynamics.mjs?v=20261102-models-2';
+import { buildRobotRapidMoveLimits, resolveRapidDynamicsModel } from './robot-rapid-dynamics.mjs?v=20261214-int-1';
+import { planAdaptiveJoint } from './spc25-motion.mjs?v=20261214-zone-2';
 import { normalizeWorkObjects } from './workobject-core.mjs?v=20261031-tool-wobj-1';
 import { VIEW_PRESET_COUNT } from './view-preset-core.mjs';
 import { engine } from './wasm/engine.mjs';
@@ -41,7 +42,6 @@ export const MOVJ_PRISMATIC_RATE = 500;
 export const MOVL_ROTATION_RATE = 90;
 export const S_CURVE_PEAK_VELOCITY = 15 / 8;
 export const S_CURVE_PEAK_ACCELERATION = 10 / Math.sqrt(3);
-export const MOTION_SETTLING_DELAY_SECONDS = 0.02;
 // Unmatched models must stay within the catalog limits; no extra 10% boost.
 export const RAPID_MOVE_ACCELERATION_BOOST = 1;
 export const RAPID_MOVE_DEFAULTS = Object.freeze({
@@ -243,20 +243,27 @@ export function createRapidMoveState(startAngles, targetAngles, joints, speedPer
         };
     }
 
-    // Preserve native path radians and milliseconds through SPrfCalc; its
-    // short-move tolerance depends on units. Unmatched models retain the
-    // existing simulator planner rather than receiving another model's data.
+    // Both the adaptive and fixed-envelope solvers operate in rad and ms.
     const selectedModel = resolveRapidDynamicsModel({...profileOptions, robotType});
     if (selectedModel && startAngles.length === selectedModel.model.axisCount
         && targetAngles.length === selectedModel.model.axisCount) {
         // Retain the validated S7-60 estimator and its supplied VC reference.
         const isS7Reference = selectedModel.sourceModel === 'IR-S7-60Z20S3-C2LH-INT_01741021';
         const buildLimits = isS7Reference ? buildS7RapidMoveLimits : buildRobotRapidMoveLimits;
-        const dynamics = buildLimits({
+        const adaptive = planAdaptiveJoint(selectedModel.model, startAngles, targetAngles, speedPercent, profileOptions);
+        const dynamics = adaptive ? {
+            sourceModel: selectedModel.sourceModel, sourceSha256: selectedModel.model.sourceSha256,
+            scalarPathLengthRad: adaptive.distance, zeroLoadFallback: adaptive.zeroLoadFallback,
+            estimatedMovingPayloadKg: adaptive.estimatedMovingPayloadKg,
+            vMax: adaptive.maxSpeed * 1e3 / adaptive.distance,
+            aMax: adaptive.maxAcc * 1e6 / adaptive.distance,
+            dMax: adaptive.maxDec * 1e6 / adaptive.distance,
+            estimatedDurationSeconds: adaptive.duration / 1000
+        } : buildLimits({
             ...profileOptions, robotType, startJoints: startAngles, endJoints: targetAngles, speedPercent
         });
         const length = dynamics.scalarPathLengthRad;
-        const motionProfile = planFirmwareSCurve({
+        const motionProfile = adaptive ?? planFirmwareSCurve({
             distance: length,
             vMax: dynamics.vMax * length / 1000,
             aMax: dynamics.aMax * length / 1e6,
@@ -544,6 +551,17 @@ export function resolveDirectionalMotionType(motion, direction) {
     return motion;
 }
 
+export function isProgramSpeedValid(motion, speed, maxLinearSpeed = MAX_MOVL_SPEED) {
+    const limit = motion === 'MOVJ' ? 100 : Math.min(maxLinearSpeed, MAX_MOVL_SPEED);
+    return Number.isFinite(speed) && speed >= 1 && speed <= limit;
+}
+
+export function normalizeProgramZone(value) {
+    if (value == null || value === '0' || value === 0) return '0';
+    if (value === 'CP') return 'CP';
+    throw new Error('Program zone must be Z[0] or Z[CP].');
+}
+
 export function resolveMotionSegmentCommand(steps, cursor, direction) {
     const targetStep = Array.isArray(steps) ? steps[cursor] : null;
     if (!targetStep) return null;
@@ -759,7 +777,7 @@ export function cloneMotionProgram(program) {
                 ...(motion === 'DELAY'
                     ? { delaySeconds: Number(step.delaySeconds) }
                     : motion === 'MOVJ' || motion === 'MOVL'
-                        ? { speed: Number(step.speed) }
+                        ? { speed: Number(step.speed), zone: normalizeProgramZone(step.zone) }
                     : motion === 'VIEW'
                             ? { viewSlot, ...(step.viewTransitionSeconds == null ? {} : {
                                 viewTransitionSeconds: normalizeViewTransitionSeconds(step.viewTransitionSeconds)
@@ -897,8 +915,7 @@ function normalizeStep(step, jointCount, index, fallbackPointIndex) {
             throw new Error(`Step ${index + 1} delay is outside the supported seconds range.`);
         }
     } else if (motion === 'MOVJ' || motion === 'MOVL') {
-        const maximumSpeed = motion === 'MOVJ' ? 100 : MAX_MOVL_SPEED;
-        if (!Number.isFinite(speed) || speed < 1 || speed > maximumSpeed) {
+        if (!isProgramSpeedValid(motion, speed)) {
             throw new Error(`Step ${index + 1} speed is outside the ${motion} range.`);
         }
     } else if (motion === 'VIEW' && (!Number.isInteger(viewSlot) || viewSlot < 0 || viewSlot >= VIEW_PRESET_COUNT)) {
@@ -956,7 +973,7 @@ function normalizeStep(step, jointCount, index, fallbackPointIndex) {
         ...(motion === 'DELAY'
             ? { delaySeconds }
             : motion === 'MOVJ' || motion === 'MOVL'
-                ? { speed }
+                ? { speed, zone: normalizeProgramZone(step.zone) }
                 : motion === 'VIEW'
                     ? { viewSlot, ...(step.viewTransitionSeconds == null ? {} : {
                         viewTransitionSeconds: normalizeViewTransitionSeconds(step.viewTransitionSeconds)
@@ -1001,12 +1018,14 @@ export function normalizeMotionProject(input) {
             if (isMotionPointMotion(normalized.motion)) fallbackPointIndex += 1;
             return normalized;
         });
+        const positions = normalizeRegisteredPositions(robot.positions, steps, jointCount);
+        const registered = new Set(positions.map(point => point.pointIndex));
         const stepIds = new Set();
         const pointIndices = new Set();
         steps.forEach((step) => {
             if (stepIds.has(step.id)) throw new Error(`Duplicate step id for ${instanceId}: ${step.id}`);
             stepIds.add(step.id);
-            if (isMotionPointMotion(step.motion)) {
+            if (isMotionPointMotion(step.motion) && !registered.has(step.pointIndex)) {
                 if (pointIndices.has(step.pointIndex)) {
                     throw new Error(`Duplicate point index for ${instanceId}: P[${step.pointIndex}]`);
                 }
@@ -1052,7 +1071,7 @@ export function normalizeMotionProject(input) {
                 ? Math.max(0, Math.min(workObjects.length - 1, Number(robot.activeWorkObjectIndex)))
                 : 0,
             workOrigin,
-            positions: normalizeRegisteredPositions(robot.positions, steps, jointCount),
+            positions,
             steps
         };
     });
@@ -1073,15 +1092,31 @@ export function normalizeMotionProject(input) {
     };
 }
 
+export function copyMotionPointTarget(step, point) {
+    step.pointIndex = point.pointIndex;
+    step.name = formatMotionPointName(point.pointIndex);
+    step.label = point.label;
+    step.joints = [...point.joints];
+    step.tcp = { position: [...point.tcp.position], quaternion: [...point.tcp.quaternion] };
+    step.armParameters = point.armParameters && [...point.armParameters];
+    step.armParametersExplicit = point.armParametersExplicit;
+    step.externalAxes = point.externalAxes && [...point.externalAxes];
+}
+
 export function normalizeRegisteredPositions(input, steps, jointCount) {
     if (input !== undefined && !Array.isArray(input)) throw new Error('Position records must be an array.');
     const positions = (input || []).map((point, index) => normalizeStep(point, jointCount, index, index));
     const ids = new Set(steps.map(step => step.id));
-    const indices = new Set(steps.filter(step => isMotionPointMotion(step.motion)).map(step => step.pointIndex));
+    const registered = new Map();
     for (const point of positions) {
         if (!isMotionPointMotion(point.motion)) throw new Error('Position records must contain motion points.');
-        if (ids.has(point.id) || indices.has(point.pointIndex)) throw new Error('Duplicate position record.');
-        ids.add(point.id); indices.add(point.pointIndex);
+        if (ids.has(point.id) || registered.has(point.pointIndex)) throw new Error('Duplicate position record.');
+        ids.add(point.id);
+        registered.set(point.pointIndex, point);
+    }
+    for (const step of steps) {
+        const point = registered.get(step.pointIndex);
+        if (point && isMotionPointMotion(step.motion)) copyMotionPointTarget(step, point);
     }
     return positions;
 }

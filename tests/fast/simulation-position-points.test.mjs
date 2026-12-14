@@ -22,9 +22,15 @@ test('등록 위치는 동작 없이 로봇별 복사·실행 취소에 보존�
     assert.deepEqual(normalizeRegisteredPositions(undefined, [], 4), []);
 });
 
-test('위치 파일은 동작·위치 사이 중복 번호와 잘못된 좌표·Arm·외부축을 거부한다', () => {
-    assert.equal(normalizeRegisteredPositions([point()], [], 4)[0].pointIndex, 42);
-    assert.throws(() => normalizeRegisteredPositions([point()], [{ ...point(), id: 'step' }], 4), /Duplicate/);
+test('이동 명령은 같은 번호의 등록 위치를 사용하고 중복 위치와 잘못된 좌표·Arm·외부축은 거부한다', () => {
+    const step = { ...point(), id: 'step', motion: 'MOVL', speed: 250, joints: [0, 0, 0, 0] };
+    const [registered] = normalizeRegisteredPositions([point()], [step], 4);
+    assert.equal(registered.pointIndex, 42);
+    assert.equal(step.id, 'step');
+    assert.equal(step.motion, 'MOVL');
+    assert.equal(step.speed, 250);
+    assert.deepEqual(step.joints, registered.joints);
+    assert.notEqual(step.joints, registered.joints);
     assert.throws(() => normalizeRegisteredPositions([point(), { ...point(), id: 'other' }], [], 4), /Duplicate/);
     assert.throws(() => normalizeRegisteredPositions([{ ...point(), joints: [NaN, 0, 0, 0] }], [], 4));
     assert.throws(() => normalizeRegisteredPositions([{ ...point(), armParameters: [0.5, 0, 0, 0] }], [], 4));

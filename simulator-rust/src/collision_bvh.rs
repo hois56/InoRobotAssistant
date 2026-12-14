@@ -513,14 +513,19 @@ struct Mount {
     normal: Vec3,
     constant: f64,
     robot_is_left: bool,
+    allowance: f64,
+    adapter: bool,
 }
 impl Mount {
     fn permits(&self, a: &Tri, b: &Tri) -> bool {
         let (robot, other) = if self.robot_is_left { (a, b) } else { (b, a) };
-        let tolerance = 0.01;
+        let tolerance = self.allowance;
+        let side = |p: Vec3| self.normal[0] * p[0] + self.normal[1] * p[1] + self.normal[2] * p[2] + self.constant;
+        if self.adapter {
+            return robot.iter().all(|&p| side(p).abs() <= tolerance);
+        }
         let (mut min_robot, mut max_other) = (f64::INFINITY, f64::NEG_INFINITY);
         for corner in 0..3 {
-            let side = |p: Vec3| self.normal[0] * p[0] + self.normal[1] * p[1] + self.normal[2] * p[2] + self.constant;
             min_robot = js_min(min_robot, side(robot[corner]));
             max_other = js_max(max_other, side(other[corner]));
         }
@@ -530,6 +535,7 @@ impl Mount {
 
 enum Hit {
     None,
+    MountContact,
     Surface(u32, u32, Vec3),
     Containment(Vec3),
 }
@@ -542,6 +548,7 @@ struct Side<'a> {
 
 // meshPairIntersects up to the containment checks.
 fn surface_hit(a: &Side, b: &Side, epsilon: f64, mount: Option<&Mount>, tests: &mut u64, scratch: &mut [Scratch; 2]) -> Hit {
+    let mut result = Hit::None;
     let [scratch_a, scratch_b] = scratch;
     scratch_a.begin(a.bvh.nodes.len());
     scratch_b.begin(b.bvh.nodes.len());
@@ -561,6 +568,8 @@ fn surface_hit(a: &Side, b: &Side, epsilon: f64, mount: Option<&Mount>, tests: &
                     let world_b = b.bvh.world_triangle(triangle_b as usize, &b.matrix);
                     if intersect(world_a, world_b, epsilon) {
                         if mount.is_some_and(|filter| filter.permits(&world_a, &world_b)) {
+                            // A surface crossing invalidates the single-point containment test.
+                            result = Hit::MountContact;
                             continue;
                         }
                         let point = std::array::from_fn(|axis| (world_a[0][axis] + world_a[1][axis] + world_a[2][axis]) / 3.0);
@@ -578,7 +587,7 @@ fn surface_hit(a: &Side, b: &Side, epsilon: f64, mount: Option<&Mount>, tests: &
             stack.push((node_a.right, id_b));
         }
     }
-    Hit::None
+    result
 }
 
 #[no_mangle]
@@ -631,13 +640,21 @@ fn bounds_at(buffer: &[f64], start: usize) -> Bounds {
 }
 
 /// number_buffer in: matrix A, matrix B, world bounds A, world bounds B,
-/// mount plane (normal xyz, constant). `mount`: 0 none, 1 robot is A, 2 robot is B.
+/// mount plane (normal xyz, constant, allowance in mm, adapter flag).
+/// `mount`: 0 none, 1 carrier is A, 2 carrier is B.
 /// Out (first seven values): kind (0 none, 1 surface, 2 containment),
 /// triangle A, triangle B, point xyz, triangle tests. Returns the kind.
 #[no_mangle]
 pub extern "C" fn collision_pair(handle_a: usize, handle_b: usize, epsilon: f64, mount: u32) -> u32 {
-    let input = with_buffer(|buffer| buffer[..48].to_vec());
-    let filter = (mount != 0).then(|| Mount { normal: [input[44], input[45], input[46]], constant: input[47], robot_is_left: mount == 1 });
+    let input = with_buffer(|buffer| buffer[..buffer.len().min(50)].to_vec());
+    let filter = (mount != 0).then(|| Mount {
+        normal: [input[44], input[45], input[46]],
+        constant: input[47],
+        robot_is_left: mount == 1,
+        // Older cached clients provide only the plane.
+        allowance: input.get(48).copied().unwrap_or(0.01),
+        adapter: input.get(49) == Some(&1.0),
+    });
     let (root_a, root_b) = (bounds_at(&input, 32), bounds_at(&input, 38));
     let mut tests = 0u64;
     let hit = BVHS.with_borrow_mut(|bvhs| {
@@ -676,7 +693,7 @@ pub extern "C" fn collision_pair(handle_a: usize, handle_b: usize, epsilon: f64,
         hit
     });
     let (kind, triangle_a, triangle_b, point) = match hit {
-        Hit::None => (0, 0, 0, [0.0; 3]),
+        Hit::None | Hit::MountContact => (0, 0, 0, [0.0; 3]),
         Hit::Surface(a, b, point) => (1, a, b, point),
         Hit::Containment(point) => (2, 0, 0, point),
     };

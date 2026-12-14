@@ -1,5 +1,15 @@
 import { expect, test } from '@playwright/test';
 
+test('로봇 선택 목록에서 컨트롤러 모델을 제외하고 연결 버튼은 유지한다', async ({ page }) => {
+    await page.goto('/2_3DSimulation/');
+    const picker = page.locator('#model-select');
+    await expect(picker.locator('optgroup[label="SCARA"] option')).toHaveCount(17);
+    await expect(picker.locator('optgroup[label="6-Axis"] option')).toHaveCount(14);
+    await expect(picker.locator('optgroup')).toHaveCount(2);
+    await expect(picker.locator('option[value$=".fbx"]')).toHaveCount(0);
+    await expect(page.locator('[data-panel-toggle="virtual-controller-panel"]')).toBeVisible();
+});
+
 test('상하단 버튼·로봇 모델 선택·상태 문구는 선택 언어의 화면 글꼴을 따른다', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/2_3DSimulation/');

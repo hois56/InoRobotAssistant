@@ -23,7 +23,7 @@ assert.doesNotMatch(html, /id="btn-jog-workobject-mode"/,
 assert.doesNotMatch(main, /state\.jogCoordinateMode === 'workobject'/,
     'JOG pose presentation must remain independent of Wobj coordinates.'
 );
-const setJogMode = main.match(/function setJogMode\([\s\S]*?(?=\r?\nfunction setBaseJogGizmoMode)/)?.[0] || '';
+const setJogMode = main.match(/function setJogMode\([\s\S]*?(?=\r?\nfunction )/)?.[0] || '';
 assert.notEqual(setJogMode, '', 'setJogMode must remain present for coordinate-mode checks.');
 assert.doesNotMatch(setJogMode, /renderJogControls\(/,
     'Changing JOG mode must not recursively re-render the controls.'

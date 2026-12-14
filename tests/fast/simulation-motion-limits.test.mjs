@@ -41,7 +41,7 @@ test('Rapid Move without an exact source respects catalog acceleration and instr
 test('ordinary and Rapid Move data match their respective firmware records for all mapped models', () => {
     const rows = auditSimulationMotion();
     assert.equal(rows.length, 31);
-    assert.equal(rows.filter(row => row.status === 'matched').length, 29);
-    assert.deepEqual(rows.filter(row => row.status === 'source-selection-required').map(row => row.folder), ['IR-R35-185', 'IR-R50-250']);
+    assert.equal(rows.filter(row => row.status === 'matched').length, 31);
+    assert.deepEqual(rows.filter(row => row.status === 'source-selection-required').map(row => row.folder), []);
     assert.deepEqual(rows.filter(row => row.status === 'mismatch'), []);
 });

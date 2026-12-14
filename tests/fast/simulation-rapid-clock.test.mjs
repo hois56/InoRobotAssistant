@@ -42,7 +42,7 @@ function makeSession(override) {
     vm.runInContext(source.slice(start, end), context);
     const segment = {type: 'MOVJ', step: {name: 'Clock regression'}, startAngles, targetAngles,
         startTime: 1000, rapidMove, motionDuration: rapidMove.durationSeconds*1000,
-        duration: rapidMove.durationSeconds*1000+core.MOTION_SETTLING_DELAY_SECONDS*1000};
+        duration: rapidMove.durationSeconds*1000};
     return {advance: context.advanceMotionSegment, session: {robot, segment}, rapidMove};
 }
 
@@ -52,12 +52,10 @@ for (const override of [100, 50]) {
         const {segment} = session;
         // Cross the end by a small amount, as a real display frame normally does.
         const completedAt = segment.startTime + rapidMove.durationSeconds*1000/(override/100) + 2;
-        assert.equal(advance(session, completedAt), false, 'settling starts after completing motion');
+        assert.equal(advance(session, completedAt), true);
         assert.equal(rapidMove.completed, true);
-        const settlingMilliseconds = core.MOTION_SETTLING_DELAY_SECONDS*1000;
         const nextSegmentStart = segment.startTime + segment.duration;
-        assert.ok(Math.abs(nextSegmentStart - (completedAt + settlingMilliseconds)) < 1e-8,
-            `next segment starts at ${nextSegmentStart}; raw completion+settling is ${completedAt + settlingMilliseconds}`);
-        assert.equal(advance(session, completedAt + settlingMilliseconds), true);
+        assert.ok(Math.abs(nextSegmentStart - (completedAt - 2)) < 1e-8,
+            `The next motion should start at the planned boundary, got ${nextSegmentStart}`);
     });
 }

@@ -46,6 +46,11 @@ fn orient(a: Point2, b: Point2, c: Point2) -> f64 {
 }
 
 fn inside(p: Point2, t: &[Point2; 3], eps: f64) -> bool {
+    // A projected point or line has no interior. Its vertices and edges
+    // still participate in the opposite face and edge overlap tests.
+    if orient(t[0], t[1], t[2]).abs() <= eps {
+        return false;
+    }
     let corners = [
         orient(t[0], t[1], p),
         orient(t[1], t[2], p),
@@ -94,8 +99,19 @@ pub(crate) fn intersect(a: Triangle, b: Triangle, eps: f64) -> bool {
         }
     }
     let normal = |t: Triangle| cross(sub(t[1], t[0]), sub(t[2], t[0]));
-    let n = normal(a);
-    if norm(cross(n, normal(b))) > eps || dot(n, sub(b[0], a[0])).abs() > eps * norm(n).max(eps) {
+    // A collapsed CAD facet has no reliable plane. Use the larger face
+    // and verify all three distances before falling back to a 2D test.
+    // Otherwise a separated screw edge can appear coplanar in one order.
+    let (na, nb) = (normal(a), normal(b));
+    let (n, origin, other) = if dot(na, na) >= dot(nb, nb) {
+        (na, a[0], &b)
+    } else {
+        (nb, b[0], &a)
+    };
+    let length = norm(n);
+    if length <= f64::EPSILON
+        || other.iter().any(|&p| dot(n, sub(p, origin)).abs() > eps * length)
+    {
         return false;
     }
     let abs = n.map(f64::abs);

@@ -74,8 +74,10 @@ test('두 연결의 프로젝트 설정을 복원하면 자동 연결 없이 목
     expect(errors).toEqual([]);
 });
 
-test('컨트롤러 구성만 수정해도 자동 저장되고 새로고침 후 연결 없이 복원된다', async ({ page }) => {
+test('로봇이 있는 작업에서 컨트롤러 구성만 수정해도 자동 저장되고 연결 없이 복원된다', async ({ page }) => {
     const { errors, commands } = await setup(page);
+    await page.locator('#model-select').selectOption('robot:IR-R7H-90');
+    await page.waitForFunction(() => window.__controllerConfig.getArticulatedRobots().length === 1);
     await page.locator('#virtual-controller-ip').fill('127.0.0.9');
     await page.locator('#virtual-controller-add').click();
     await page.locator('#virtual-controller-source').selectOption('trace');
@@ -124,6 +126,8 @@ test('연결 설정이 없는 예전 프로젝트에 다른 프로젝트의 구�
 
 test('같은 IP의 저장된 구성 하나를 삭제하고 다시 열어도 남은 구성만 복원한다', async ({ page }) => {
     const { errors } = await setup(page);
+    await page.locator('#model-select').selectOption('robot:IR-R7H-90');
+    await page.waitForFunction(() => window.__controllerConfig.getArticulatedRobots().length === 1);
     await page.locator('#virtual-controller-ip').fill('127.0.0.9');
     await page.locator('#virtual-controller-add').click();
     await page.locator('#virtual-controller-ip').fill('127.0.0.9');

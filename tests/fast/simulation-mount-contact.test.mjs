@@ -55,8 +55,10 @@ test('floor mounting contact and perimeter edges are allowed in either root orde
     const f = baseFixture();
     assert.equal(f.scan().length, 0);
     assert.equal(f.system.checkAll([f.floor, f.robot], options).length, 0);
-    f.floor.position.z = 0.1;
-    assert.ok(f.scan().length > 0, 'Penetration beyond the numerical tolerance must be reported');
+    f.floor.position.z = 1.5;
+    assert.equal(f.scan().length, 0);
+    f.floor.position.z = 2.1;
+    assert.ok(f.scan().length > 0, 'Penetration beyond the installation allowance must be reported');
     f.floor.position.z = 0;
     assert.equal(f.scan().length, 0, 'A cached penetrating hit must clear at the mounting plane');
 });
@@ -77,6 +79,57 @@ test('fixed robot base sides and moving links still collide with the installatio
     assert.equal(f.scan().length, 0);
 });
 
+test('a thin obstacle above the floor is not an installation surface', () => {
+    const f = baseFixture();
+    f.floor.clear();
+    f.floor.add(mesh(4, 4, 1, 10, 0, 1));
+    assert.ok(f.scan().length > 0);
+});
+
+test('SCARA seating depth is limited to the shaft and the host flange in both engines', () => {
+    for (const native of [true, false]) {
+        const { robot, wrist, tool, flange } = fixture();
+        const system = new MeshCollisionSystem({ native });
+        robot.userData.manifest = { robotType: 'scara' };
+        wrist.geometry = new THREE.BoxGeometry(20, 20, 100);
+        wrist.position.z = 50;
+        tool.children[0].geometry = new THREE.BoxGeometry(30, 30, 30);
+        tool.children[0].position.z = 10;
+        flange.rotation.y = Math.PI / 2;
+        const scan = () => system.checkAll([tool, robot], options);
+        assert.equal(scan().length, 0);
+        tool.position.z = 0.5;
+        assert.ok(scan().length > 0);
+        tool.position.z = 0;
+        assert.equal(scan().length, 0);
+        tool.userData.attachmentHost = new THREE.Group();
+        tool.userData.attachmentHost.userData.tcpFrame = {};
+        assert.ok(scan().length > 0);
+    }
+});
+
+test('adapter contact is local to the same mount and clears cached screw hits', () => {
+    for (const native of [true, false]) {
+        const { robot, flange, tool } = fixture();
+        robot.userData.manifest = { robotType: 'scara' };
+        const adapter = new THREE.Group();
+        adapter.userData = { placement: 'tcp', attachmentHost: robot, testModelAssetId: 'scara-adapter' };
+        adapter.add(mesh(8, 8, 8, 0, 0, 5));
+        flange.add(adapter);
+        const system = new MeshCollisionSystem({ native });
+        const scan = () => system.checkAll([adapter, tool], options);
+        assert.ok(scan().length > 0, 'Truly enclosed geometry is reported');
+        adapter.children[0].position.x = 4;
+        assert.equal(scan().length, 0);
+        tool.position.x = 3;
+        assert.ok(scan().length > 0);
+        tool.position.x = 0;
+        assert.equal(scan().length, 0);
+        delete adapter.userData.testModelAssetId;
+        assert.ok(scan().length > 0, 'Independent tools still collide');
+    }
+});
+
 test('ceiling and rotated wall mounting planes follow the hardware transform', () => {
     for (const ceiling of [false, true]) {
         const f = baseFixture(ceiling);
@@ -85,7 +138,9 @@ test('ceiling and rotated wall mounting planes follow the hardware transform', (
         f.robot.position.set(100, 50, 25);
         f.floor.position.copy(f.robot.position);
         assert.equal(f.scan().length, 0);
-        f.floor.position.x += ceiling ? -0.5 : 0.5;
+        f.floor.position.x += ceiling ? -1 : 1;
+        assert.equal(f.scan().length, 0);
+        f.floor.position.x += ceiling ? -2 : 2;
         assert.ok(f.scan().length > 0);
     }
 });
@@ -99,7 +154,11 @@ test('flange mounting contact is allowed but final wrist side interference is re
     assert.ok(f.scan(true).length > 0);
     f.tool.position.set(0, 0, 0);
     assert.equal(f.scan().length, 0, 'Warm cached hits must honor mounting contact');
-    f.tool.position.z = -0.1;
+    f.tool.position.z = -2.1;
+    assert.ok(f.scan().length > 0);
+    f.tool.position.z = -1.5;
+    assert.equal(f.scan().length, 0, 'Warm hit clears inside the installation allowance');
+    f.tool.position.z = -3;
     assert.ok(f.scan().length > 0, 'A flange collar embedded in the wrist is not just face contact');
 });
 
@@ -148,5 +207,7 @@ test('installation bases made from primitive shapes obey the same contact policy
     f.floor.userData.primitiveShape = true;
     assert.equal(f.scan().length, 0);
     f.floor.position.z = 0.2;
+    assert.equal(f.scan().length, 0);
+    f.floor.position.z = 3;
     assert.ok(f.scan().length > 0);
 });

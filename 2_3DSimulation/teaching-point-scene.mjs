@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { formatTeachingPointLabel } from './teaching-point-core.mjs?v=20261023-teaching-labels-2';
+import { formatTeachingPointLabel } from './teaching-point-core.mjs?v=20261214-point-labels-1';
 
 function createTeachingPointLabel(text, color) {
     const canvas = document.createElement('canvas');
@@ -13,7 +13,7 @@ function createTeachingPointLabel(text, color) {
     const texture = new THREE.CanvasTexture(canvas);
     texture.generateMipmaps = false; texture.minFilter = THREE.LinearFilter;
     const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true,
-        depthTest: true, depthWrite: false, toneMapped: false }));
+        depthTest: false, depthWrite: false, toneMapped: false }));
     label.renderOrder = 22;
     label.userData.text = text;
     return label;
@@ -57,14 +57,15 @@ export class TeachingPointScene {
         ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(16, 16, 12, 0, Math.PI * 2); ctx.fill();
         this.texture = new THREE.CanvasTexture(canvas);
         this.material = new THREE.PointsMaterial({ color: 0x38bdf8, size: 10, sizeAttenuation: false,
-            map: this.texture, alphaTest: 0.3, transparent: true, depthWrite: false, toneMapped: false });
+            map: this.texture, alphaTest: 0.3, transparent: true, depthTest: false, depthWrite: false, toneMapped: false });
         this.dots = new THREE.Points(this.geometry, this.material);
         this.dots.frustumCulled = false;
         this.group.add(this.dots);
         this.axes = new THREE.AxesHelper(1);
+        this.axes.material.depthTest = false;
         this.group.add(this.axes);
         this.selection = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.texture,
-            color: 0xfbbf24, depthWrite: false, toneMapped: false }));
+            color: 0xfbbf24, depthTest: false, depthWrite: false, toneMapped: false }));
         this.group.add(this.selection);
         this.points = []; this.labels = []; this.selectedKey = null;
     }
@@ -122,7 +123,6 @@ export class TeachingPointScene {
     update(camera, height, settings) {
         this.group.visible = settings.enabled;
         if (!settings.enabled) return;
-        this.material.depthTest = !settings.xray;
         const selected = this.points.find(p => p.key === this.selectedKey);
         this.axes.visible = this.selection.visible = Boolean(selected);
         const pixelSize = position => camera.isOrthographicCamera
@@ -132,25 +132,22 @@ export class TeachingPointScene {
             const size = pixelSize(selected.position);
             this.axes.position.copy(selected.position); this.axes.quaternion.copy(selected.quaternion);
             this.axes.scale.setScalar(size * 42);
-            this.axes.material.depthTest = !settings.xray;
             this.selection.position.copy(selected.position); this.selection.scale.setScalar(size * 17);
-            this.selection.material.depthTest = !settings.xray;
         }
         for (const label of [...this.labels, ...(this.detailLabel ? [this.detailLabel] : [])]) {
             const point = label.userData.point, selectedLabel = label === this.detailLabel;
             const projected = point.position.clone().project(camera);
             label.visible = projected.z > -1 && projected.z < 1 && Math.abs(projected.x) <= 1 && Math.abs(projected.y) <= 1
-                && settings.labels && (selectedLabel || point.key !== this.selectedKey);
+                && (selectedLabel || point.key !== this.selectedKey);
             label.position.copy(point.position);
             const size = pixelSize(point.position);
             const image = label.material.map.image;
             label.scale.set(size * 22 * image.width / image.height, size * 22, 1);
             label.center.set(0.5, -0.15);
-            label.material.depthTest = !settings.xray;
         }
     }
 
-    hit(event, camera, canvas, models, xray) {
+    hit(event, camera, canvas) {
         const rect = canvas.getBoundingClientRect(), candidates = [];
         for (const point of this.points) {
             const ndc = point.position.clone().project(camera);
@@ -158,17 +155,6 @@ export class TeachingPointScene {
             const x = rect.left + (ndc.x + 1) * rect.width / 2;
             const y = rect.top + (1 - ndc.y) * rect.height / 2;
             if (Math.hypot(event.clientX - x, event.clientY - y) > 13) continue;
-            if (!xray) {
-                const ray = new THREE.Raycaster();
-                ray.setFromCamera(new THREE.Vector2(ndc.x, ndc.y), camera);
-                const distance = point.position.clone().sub(ray.ray.origin).dot(ray.ray.direction);
-                ray.far = Math.max(0, distance - 0.5);
-                const occluded = ray.intersectObjects(models, true).some(hit => hit.object.isMesh
-                    && hit.object.visible && hit.object.material?.visible !== false
-                    && !hit.object.userData.isOutline
-                    && (() => { for (let node = hit.object; node; node = node.parent) if (!node.visible) return false; return true; })());
-                if (occluded) continue;
-            }
             candidates.push(point);
         }
         return candidates;

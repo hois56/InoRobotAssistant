@@ -1210,17 +1210,23 @@ export class OlpRuntime {
 
     isStopMoveQueueCommand(command) {
         const options = command?.options;
+        const rapid = this.motionSettings.rapidMove;
+        const supported = command?.motion === 'MOVL'
+            ? this.adapter.queueJerkTransitions === true && rapid?.cp !== true && options?.targetOverride?.kind === 'point'
+            : ['MOVJ', 'MOVABSJ'].includes(command?.motion) &&
+                (this.adapter.queuePlaybackPtp === true || (rapid?.ptp ?? this.adapter.defaultRapidPtp) === true);
         return this.adapter.queueStopMoves === true && !this.stepMode
-            && this.motionSettings.rapidMove?.ptp === true
-            && ['MOVJ', 'MOVABSJ'].includes(command?.motion)
+            && supported
             && options?.zone !== null && options?.zone !== undefined
-            && String(options.zone).trim() !== '' && Number(options.zone) === 0
+            && String(options.zone).trim() !== ''
+            && (Number(options.zone) === 0 || (options.zone === 'CP' && this.adapter.queueContinuousMoves === true))
             && !options.nwait && !options.until && !options.outEvents?.length
             && options.vibrationMode == null && options.zoneRate == null;
     }
 
     stopMoveQueueKey(command) {
-        return JSON.stringify([command.options.tool ?? this.motionSettings.tool, command.options.wobj ?? this.motionSettings.wobj]);
+        return JSON.stringify([command.motion === 'MOVL', command.options.tool ?? this.motionSettings.tool,
+            command.options.wobj ?? this.motionSettings.wobj]);
     }
 
     stopMoveQueueCandidate(line) {
@@ -1253,6 +1259,14 @@ export class OlpRuntime {
                 resetClockAfterPause: false, runningContext: null };
             this.stopMoveQueue = group;
         }
+        // Link only commands actually admitted by the scan. A preview can
+        // neither cross a wait barrier nor execute the next adapter early.
+        let entry;
+        if (this.adapter.queueJerkTransitions === true) {
+            entry = { command, options: effectiveOptions, next: null };
+            if (group.last) group.last.next = entry;
+            group.last = entry;
+        }
         const context = { currentFilePath: this.currentFilePath, currentLineNumber: this.currentLineNumber,
             currentCommand: this.currentCommand };
         const invoke = async () => {
@@ -1275,7 +1289,7 @@ export class OlpRuntime {
             const record = this.beginTactMotion(effectiveOptions.tactRecord);
             try {
                 const result = await this.adapter.move?.(command.motion, command.pointExpression, command.speed,
-                    this.project, this, { ...effectiveOptions, motionQueueTiming: group.timing });
+                    this.project, this, { ...effectiveOptions, motionQueueTiming: group.timing, motionQueueEntry: entry });
                 this.finishTactMotion(record, result);
                 return result;
             } catch (error) {

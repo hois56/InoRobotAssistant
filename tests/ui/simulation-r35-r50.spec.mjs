@@ -8,7 +8,7 @@ for (const [folder, zero] of [['IR-R35-185', [1134.5, 0, 1480]], ['IR-R50-250', 
     await page.setViewportSize({ width: 1500, height: 950 });
     await page.route('**/2_3DSimulation/main.js*', async route => {
       const response = await route.fetch();
-      await route.fulfill({ response, body: `${await response.text()}\nwindow.__newRobots = { state, THREE, getJogTargetRobot, getCurrentTcpPoseBase, setJointAngle, captureCurrentTcpTarget, requestRender };` });
+      await route.fulfill({ response, body: `${await response.text()}\nwindow.__newRobots = { state, THREE, getRobotRapidMoveOptions, createRapidMoveState, getJogTargetRobot, getCurrentTcpPoseBase, setJointAngle, captureCurrentTcpTarget, requestRender };` });
     });
     await page.goto('/2_3DSimulation/index.html');
     await page.locator('#model-select').selectOption(`robot:${folder}`);
@@ -26,8 +26,12 @@ for (const [folder, zero] of [['IR-R35-185', [1134.5, 0, 1480]], ['IR-R50-250', 
       const size = Math.max(...bounds.getSize(new a.THREE.Vector3()).toArray());
       a.state.camera.position.copy(target).add(new a.THREE.Vector3(size * 0.7, -size * 1.7, size * 0.6));
       a.state.controls.target.copy(target); a.state.controls.update(); a.requestRender();
-      return { home, rotated, links };
+      const options = a.getRobotRapidMoveOptions(r, {rapidMove: {ptp: true}});
+      const move = a.createRapidMoveState([0,0,0,0,0,0], [10,0,0,0,0,0], r.userData.joints, 100, options);
+      return { home, rotated, links, source: move.dynamics?.sourceModel };
     });
+    expect(result.source).toBe(folder === 'IR-R35-185'
+      ? 'IR-R35-185S15-H1SD-INT_01741659' : 'IR-R50-250S7-H1N-TP-INT_01741577');
     expect(result.links.sort()).toEqual(['J1','J2','J3','J4','J5','J6','P0']);
     result.home.forEach((v,i) => expect(v).toBeCloseTo(zero[i], 4));
     result.rotated.forEach((v,i) => expect(v).toBeCloseTo([zero[0]*Math.cos(Math.PI/6),zero[0]*Math.sin(Math.PI/6),zero[2]][i],4));

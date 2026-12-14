@@ -1,10 +1,16 @@
 // Measured in the authored STL frame. X values are relative to the J2 axis.
+// The fixed socket starts below the top of P0. The stationary foot, where
+// present, starts below the swivel seam. Radii include the flats of the nut.
+const angledMounts = { baseHeight: 36.36, baseRadius: 27, footHeight: 16.5, footRadius: 27 };
+const straightMounts = { baseHeight: 40.5, baseRadius: 34.25 };
+const heavyMounts = { baseHeight: 43.8, baseRadius: 31.25, footHeight: 10, footRadius: 31.25 };
+
 // The cable end lies inside the gland so the end cap stays hidden as it turns.
 const angledGland = (seam, cableX, cableZ, inletX, inletZ, cableFaces) => ({
-    seam, radius: 48, cableEnd: [cableX, cableZ], inlet: [inletX, inletZ], cableFaces
+    seam, radius: 48, cableEnd: [cableX, cableZ], inlet: [inletX, inletZ], cableFaces, mounts: angledMounts
 });
-const straightGland = (seam, radius, cableZ, inletZ) => ({
-    seam, radius, cableEnd: [0, cableZ], inlet: [0, inletZ]
+const straightGland = (seam, radius, cableZ, inletZ, mounts = straightMounts) => ({
+    seam, radius, cableEnd: [0, cableZ], inlet: [0, inletZ], mounts
 });
 
 export const SCARA_CONDUIT_FITTINGS = Object.freeze({
@@ -21,8 +27,8 @@ export const SCARA_CONDUIT_FITTINGS = Object.freeze({
     'IR-S35-80Z42': straightGland(449, 30, 454.27, 469),
     'IR-S35-100Z42': straightGland(449, 30, 454.27, 469),
     'IR-S35-120Z42': straightGland(452, 30, 429.50, 472),
-    'IR-S60-120Z40': straightGland(411.5, 31, 391.97, 433),
-    'IR-GS60-120Z40': straightGland(411.5, 31, 372.10, 433)
+    'IR-S60-120Z40': straightGland(411.5, 31, 391.97, 433, heavyMounts),
+    'IR-GS60-120Z40': straightGland(411.5, 31, 372.10, 433, heavyMounts)
 });
 
 export function splitScaraGlandGeometry(THREE, geometry, centerX, fitting, separateCable = false) {

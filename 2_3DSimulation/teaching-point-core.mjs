@@ -34,11 +34,14 @@ export function collectTeachingPoints(robotId, steps, pointFile = null) {
 }
 
 export function formatTeachingPointLabel(point, mode = 'id') {
+    if (mode === 'none') return '';
     if (mode === 'label') return point.label || '';
     return mode === 'both' && point.label ? `${point.name} · ${point.label}` : point.name;
 }
 
 export function normalizeTeachingPointSettings(value) {
-    return { enabled: value?.enabled !== false, labels: value?.labels !== false, xray: value?.xray !== false,
-        labelMode: ['id', 'label', 'both'].includes(value?.labelMode) ? value.labelMode : 'id' };
+    // Retain both flags for older workspace readers. The dropdown now controls all text.
+    const mode = value?.labels === false ? 'none' : value?.labelMode;
+    const labelMode = ['id', 'label', 'both', 'none'].includes(mode) ? mode : 'id';
+    return { enabled: value?.enabled !== false, labels: labelMode !== 'none', xray: true, labelMode };
 }

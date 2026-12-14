@@ -204,6 +204,7 @@ test('녹화 중 되감기와 라이브, 정지·재개·종료·저장, 마지�
     await page.waitForFunction(() => window.__review?.state.renderer);
     await page.locator('[data-panel-toggle="view-presets-panel"]').click();
     const start = page.locator('#view-record');
+    await expect(start).toHaveText('녹화');
     await expect(page.locator('#view-record-pause')).toHaveCount(0);
     const end = page.locator('#view-record-end'), save = page.locator('#view-record-save');
     const edit = page.locator('#view-record-edit'), dialog = page.locator('#recording-editor');
@@ -228,7 +229,7 @@ test('녹화 중 되감기와 라이브, 정지·재개·종료·저장, 마지�
         el.value = String(f); el.dispatchEvent(new Event('input', { bubbles: true }));
     }, frame);
     await start.click();
-    await expect(start).toHaveText('녹화 정지');
+    await expect(start).toHaveText('정지');
     await expect(start).toHaveAttribute('aria-pressed', 'true');
     await edit.click();
     await expect(field('live')).toHaveAttribute('aria-pressed', 'true');
@@ -245,7 +246,7 @@ test('녹화 중 되감기와 라이브, 정지·재개·종료·저장, 마지�
     await field('live').click();
     await expect.poll(() => inspectChannel(2)).toBeGreaterThan(160);
     await start.click();
-    await expect(start).toHaveText('녹화 재개');
+    await expect(start).toHaveText('재개');
     await expect(start).toHaveAttribute('aria-pressed', 'false');
     const paused = await size();
     await page.evaluate(() => window.__review.tile.material.color.setHex(0x00ff00));
@@ -264,7 +265,7 @@ test('녹화 중 되감기와 라이브, 정지·재개·종료·저장, 마지�
     expect(videoTiming(await readFile(await partial.path())).blocks.length).toBe(paused);
     await expect.poll(size).toBeGreaterThan(paused + 2);
     await end.click();
-    await expect(start).toHaveText('녹화 시작');
+    await expect(start).toHaveText('녹화');
     await expect(field('source')).toHaveValue('last');
     const finished = await size();
     expect(downloads).toEqual([partial]);
@@ -318,7 +319,7 @@ test('녹화 중 되감기와 라이브, 정지·재개·종료·저장, 마지�
     expect(await page.evaluate(() => window.__review.state.viewRecording.active)).toBe(true);
     // The transport can also be operated from the popped-out View panel during a drag.
     await start.evaluate(button => button.click());
-    await expect(start).toHaveText('녹화 재개');
+    await expect(start).toHaveText('재개');
     await page.mouse.up();
     await expect(field('pieces').locator('[data-piece]')).toHaveCount(3);
     await field('undo').click();
@@ -362,6 +363,44 @@ test('녹화 중 시점을 오갈 때 추가된 물체와 형상 변경을 되�
         [true,6,7], [false,0,result.initial], [true,8,9]]);
 });
 
+test('같은 녹화를 저장 시점의 FHD와 4K로 다시 저장하고 편집본에도 적용한다', async ({ page }) => {
+    test.setTimeout(90_000);
+    await page.setViewportSize({ width: 1100, height: 650 });
+    await page.goto('/2_3DSimulation/');
+    await page.locator('[data-panel-toggle="view-presets-panel"]').click();
+    const panel = page.locator('#view-presets-panel');
+    const select = name => panel.getByRole('radio', { name }).check();
+    const save = panel.locator('#view-record-save');
+    const exportSize = async button => {
+        const ready = page.waitForEvent('download');
+        await button.click();
+        const file = await readFile(await (await ready).path());
+        const { defaultDuration } = videoTiming(file);
+        expect(Math.abs(defaultDuration - 1e9 / 60)).toBeLessThan(1);
+        return page.evaluate(async base64 => {
+            const video = document.createElement('video');
+            await new Promise((resolve, reject) => {
+                video.onloadeddata = resolve;
+                video.onerror = () => reject(video.error);
+                video.src = 'data:video/webm;base64,' + base64;
+            });
+            return [video.videoWidth, video.videoHeight];
+        }, file.toString('base64'));
+    };
+    await expect(panel.getByRole('radio', { name: 'FHD' })).toBeChecked();
+    await panel.locator('#view-record').click();
+    await panel.locator('#view-record-end').click();
+    expect(await exportSize(save)).toEqual([1920, 1080]);
+    await select('4K');
+    expect(await exportSize(save)).toEqual([3840, 2160]);
+    await panel.locator('#view-record-edit').click();
+    const dialog = page.locator('#recording-editor');
+    expect(await exportSize(dialog.locator('[data-edit="save"]'))).toEqual([3840, 2160]);
+    await dialog.locator('[data-edit="close"]').click();
+    await select('FHD');
+    expect(await exportSize(save)).toEqual([1920, 1080]);
+});
+
 for (const fallback of [false, true]) {
     test(`뷰 녹화는 세로 구도를 유지하며 넓은 화면의 좌우를 잘라 16:9, 60fps로 저장한다 (${fallback ? 'WebP' : 'WebCodecs'})`, async ({ page }) => {
         test.setTimeout(90_000);
@@ -382,7 +421,7 @@ for (const fallback of [false, true]) {
         const size = await page.evaluate(useOrtho => {
             const { state, THREE } = window.__recordTest;
             const canvas = state.renderer.domElement;
-            // Keep the browser test fast while retaining the full viewport aspect.
+            // A reduced live viewport must not reduce the selected export resolution.
             state.renderer.setPixelRatio(0.4);
             const aspect = canvas.width / canvas.height;
             state.scene = new THREE.Scene();
@@ -484,7 +523,7 @@ for (const fallback of [false, true]) {
                 outside, verticalGuides: verticalGuides && hasVerticalGuides(narrow), narrowEdges: [1, 12, 147, 158].map(black) };
         }, { base64: file.toString('base64'), motion, stop });
         expect(result.width * 9).toBe(result.height * 16);
-        expect(Math.abs(result.height - size.height)).toBeLessThanOrEqual(9);
+        expect([result.width, result.height]).toEqual([1920, 1080]);
         expect(Math.abs(result.duration - blocks.length / 60)).toBeLessThan(0.002);
         expect(result.overlay).toBe(0);
         expect(result.outside).toBe(0);

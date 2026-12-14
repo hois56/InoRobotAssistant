@@ -78,7 +78,7 @@ assert.ok(
         && hit.meshA === robotLinks[1] && hit.meshB === toolBodyMesh),
     'A flange-mounted Tool must still be checked against another robot-body link.'
 );
-// Flange and base mounting contact is now allowed only on the exact mounting plane
+// Flange and base mounting contact allows a small installation tolerance
 // (no blanket Tool/J6, wrist-collar or SCARA J3 exemptions); that policy is covered
 // by tests/fast/simulation-mount-contact.test.mjs.
 

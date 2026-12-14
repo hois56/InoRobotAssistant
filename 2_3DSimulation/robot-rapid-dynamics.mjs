@@ -2,7 +2,7 @@
  * Native M/C/G arithmetic and packaged model data are distinct from the sampled
  * path envelope below. Full FreePlanAdapt and physical Z0 overlap are not ported.
  */
-import {RAPID_MODEL_DATA} from './rapid-model-data.mjs?v=20261102-models-2';
+import {RAPID_MODEL_DATA} from './rapid-model-data.mjs?v=20261214-int-1';
 import {createNativeDynamicsKernel,nativeNaturalPeriod,assembleNativeDynamicsModel} from './native-dynamics-kernel.mjs?v=20261102-models-2';
 import {planFirmwareSCurve} from './firmware-scurve.mjs?v=20261102-scurve160-1';
 import {getS7RampParameters,getS7MechanicalJerkTimeSeconds,getS7FreePlanTransitionMilliseconds} from './s7-native-ramp.mjs?v=20261102-s7-ramp-1';

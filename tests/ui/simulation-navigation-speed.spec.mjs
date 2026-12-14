@@ -4,7 +4,7 @@ async function setup(page) {
   await page.route('**/2_3DSimulation/main.js*', async route => {
     const response = await route.fetch();
     const source = (await response.text()).replace(/^init\(\);/m, 'window.__navigationReady = init();');
-    await route.fulfill({ response, body: `${source}\nwindow.__navigationSpeed = { state, THREE, createPrimitiveShapeRoot, selectSceneModel, updateUIStatus, recreateMainOrbitControls, setSelectedViewPivotEnabled };` });
+    await route.fulfill({ response, body: `${source}\nwindow.__navigationSpeed = { state, THREE, createPrimitiveShapeRoot, selectSceneModel, updateUIStatus, recreateMainOrbitControls, setSelectedViewPivotEnabled, openViewWindow };` });
   });
   await page.goto('/2_3DSimulation/index.html');
   await page.waitForFunction(() => window.__navigationSpeed);
@@ -29,7 +29,7 @@ test('선택 중심 회전 중 빈 공간에서도 휠 이동량이 줄지 않�
     };
     return [measure(1000), measure(10), measure(1000)];
   });
-  distances.forEach(distance => expect(distance).toBeCloseTo(40, 6));
+  distances.forEach(distance => expect(distance).toBeCloseTo(60, 6));
 });
 
 test('뷰 초기화는 가까운 거리에서 남은 휠·팬 속도 기준도 갱신한다', async ({ page }) => {
@@ -56,7 +56,7 @@ test('뷰 초기화는 가까운 거리에서 남은 휠·팬 속도 기준도 �
       bubbles: true, cancelable: true }));
     return { distance, moved: state.camera.position.distanceTo(before) };
   });
-  expect(zoom.moved).toBeCloseTo(zoom.distance * .04, 5);
+  expect(zoom.moved).toBeCloseTo(zoom.distance * .06, 5);
   const moves = [];
   for (const recreate of [false, true]) {
     await page.locator('#btn-reset-view').click();
@@ -73,4 +73,28 @@ test('뷰 초기화는 가까운 거리에서 남은 휠·팬 속도 기준도 �
   }
   expect(moves[0]).toBeGreaterThan(1);
   expect(moves[0]).toBeCloseTo(moves[1], 5);
+});
+
+test('고정 뷰에서는 휠만 빨라지고 다른 뷰와 드래그 감도는 유지된다', async ({ page }) => {
+  await setup(page);
+  const result = await page.evaluate(() => {
+    const { state, openViewWindow } = window.__navigationSpeed;
+    openViewWindow(0);
+    const cell = state.viewWindow.cells.get(0);
+    const { camera, controls, canvas } = cell;
+    const main = state.camera.position.clone();
+    const scale = () => camera.isOrthographicCamera ? 1 / camera.zoom : controls.getDistance();
+    const measure = modifiers => {
+      const start = scale();
+      canvas.dispatchEvent(new WheelEvent('wheel', { deltaY: -100, ...modifiers, bubbles: true, cancelable: true }));
+      return scale() / start;
+    };
+    return { normal: measure({}), fine: measure({ shiftKey: true }), fast: measure({ ctrlKey: true }),
+      speed: controls.zoomSpeed, mainShift: main.distanceTo(state.camera.position) };
+  });
+  expect(result.normal).toBeCloseTo(0.95 ** 1.5, 6);
+  expect(result.fine).toBeCloseTo(0.95 ** 0.15, 6);
+  expect(result.fast).toBeCloseTo(0.95 ** 3, 6);
+  expect(result.speed).toBe(1);
+  expect(result.mainShift).toBe(0);
 });

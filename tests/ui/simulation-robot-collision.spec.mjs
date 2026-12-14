@@ -110,6 +110,10 @@ window.__s25Contacts = { state, getArticulatedRobots, restoreRobotControllerBase
         expect(result.parts[part].every(color => color === 0xef4444), part).toBe(true);
     }
     expect(result.planningSafe).toBe(false);
-    await expect(page.locator('#collision-status')).toBeVisible();
+    const status = page.locator('#collision-status');
+    await expect(status).toBeVisible();
+    await expect(status.locator('span')).toHaveCSS('color', 'rgb(255, 255, 255)');
+    await expect(status.locator('i')).toHaveCSS('color', 'rgb(255, 255, 255)');
+    await status.screenshot({ path: test.info().outputPath('collision-status.png') });
     expect(errors).toEqual([]);
 });

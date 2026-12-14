@@ -7,17 +7,16 @@ for (const detached of [false, true]) test(`${detached ? '분리 창' : '페이�
   await page.route('**/2_3DSimulation/main.js*', async route => {
     const response = await route.fetch();
     const source = (await response.text()).replace(/^init\(\);/m, 'window.__simulationReady = init();');
-    await route.fulfill({ response, body: `${source}\nwindow.__viewJog = { state, getJogTargetRobot, setBaseJogGizmoEnabled, setBaseJogGizmoMode, openViewWindow, requestRender };` });
+    await route.fulfill({ response, body: `${source}\nwindow.__viewJog = { state, getJogTargetRobot, setBaseJogGizmoEnabled, openViewWindow, requestRender };` });
   });
   await page.goto('/2_3DSimulation/index.html');
   await page.waitForFunction(() => window.__viewJog);
   await page.evaluate(() => window.__simulationReady);
   await page.locator('#model-select').selectOption('robot:IR-S7-60Z20');
   await page.waitForFunction(() => window.__viewJog.getJogTargetRobot()?.userData.tcpFrame);
-  await page.locator('#btn-jog-base-mode').click();
+  await page.locator('#base-gizmo-visible').check();
   await page.evaluate(() => {
     const a = window.__viewJog, { state } = a;
-    a.setBaseJogGizmoEnabled(true);
     a.openViewWindow(0); a.openViewWindow(1);
     window.__jogSamples = {};
     const draws = new Map();
@@ -52,14 +51,20 @@ for (const detached of [false, true]) test(`${detached ? '분리 창' : '페이�
   for (const mode of ['translate', 'rotate']) {
     const frame = await page.evaluate(mode => {
       const a = window.__viewJog, frame = window.__jogSamples['1']?.frame || 0;
-      a.setBaseJogGizmoMode(mode); a.requestRender(); return frame;
+      a.state.baseJogTransformControls.setMode(mode); a.requestRender(); return frame;
     }, mode);
     await expect.poll(() => page.evaluate(() => window.__jogSamples['1']?.frame || 0)).toBeGreaterThan(frame);
     const result = await page.evaluate(() => {
       const { state } = window.__viewJog, controls = state.baseJogTransformControls;
+      const { gizmo } = controls.children.find(child => child.isTransformControlsGizmo);
+      const axes = layer => layer.children.filter(h => h.isMesh && h.visible).map(h => h.name);
       return { samples: window.__jogSamples, visible: controls.visible, enabled: controls.enabled,
+        both: gizmo.translate.visible && gizmo.rotate.visible, translate: axes(gizmo.translate), rotate: axes(gizmo.rotate),
         attached: controls.object === state.baseJogGizmoTarget };
     });
+    expect(result.both).toBe(true);
+    expect(result.translate).toEqual(expect.arrayContaining(['X', 'Y', 'Z']));
+    expect(result.rotate).toEqual(['Z']);
     expect(result.samples.main.visible).toBe(true);
     expect(result.samples.main.draws).toBeGreaterThan(0);
     for (const key of ['0', '1']) {

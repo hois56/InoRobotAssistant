@@ -7,6 +7,7 @@ const root = path.resolve(import.meta.dirname, '..');
 export function auditSimulationMotion() {
     const definitions = JSON.parse(fs.readFileSync(path.join(root, '2_3DSimulation/models/models.json'), 'utf8'));
     const firmware = JSON.parse(fs.readFileSync(path.join(root, '2_3DSimulation/urdf/firmware-spc25.json'), 'utf8'));
+    const r26 = JSON.parse(fs.readFileSync(path.join(root, '2_3DSimulation/urdf/firmware-r26-motion.json'), 'utf8'));
     return definitions.filter(d => d.type === 'articulated-stl').map(definition => {
         const catalog = RAPID_MODEL_DATA.models[definition.folder];
         const sourceId = catalog.defaultVariantId;
@@ -15,7 +16,10 @@ export function auditSimulationMotion() {
         if (!sourceId) return { folder: definition.folder, status: 'source-selection-required', sourceId: null,
             sourceVariants: catalog.variantIds, actual,
             rapidPlanner: 'catalog-based estimate until an exact controller variant is selected' };
-        const record = firmware.models[sourceId], variant = RAPID_MODEL_DATA.variants[sourceId];
+        const variant = RAPID_MODEL_DATA.variants[sourceId];
+        const source = variant.source.firmware === r26.firmware ? r26 : firmware;
+        const record = source.models[sourceId];
+        if (!record || record.sourceSha256 !== variant.sourceSha256) throw new Error('Firmware source mismatch: ' + sourceId);
         const convert = values => values.slice(0, record.axisCount).map((v, i) =>
             definition.robotType === 'scara' && i === 2 ? v * definition.structure[3] / 360 : v);
         const expected = { speed: convert(record.playback.stJoint.dMaxVel),

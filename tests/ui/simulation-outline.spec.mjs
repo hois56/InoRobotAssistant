@@ -11,7 +11,7 @@ for (const model of models) {
         page.on('pageerror', error => errors.push(error.message));
         await page.route('**/2_3DSimulation/main.js*', async route => {
             const response = await route.fetch();
-            await route.fulfill({ response, body: `${await response.text()}\nwindow.__outlineTest = { state, THREE, selectSceneModel, syncModelOutlines, setCollisionMaterialHighlight, applyModelTransparencyVisual, buildCleanOutlinePositions, requestRender };` });
+            await route.fulfill({ response, body: `${await response.text()}\nwindow.__outlineTest = { state, THREE, selectSceneModel, syncModelOutlines, setCollisionMaterialHighlight, applyModelTransparencyVisual, buildCleanOutlinePositions, requestRender, renderStudio, disposeStudio };` });
         });
         await page.goto('/2_3DSimulation/index.html');
         await page.locator('#model-select').selectOption(`robot:${model}`);
@@ -38,7 +38,13 @@ for (const model of models) {
             const countLogoEdges = () => {
                 let count = 0, logoMeshes = 0;
                 for (const mesh of meshes) {
-                    const groups = mesh.geometry.groups.filter(group => group.materialIndex === 1);
+                    // Flanges, plugs and screw surfaces also use material slot 1.
+                    // Only the marked logo faces and projected logos exclude outlines.
+                    const logoIndex = mesh.userData.robotLogoMaterialIndex;
+                    const groups = mesh.geometry.groups.filter(group => group.materialIndex === logoIndex);
+                    if (groups.length && mesh.material[logoIndex].color.getHex() !== 0x108ccf) {
+                        throw new Error('Unexpected logo finish on ' + mesh.name);
+                    }
                     const projection = mesh.userData.robotLogoProjection;
                     if (!groups.length && !projection) continue;
                     logoMeshes++;
@@ -81,6 +87,11 @@ for (const model of models) {
                 return {count,logoMeshes};
             };
             const logoOutlines = countLogoEdges();
+            const baseline = meshes.map(mesh => [mesh.geometry, mesh.material, mesh.userData.outlineLine.material.opacity]);
+            api.renderStudio(state.renderer, state.scene, state.camera, state.models, true);
+            api.disposeStudio(state.renderer);
+            const finishesRestored = meshes.every((mesh, i) => mesh.geometry === baseline[i][0]
+                && mesh.material === baseline[i][1] && mesh.userData.outlineLine.material.opacity === baseline[i][2]);
             state.outlineMode = false;
             api.syncModelOutlines();
             const hidden = meshes.every(mesh => !mesh.userData.outlineLine);
@@ -147,7 +158,7 @@ for (const model of models) {
             state.controls.update();
             api.requestRender();
             return { before, after, defaultColor, hidden, selected, selectionRestored, faded, restored, openBorderCount, toolBorderCount, logoOutlines,
-                multiSelected, collisionVisible, collisionRestored, toggled,
+                finishesRestored, multiSelected, collisionVisible, collisionRestored, toggled,
                 perMesh: meshes.map(mesh => mesh.userData.outlineLine.geometry.getAttribute('position').count / 2) };
         });
         expect(result.after).toBeLessThan(result.before * 0.9);
@@ -155,6 +166,7 @@ for (const model of models) {
         expect(result.defaultColor).toBe(true);
         expect(result.logoOutlines.logoMeshes).toBeGreaterThan(0);
         expect(result.logoOutlines.count).toBe(0);
+        expect(result.finishesRestored).toBe(true);
         expect(result.selectionRestored).toBe(true);
         expect(result.hidden).toBe(true);
         expect(result.selected).toBe(true);

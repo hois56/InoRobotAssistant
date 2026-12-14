@@ -1,0 +1,24 @@
+name: Website release notice
+on:
+  push:
+    branches: [main]
+permissions:
+  actions: read
+  contents: read
+jobs:
+  notice:
+    if: ${{ github.repository == 'hois56/InoRobotAssistant' && github.run_attempt == 1 && !github.event.deleted }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check the pushed deployment once and notify Slack
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_BEFORE: ${{ github.event.before }}
+          SITE_UPDATE_SLACK_WEBHOOK_URL: ${{ secrets.SITE_UPDATE_SLACK_WEBHOOK_URL }}
+        run: node .github/scripts/website-release-notice.mjs
+

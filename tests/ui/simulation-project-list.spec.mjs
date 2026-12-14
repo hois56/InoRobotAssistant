@@ -25,6 +25,24 @@ async function addProjects(page) {
     });
 }
 
+async function saveEmptyProject(page) {
+    await page.evaluate(async () => {
+        const a = window.__projectList;
+        const snapshot = a.serializeWorkspaceSnapshot();
+        snapshot.display.outlineMode = true;
+        await a.state.workspaceRecovery.db.putWorkspace(a.createWorkspaceRecord('project-list-empty', snapshot));
+    });
+}
+
+test('모델이 없는 저장 작업만 있으면 시작할 때 복구 창을 건너뛴다', async ({ page }) => {
+    await setup(page);
+    await saveEmptyProject(page);
+    await page.reload();
+    await page.waitForFunction(() => window.__projectList?.state.workspaceRecovery.ready
+        || document.querySelector('#workspace-recovery-dialog')?.open);
+    await expect(page.locator('#workspace-recovery-dialog')).toBeHidden();
+});
+
 test('초기화 왼쪽의 목록은 기존 프로젝트 창을 열고 빈 목록에서 취소할 수 있다', async ({ page }) => {
     const errors = await setup(page);
     const button = page.locator('#btn-workspace-list');
@@ -49,6 +67,7 @@ test('초기화 왼쪽의 목록은 기존 프로젝트 창을 열고 빈 목록
 
 test('목록에서 다른 프로젝트를 불러와도 현재 작업을 보존하고 시작 목록을 중복 표시하지 않는다', async ({ page }) => {
     const errors = await setup(page);
+    await saveEmptyProject(page);
     const currentId = await addProjects(page);
     await page.locator('#btn-workspace-list').click();
     await expect(page.locator('#workspace-recovery-list input[type="radio"]')).toHaveCount(2);

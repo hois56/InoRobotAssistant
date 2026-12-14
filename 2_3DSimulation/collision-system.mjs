@@ -221,12 +221,12 @@ function boundsValues(bounds) {
 }
 
 function nativeMeshPairIntersects(meshA, bvhA, rootA, meshB, bvhB, rootB, epsilon, stats, mount) {
-    const input = numbers(48);
+    const input = numbers(50);
     input.set(meshA.matrixWorld.elements, 0);
     input.set(meshB.matrixWorld.elements, 16);
     input.set(boundsValues(rootA), 32);
     input.set(boundsValues(rootB), 38);
-    input.set(mount ? [mount.x, mount.y, mount.z, mount.constant] : [0, 0, 0, 0], 44);
+    if (mount) input.set([mount.x, mount.y, mount.z, mount.constant, mount.allowance, Number(mount.adapter)], 44);
     const kind = engine.collision_pair(bvhA.handle, bvhB.handle, epsilon, mount ? (mount.robotIsLeft ? 1 : 2) : 0);
     const [, triangleA, triangleB, x, y, z, tests] = numbers(7);
     if (stats) stats.triangleTests += tests;
@@ -593,6 +593,7 @@ function meshPairIntersects(colliderA, colliderB, epsilon, stats, isMountContact
     if (!rootA || !rootB) return null;
     if (!rootA.intersectsBox(rootB)) return null;
 
+    let mountingContact = false;
     const stack = [[bvhA.root, bvhB.root]];
     const triangleA = new Float64Array(9);
     const triangleB = new Float64Array(9);
@@ -611,7 +612,10 @@ function meshPairIntersects(colliderA, colliderB, epsilon, stats, isMountContact
                     stats.triangleTests += 1;
                     bvhB.readTriangleWorld(meshB, indexB, triangleB, localTriangleB);
                     if (trianglesIntersect(triangleA, triangleB, epsilon)) {
-                        if (isMountContact?.(triangleA, triangleB)) continue;
+                        if (isMountContact?.(triangleA, triangleB)) {
+                            mountingContact = true;
+                            continue;
+                        }
                         const point = new THREE.Vector3(
                             (triangleA[0] + triangleA[3] + triangleA[6]) / 3,
                             (triangleA[1] + triangleA[4] + triangleA[7]) / 3,
@@ -632,6 +636,9 @@ function meshPairIntersects(colliderA, colliderB, epsilon, stats, isMountContact
         }
     }
 
+    // Once surfaces cross at an allowed seat, one interior vertex cannot
+    // establish complete containment. All other surface pairs were checked.
+    if (mountingContact) return null;
     // Surface intersection alone misses a completely enclosed solid. Do not
     // use a ray-parity result for open/non-manifold STL shells: it can report
     // a false "inside" result while a Tool passes near J5. A containment
@@ -681,16 +688,42 @@ function isAttachedModelDescendant(object, root) {
     return false;
 }
 
-// The plane normal points into the robot. A permitted mounting contact has
-// both triangles on opposite sides, touching only within 0.01 mm of the plane.
-// Checking half-spaces also handles the side-triangle edges of a tessellated
-// mounting face. Penetration and contacts elsewhere in the same mesh are kept.
+// Millimetres along the mounting normal. Imported SCARAs without a measured
+// stop retain the original 12 mm adapter plate + 11 mm locating boss.
+const MOUNT_ALLOWANCE = 2;
+const SCARA_SEAT = 23;
+const WRIST_BOSS = 11; // J6 locating boss projects outwards, away from the wrist.
+
+function isNearFlangeAxis(root, frame) {
+    const offset = new THREE.Vector3().setFromMatrixPosition(root.matrixWorld)
+        .applyMatrix4(frame.matrixWorld.clone().invert());
+    return Math.hypot(offset.x, offset.y) <= MOUNT_ALLOWANCE
+        && Math.abs(offset.z) <= SCARA_SEAT + MOUNT_ALLOWANCE;
+}
+
 function createMountContactFilter(leftRoot, leftMesh, rightRoot, rightMesh) {
     let robotIsLeft, frame, localZ, inwardSign;
+    let tolerance = MOUNT_ALLOWANCE, adapter = false;
     for (const [robotRoot, robotMesh, otherRoot, isLeft] of [
         [leftRoot, leftMesh, rightRoot, true],
         [rightRoot, rightMesh, leftRoot, false]
     ]) {
+        // The catalog adapter and its tool are siblings on the same flange.
+        const host = robotRoot?.userData?.attachmentHost;
+        if (robotRoot?.userData?.testModelAssetId === 'scara-adapter'
+            && host?.userData?.manifest?.robotType === 'scara' && host.userData.flangeFrame
+            && otherRoot?.userData?.attachmentHost === host
+            && robotRoot.userData.placement === 'tcp' && otherRoot.userData.placement === 'tcp'
+            && otherRoot.userData.testModelAssetId !== 'scara-adapter') {
+            robotIsLeft = isLeft;
+            frame = host.userData.flangeFrame;
+            localZ = 0;
+            inwardSign = 1;
+            if (!isNearFlangeAxis(robotRoot, frame) || !isNearFlangeAxis(otherRoot, frame)) return null;
+            tolerance = SCARA_SEAT + MOUNT_ALLOWANCE;
+            adapter = true;
+            break;
+        }
         if (!robotRoot?.userData?.tcpFrame) continue;
         const mount = robotMesh.userData?.collisionMountPlane;
         if (mount && Number.isFinite(mount.z)
@@ -712,8 +745,15 @@ function createMountContactFilter(leftRoot, leftMesh, rightRoot, rightMesh) {
                 || (Number.isInteger(jointIndex) && jointIndex === finalJointIndex))) {
             robotIsLeft = isLeft;
             frame = robotRoot.userData.flangeFrame;
-            localZ = 0;
-            inwardSign = -1;
+            const scara = robotRoot.userData.manifest?.robotType === 'scara';
+            inwardSign = scara ? 1 : -1;
+            // Only this tool's own spindle can use the gap up to the stop.
+            // Keep the same 2 mm fit allowance beyond either end of the seat.
+            const seat = scara && robotRoot.userData.scaraToolSeat;
+            const tip = seat ? seat.tip : 0;
+            const end = seat ? seat.stop : (scara ? SCARA_SEAT : WRIST_BOSS);
+            localZ = (tip + end) / 2;
+            tolerance = (end - tip) / 2 + MOUNT_ALLOWANCE + (seat ? DEFAULT_EPSILON : 0);
             break;
         }
     }
@@ -721,20 +761,35 @@ function createMountContactFilter(leftRoot, leftMesh, rightRoot, rightMesh) {
     const plane = new THREE.Plane(new THREE.Vector3(0, 0, inwardSign), -localZ * inwardSign)
         .applyMatrix4(frame.matrixWorld);
     const { x, y, z } = plane.normal;
-    const tolerance = 0.01; // mm, numerical contact tolerance, not a fit/clearance allowance.
+    if (frame.userData.collisionMountPlane) {
+        // A small obstacle entirely above the mounting plane is not a support.
+        const support = robotIsLeft ? rightMesh : leftMesh;
+        const bounds = (support.userData.collisionGeometry || support.geometry).boundingBox;
+        const local = plane.clone().applyMatrix4(support.matrixWorld.clone().invert());
+        const n = local.normal;
+        if (local.constant + n.x * (n.x < 0 ? bounds.max.x : bounds.min.x)
+            + n.y * (n.y < 0 ? bounds.max.y : bounds.min.y)
+            + n.z * (n.z < 0 ? bounds.max.z : bounds.min.z) > DEFAULT_EPSILON) return null;
+    }
     const filter = (triangleA, triangleB) => {
         const robot = robotIsLeft ? triangleA : triangleB;
         const other = robotIsLeft ? triangleB : triangleA;
         let minRobot = Infinity, maxOther = -Infinity;
         for (let i = 0; i < 9; i += 3) {
-            minRobot = Math.min(minRobot, x * robot[i] + y * robot[i + 1] + z * robot[i + 2] + plane.constant);
+            const depth = x * robot[i] + y * robot[i + 1] + z * robot[i + 2] + plane.constant;
+            if (adapter) {
+                if (Math.abs(depth) > tolerance) return false;
+                continue;
+            }
+            minRobot = Math.min(minRobot, depth);
             maxOther = Math.max(maxOther, x * other[i] + y * other[i + 1] + z * other[i + 2] + plane.constant);
         }
+        if (adapter) return true;
         return minRobot >= -tolerance && minRobot <= tolerance
             && maxOther <= tolerance && maxOther >= -tolerance;
     };
     // The engine applies the same test to its candidate triangle pairs.
-    filter.mount = { x, y, z, constant: plane.constant, robotIsLeft };
+    filter.mount = { x, y, z, constant: plane.constant, robotIsLeft, allowance: tolerance, adapter };
     return filter;
 }
 

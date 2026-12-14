@@ -59,6 +59,38 @@ test('SCARA의 케이블과 J2 체결부가 조그 중 함께 회전한다', asy
                 result.capErrors = [initial.capError, j2Pose.capError, bothPose.capError];
                 result.fittingFaces = group.children[0].geometry.getAttribute('position').count / 3;
                 result.fittingColor = group.children[0].material.color.getHexString();
+                // Probe the visible fixed parts in the original STL frame. The
+                // swivel is a separate mesh and cannot tell us the foot color.
+                const stationary = name => {
+                    const part = robot.getObjectByName(name);
+                    return new THREE.Mesh(part.geometry, part.material);
+                };
+                const base = stationary('P0');
+                const link = joints[1].group.children.find(child => child.userData.robotJointIndex === 1);
+                const arm = new THREE.Mesh(link.geometry, link.material);
+                const foot = fitting.cableFaces ? stationary('CD conduit mounting ring') : arm;
+                const { anchor } = scaraTube.userData.conduit;
+                const pivot = definition.structure[0];
+                base.geometry.computeBoundingBox();
+                const topZ = base.geometry.boundingBox.max.z;
+                const sample = (mesh, origin, direction) => {
+                    const ray = new THREE.Raycaster(new THREE.Vector3(...origin), new THREE.Vector3(...direction));
+                    const [hit] = ray.intersectObject(mesh, false);
+                    return hit ? [].concat(mesh.material)[hit.face.materialIndex].color.getHexString() : null;
+                };
+                const sides = (mesh, cx, cy, z) => [1, -1].map(sign =>
+                    sample(mesh, [cx, cy + sign * 35, z], [0, -sign, 0]));
+                const largeNut = /IR-G?S60-/.test(definition.folder);
+                result.fixed = [
+                    ...sides(base, anchor.x, anchor.y, topZ - 9),
+                    ...sides(base, anchor.x, anchor.y, topZ - (angled ? 33 : 37)),
+                    ...sides(angled || largeNut ? foot : stationary('CD conduit fitting'), pivot, 0,
+                        fitting.seam + (angled ? -13 : largeNut ? -6 : 8))
+                ];
+                result.housing = [
+                    sample(base, [anchor.x, anchor.y + (angled ? 30 : 35), topZ + 20], [0, 0, -1]),
+                    sample(arm, [pivot, angled ? 29 : 36, fitting.seam + 60], [0, 0, -1])
+                ];
             }
             results.push(result);
             robot.traverse(object => {
@@ -79,6 +111,8 @@ test('SCARA의 케이블과 J2 체결부가 조그 중 함께 회전한다', asy
         expect(result.j1ConnectorTurn, result.folder).toBeGreaterThan(0.15);
         expect(result.fittingFaces, result.folder).toBeGreaterThan(100);
         expect(result.fittingColor, result.folder).toBe('292c2f');
+        expect.soft(result.fixed, result.folder + ' 배관 양끝 고정 너트와 연결부').toEqual(Array(6).fill('292c2f'));
+        expect.soft(result.housing, result.folder + ' 인접한 외장').toEqual(['d8d7df', 'd8d7df']);
         for (const error of result.capErrors) expect(error, result.folder).toBeLessThan(1.5);
     }
 });

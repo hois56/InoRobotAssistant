@@ -140,7 +140,12 @@ for (const [folder, mask] of Object.entries(SCARA_LOWER_COVERS)) {
         expect(result.tubeColors.every(color => color === 0x292c2f)).toBe(true);
         const coverMaterials = [0xd8d7df, ROBOT_LOGO_FACES[`${folder}/P2.stl`] ? 0x108ccf : 0xd8d7df, 0xb6b6bb];
         expect(result.before.slice(0, 3)).toEqual(coverMaterials);
-        expect(result.before.slice(3).sort()).toEqual(folder === 'IR-S7-50Z20' ? [0x292c2f, 0xff8200].sort() : []);
+        // Only these links include a fixed gland in the J2 housing mesh.
+        // S10-70/80 have a separate ring and S25/35 use the swivel itself.
+        const hardware = [];
+        if (/^IR-(S4-|S7-|S10-60|G?S60-)/.test(folder)) hardware.push(0x292c2f);
+        if (folder === 'IR-S7-50Z20') hardware.push(0xff8200);
+        expect(result.before.slice(3).sort()).toEqual(hardware.sort());
         expect(result.selected).toEqual(result.before);
         expect(result.collision).toEqual(result.before.map(() => 0xef4444));
         expect(result.restored).toEqual(result.before);

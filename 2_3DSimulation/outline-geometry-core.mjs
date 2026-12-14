@@ -34,6 +34,24 @@ export function buildRobotLogoOutlineBounds(positions, indices, { faceRanges = [
     return bounds;
 }
 
+// Screen and recording passes must trace the geometry currently being drawn.
+// Logo ranges refer to that geometry's index buffer, including after refinement.
+export function buildRobotOutlinePositions(positions, geometry, userData, refined = false) {
+    const index = geometry.index?.array;
+    const excludedIndexRanges = userData.robotLogoMaterialIndex === 1
+        ? geometry.groups.filter(group => group.materialIndex === 1) : [];
+    const excludedBounds = buildRobotLogoOutlineBounds(positions, index, {
+        faceRanges: excludedIndexRanges, projection: userData.robotLogoProjection
+    });
+    return buildCleanOutlinePositions(positions, index, {
+        thresholdAngle: 55,
+        pruneDanglingEdges: true,
+        excludedIndexRanges,
+        excludedBounds,
+        minimumAspectRatio: refined ? 0.001 : 0.01
+    });
+}
+
 // Extract CAD feature edges from triangle positions without changing the mesh.
 // STL can duplicate faces, reverse winding, and leave small coordinate seams.
 // The simulation engine (simulator-rust/src/outline.rs) computes the same
