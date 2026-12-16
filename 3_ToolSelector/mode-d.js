@@ -7,8 +7,12 @@ import {
   combineStepParts,
   createCoordinateFrame,
   integrateStepMesh,
-  pointInFrame
-} from './tool-mass.mjs';
+  pointInFrame,
+  checkStepChunks,
+  measureStepGeometry,
+  requiresStepTopology,
+  stepSourceDigest
+} from './tool-mass.mjs?v=20261216-closed-1';
 import { averagePoints, buildStepSnapCandidates } from './snap-geometry.mjs';
 import { geometryEdges } from './tool-engine.mjs?v=20261122-edges-1';
 import { cadColorToHex } from './step-export-transform.mjs?v=20260719-ry-trackball-1';
@@ -16,11 +20,11 @@ import { cadColorToHex } from './step-export-transform.mjs?v=20260719-ry-trackba
 const OCCT_IMPORT_BASE_URL = './vendor/occt/';
 const OCCT_IMPORT_SCRIPT_URL = `${OCCT_IMPORT_BASE_URL}occt-import-js.js`;
 const KG_PER_MM3_PER_G_PER_CM3 = 1e-6;
-const LARGE_STEP_ENGINE_MIN_BYTES = 100 * 1024 * 1024;
-const LARGE_STEP_ENGINE_WORKER_URL = '../2_3DSimulation/step-import-worker.js?v=20261016-xcaf-assembly-2';
+const LARGE_STEP_ENGINE_MIN_BYTES = 32 * 1024 * 1024;
+const LARGE_STEP_ENGINE_WORKER_URL = '../2_3DSimulation/step-import-worker.js?v=20261216-solid-mass-1';
 const MODE_D_STEP_CACHE_DB_NAME = 'inorobot-tool-mode-d-step-cache';
 const MODE_D_STEP_CACHE_STORE_NAME = 'imports';
-const MODE_D_STEP_CACHE_SCHEMA = 1;
+const MODE_D_STEP_CACHE_SCHEMA = 2;
 const MODE_D_STEP_CACHE_MAX_BYTES = 32 * 1024 * 1024;
 const MODE_D_STEP_CACHE_MAX_ENTRIES = 3;
 const DEFAULT_STEP_IMPORT_OPTIONS = Object.freeze({
@@ -879,9 +883,10 @@ function normalizeLargeWorkerMesh(meshDefinition, sourceFile) {
     },
     index: { array: indices },
     brep_faces: Array.isArray(meshDefinition.brepFaces) ? meshDefinition.brepFaces : [],
+    stepMass: meshDefinition.stepMass,
     largeModelChunk: Boolean(meshDefinition.largeModelChunk),
-    chunkIndex: Number(meshDefinition.chunkIndex) || 0,
-    chunkCount: Number(meshDefinition.chunkCount) || 1
+    chunkIndex: meshDefinition.chunkIndex ?? 0,
+    chunkCount: meshDefinition.chunkCount ?? 1
   };
 }
 
@@ -991,7 +996,7 @@ function importStepInWorker(buffer, fileName, onProgress, importOptions = DEFAUL
   });
 }
 
-function importLargeStepInWorker(buffer, sourceFile, qualityKey, onMesh, onProgress) {
+function importLargeStepInWorker(buffer, sourceFile, qualityKey, onMesh, onProgress, preserveSmallQuality = false) {
   const session = getModeDLargeStepImportWorkerSession();
   if (session.pendingReject) return Promise.reject(new Error('Large STEP import worker is already busy.'));
   return new Promise((resolve, reject) => {
@@ -1054,10 +1059,14 @@ function importLargeStepInWorker(buffer, sourceFile, qualityKey, onMesh, onProgr
       worker.postMessage({
         type: 'parse',
         requestId,
-        engine: 'large',
         fileBuffer: buffer,
         fileName: sourceFile.name,
-        parameters: getLargeStepTessellationParameters(sourceFile.size, qualityKey)
+        // Retain the requested display precision on small topology-sensitive imports.
+        ...(!preserveSmallQuality
+          ? { engine: 'large', parameters: getLargeStepTessellationParameters(sourceFile.size, qualityKey) }
+          : qualityKey === 'ultra-light'
+            ? { engine: 'large', parameters: { linearDeflectionAbsolute: 5, angularDeflection: 1.2 } }
+            : { engine: 'xcaf', parameters: DEFAULT_STEP_IMPORT_OPTIONS })
       }, [buffer]);
     } catch (error) {
       finish(reject, error, true);
@@ -1143,9 +1152,9 @@ function annotateStepHierarchy(result) {
   return result;
 }
 
-async function importStepWithFallback(file, onProgress, importOptions = DEFAULT_STEP_IMPORT_OPTIONS) {
+async function importStepWithFallback(file, onProgress, importOptions = DEFAULT_STEP_IMPORT_OPTIONS, source = null) {
   try {
-    const buffer = await file.arrayBuffer();
+    const buffer = source ?? await file.arrayBuffer();
     return await importStepInWorker(buffer, file.name, onProgress, importOptions);
   } catch (workerError) {
     if (workerError?.name === 'AbortError') throw workerError;
@@ -1167,8 +1176,9 @@ function canUseModeDStepCache(file, useLargeStepEngine = false) {
   }
 }
 
-function getModeDStepCacheKey(file, importQuality) {
+function getModeDStepCacheKey(file, importQuality, digest) {
   return JSON.stringify({
+    digest,
     schema: MODE_D_STEP_CACHE_SCHEMA,
     name: file.name,
     size: file.size,
@@ -1287,14 +1297,136 @@ function createCenterOnlySnapData(geometryProperties, triangleCount, reason = ''
   };
 }
 
+function mergeLargeStepChunks(chunks) {
+  const ordered = checkStepChunks(chunks);
+  if (ordered.length === 1) return ordered[0];
+  const first = ordered[0];
+  let totalPositions = 0;
+  let totalIndices = 0;
+  let hasAllNormals = true;
+  for (const chunk of ordered) {
+    const positions = chunk.attributes?.position?.array;
+    const indices = chunk.index?.array;
+    const normals = chunk.attributes?.normal?.array;
+    totalPositions += positions?.length || 0;
+    totalIndices += indices?.length || 0;
+    if (!(normals instanceof Float32Array) || normals.length !== positions?.length) {
+      hasAllNormals = false;
+    }
+  }
+  const mergedPositions = new Float32Array(totalPositions);
+  const mergedNormals = hasAllNormals ? new Float32Array(totalPositions) : null;
+  const mergedIndices = new Uint32Array(totalIndices);
+  const mergedBrepFaces = [];
+  let posOffset = 0;
+  let idxOffset = 0;
+  let vertexBase = 0;
+  let triangleBase = 0;
+  for (const chunk of ordered) {
+    const positions = chunk.attributes.position.array;
+    const indices = chunk.index.array;
+    mergedPositions.set(positions, posOffset);
+    if (mergedNormals) mergedNormals.set(chunk.attributes.normal.array, posOffset);
+    for (let i = 0; i < indices.length; i += 1) {
+      mergedIndices[idxOffset + i] = indices[i] + vertexBase;
+    }
+    if (Array.isArray(chunk.brep_faces)) {
+      for (const face of chunk.brep_faces) {
+        if (face && Number.isInteger(face.first) && Number.isInteger(face.last)) {
+          mergedBrepFaces.push({
+            ...face,
+            first: face.first + triangleBase,
+            last: face.last + triangleBase
+          });
+        }
+      }
+    }
+    posOffset += positions.length;
+    idxOffset += indices.length;
+    vertexBase += positions.length / 3;
+    triangleBase += Math.floor(indices.length / 3);
+  }
+  return {
+    name: first.name,
+    partId: first.partId,
+    partName: first.partName,
+    stepMass: first.stepMass,
+    color: first.color,
+    attributes: {
+      position: { array: mergedPositions },
+      ...(mergedNormals ? { normal: { array: mergedNormals } } : {})
+    },
+    index: { array: mergedIndices },
+    brep_faces: mergedBrepFaces,
+    largeModelChunk: false,
+    chunkIndex: 0,
+    chunkCount: 1
+  };
+}
+
+async function runLargeStepImport(file, importQuality, sourceFormat, importGeneration, importContext, source = null) {
+  const buffer = source ?? await file.arrayBuffer();
+  throwIfCadImportIsStale(importGeneration);
+  let received = 0;
+  const requireNativeMass = !!source || file.size >= LARGE_STEP_ENGINE_MIN_BYTES;
+  const pendingChunksByPart = new Map();
+  const completed = new Set();
+  const appendSafe = (meshDefinition) => {
+    if (requireNativeMass && !meshDefinition.stepMass) throw new Error(uiText('닫힌 솔리드를 확인할 수 없어 부하를 계산하지 않았습니다.'));
+    if (completed.has(meshDefinition.partId)) throw new Error('Duplicated STEP part.');
+    appendImportedStepMesh(meshDefinition, completed.size, sourceFormat, importContext);
+    completed.add(meshDefinition.partId);
+  };
+  const flushPartChunks = (partKey) => {
+    const entry = pendingChunksByPart.get(partKey);
+    if (!entry) return;
+    pendingChunksByPart.delete(partKey);
+    appendSafe(mergeLargeStepChunks(entry.chunks));
+  };
+  const result = await importLargeStepInWorker(
+    buffer,
+    file,
+    importQuality.key,
+    (meshDefinition) => {
+      if (!isCurrentCadImport(importGeneration)) return;
+      received++;
+      const chunkCount = meshDefinition.chunkCount;
+      if (chunkCount > 1 && meshDefinition.partId) {
+        const partKey = meshDefinition.partId;
+        let entry = pendingChunksByPart.get(partKey);
+        if (!entry) {
+          entry = { expectedCount: chunkCount, chunks: [] };
+          pendingChunksByPart.set(partKey, entry);
+        }
+        entry.chunks.push(meshDefinition);
+        if (entry.chunks.length >= entry.expectedCount) flushPartChunks(partKey);
+        return;
+      }
+      appendSafe(meshDefinition);
+    },
+    (message) => {
+      if (isCurrentCadImport(importGeneration)) setStatus(message);
+    },
+    Boolean(source)
+  );
+  throwIfCadImportIsStale(importGeneration);
+  if (pendingChunksByPart.size || result.meshCount !== received) throw new Error('Incomplete STEP assembly.');
+  return result;
+}
+
 function appendImportedStepMesh(meshDefinition, index, sourceFormat, context) {
-  const geometryProperties = integrateStepMesh(meshDefinition);
-  const snapData = createCenterOnlySnapData(
+  const invalidMass = meshDefinition.stepMass?.source === 'invalid';
+  const geometryProperties = invalidMass ? null : sourceFormat === 'STEP' ? measureStepGeometry([{
+    ...meshDefinition,
+    positions: flatten(meshDefinition.attributes.position.array),
+    indices: flatten(meshDefinition.index.array)
+  }]) : integrateStepMesh(meshDefinition);
+  const snapData = geometryProperties ? createCenterOnlySnapData(
     geometryProperties,
     meshTriangleCount(meshDefinition),
     'on-demand-face-analysis'
-  );
-  context.simplifiedSnapPartCount += 1;
+  ) : { candidates: [], stats: { triangleCount: meshTriangleCount(meshDefinition), candidateCount: 0 } };
+  if (geometryProperties) context.simplifiedSnapPartCount += 1;
 
   const geometry = createThreeGeometry(meshDefinition);
   const MaterialClass = context.largeModel ? THREE.MeshLambertMaterial : THREE.MeshStandardMaterial;
@@ -1318,6 +1450,7 @@ function appendImportedStepMesh(meshDefinition, index, sourceFormat, context) {
     cadPartKey: meshDefinition.partId || `cad-mesh-${index}`,
     cadPartName: meshDefinition.partName || mesh.name,
     mesh,
+    invalidMass,
     geometry: geometryProperties,
     brepFaces: Array.isArray(meshDefinition.brep_faces) ? meshDefinition.brep_faces : [],
     snapStats: snapData.stats,
@@ -1355,10 +1488,6 @@ async function loadCadFile(file) {
   cancelModeDStepImports();
   const sourceFormat = extension === 'stl' ? 'STL' : 'STEP';
   const importQuality = getSelectedStepImportQuality();
-  const useLargeStepEngine = sourceFormat === 'STEP' && file.size >= LARGE_STEP_ENGINE_MIN_BYTES;
-  const cacheKey = sourceFormat === 'STEP' && canUseModeDStepCache(file, useLargeStepEngine)
-    ? getModeDStepCacheKey(file, importQuality)
-    : null;
   setStatus(() => uiFormat('{format} {quality} 품질로 불러오는 중입니다.', {
     format: sourceFormat,
     quality: uiText(importQuality.label)
@@ -1371,11 +1500,17 @@ async function loadCadFile(file) {
   state.sourceCadFormat = sourceFormat;
 
   try {
+    const source = sourceFormat === 'STEP' && file.size < LARGE_STEP_ENGINE_MIN_BYTES ? await file.arrayBuffer() : null;
+    const useLargeStepEngine = sourceFormat === 'STEP' && (!source || requiresStepTopology(source));
+    const digest = source && canUseModeDStepCache(file, useLargeStepEngine) ? await stepSourceDigest(source) : null;
+    const cacheKey = digest ? getModeDStepCacheKey(file, importQuality, digest) : null;
+    throwIfCadImportIsStale(importGeneration);
     let result;
     const importContext = {
       simplifiedSnapPartCount: 0,
       largeModel: useLargeStepEngine
     };
+    let usedLargeStepEngine = useLargeStepEngine;
     if (extension === 'stl') {
       result = { success: true, meshes: [await createStlMeshDefinition(file)] };
     } else {
@@ -1385,82 +1520,42 @@ async function loadCadFile(file) {
       }
       throwIfCadImportIsStale(importGeneration);
       if (!result && useLargeStepEngine) {
-        const buffer = await file.arrayBuffer();
-        let meshIndex = 0;
-        result = await importLargeStepInWorker(
-          buffer,
-          file,
-          importQuality.key,
-          (meshDefinition) => {
-            if (!isCurrentCadImport(importGeneration)) return;
-            appendImportedStepMesh(meshDefinition, meshIndex, sourceFormat, importContext);
-            meshIndex += 1;
-          },
-          (message) => {
-            if (isCurrentCadImport(importGeneration)) setStatus(message);
-          }
-        );
+        result = await runLargeStepImport(file, importQuality, sourceFormat, importGeneration, importContext, source);
       } else if (!result) {
-        result = await importStepWithFallback(
-          file,
-          (message) => {
-            if (isCurrentCadImport(importGeneration)) setStatus(message);
-          },
-          importQuality.importOptions
-        );
-        if (cacheKey && result?.success && Array.isArray(result.meshes)) {
-          scheduleModeDStepCacheWrite(cacheKey, result);
+        try {
+          result = await importStepWithFallback(
+            file,
+            (message) => {
+              if (isCurrentCadImport(importGeneration)) setStatus(message);
+            },
+            importQuality.importOptions, source
+          );
+        } catch (standardError) {
+          if (standardError?.name === 'AbortError') throw standardError;
+          console.warn('Standard STEP import failed; retrying with the large STEP engine.', standardError);
+          usedLargeStepEngine = true;
+          importContext.largeModel = true;
+          result = await runLargeStepImport(file, importQuality, sourceFormat, importGeneration, importContext);
         }
       }
     }
     throwIfCadImportIsStale(importGeneration);
-    if (!result?.success || (sourceFormat === 'STEP' && !useLargeStepEngine && !Array.isArray(result.meshes))) {
+    if (!result?.success || (sourceFormat === 'STEP' && !usedLargeStepEngine && !Array.isArray(result.meshes))) {
       throw new Error('CAD file could not be read.');
     }
 
     for (let index = 0; index < (result.meshes?.length || 0); index += 1) {
       throwIfCadImportIsStale(importGeneration);
-      const meshDefinition = result.meshes[index];
       try {
-        const geometryProperties = integrateStepMesh(meshDefinition);
-        const snapData = createCenterOnlySnapData(
-          geometryProperties,
-          meshTriangleCount(meshDefinition),
-          'on-demand-face-analysis'
-        );
-        importContext.simplifiedSnapPartCount += 1;
-        const geometry = createThreeGeometry(meshDefinition);
-        const material = new THREE.MeshStandardMaterial({
-          color: getDisplayColor(meshDefinition.color),
-          roughness: 0.58,
-          metalness: 0.18,
-          side: THREE.DoubleSide
-        });
-        const mesh = new THREE.Mesh(geometry, material);
-        mesh.name = meshDefinition.partName || meshDefinition.name || `Part ${index + 1}`;
-        state.modelGroup.add(mesh);
-        const partIndex = state.parts.length;
-        mesh.userData.modeDPartIndex = partIndex;
-        state.parts.push({
-          name: mesh.name,
-          cadPartKey: meshDefinition.partId || `cad-mesh-${index}`,
-          cadPartName: meshDefinition.partName || mesh.name,
-          mesh,
-          geometry: geometryProperties,
-          brepFaces: Array.isArray(meshDefinition.brep_faces) ? meshDefinition.brep_faces : [],
-          snapStats: snapData.stats,
-          sourceColorHex: cadColorToHex(meshDefinition.color),
-          materialKey: 'aluminum',
-          densityKgPerMm3: MATERIALS.aluminum.density,
-          enabled: true
-        });
-        state.snapCandidates.push(...snapData.candidates.map((candidate) => ({
-          ...candidate,
-          point: new THREE.Vector3(...candidate.point),
-          partIndex
-        })));
+        appendImportedStepMesh(result.meshes[index], index, sourceFormat, importContext);
       } catch (error) {
-        console.warn(`Skipped non-solid ${sourceFormat} mesh ${index + 1}:`, error);
+        if (sourceFormat !== 'STEP') throw error;
+        // Never keep a plausible-looking subtotal from a partial import.
+        // Retry the entire source before showing any mass to the user.
+        console.warn('STEP mesh could not be validated. Retrying the whole assembly.', error);
+        clearParts();
+        importContext.simplifiedSnapPartCount = 0;
+        break;
       }
       if (index > 0 && index % 20 === 0) {
         if (isCurrentCadImport(importGeneration)) {
@@ -1475,14 +1570,32 @@ async function loadCadFile(file) {
     }
 
     throwIfCadImportIsStale(importGeneration);
+    if (sourceFormat === 'STEP' && !usedLargeStepEngine && !state.parts.length) {
+      console.warn('Standard STEP importer returned no valid solid meshes; retrying with the large STEP engine.');
+      usedLargeStepEngine = true;
+      importContext.largeModel = true;
+      result = await runLargeStepImport(file, importQuality, sourceFormat, importGeneration, importContext);
+      throwIfCadImportIsStale(importGeneration);
+    }
+    if (cacheKey && !usedLargeStepEngine && state.parts.length && result?.success && Array.isArray(result.meshes)) {
+      scheduleModeDStepCacheWrite(cacheKey, result);
+    }
     if (!state.parts.length) throw new Error(uiText('계산 가능한 솔리드가 없습니다.'));
     state.sourceStepFile = extension === 'stl' ? null : file;
     state.sourceCadFormat = sourceFormat;
     renderParts();
     syncPartOutlines();
     fitCameraToModel();
-    el.calculate.disabled = false;
+    el.calculate.disabled = !state.parts.some(part => part.geometry);
     el.exportStep.disabled = extension === 'stl';
+    if (state.parts.some(part => part.invalidMass)) {
+      setStatus('닫힌 솔리드를 확인할 수 없어 부하를 계산하지 않았습니다.', 'error');
+      return;
+    }
+    if (el.calculate.disabled) {
+      setStatus('계산 가능한 솔리드가 없습니다.', 'error');
+      return;
+    }
     setSnapReadout(() => `${uiText('스냅 후보')} ${state.snapCandidates.length.toLocaleString()}${uiText('개가 준비되었습니다.')}`);
     const simplifiedNote = importContext.simplifiedSnapPartCount
       ? ` · ${uiText('면을 선택하면 상세 스냅 후보를 계산합니다.')}`
@@ -1563,6 +1676,8 @@ function getPartGroups() {
     group.volumeMm3 = group.parts.reduce((sum, entry) => sum + Number(entry.part.geometry?.volumeMm3 || 0), 0);
     group.name = group.displayName;
     group.geometry = { volumeMm3: group.volumeMm3 };
+    group.surface = group.parts.every(entry => !entry.part.geometry);
+    group.invalidMass = group.parts.some(entry => entry.part.invalidMass);
     group.enabled = group.parts.every((entry) => entry.part.enabled !== false);
     const firstPart = group.parts[0]?.part;
     const hasUniformMaterial = group.parts.every((entry) => entry.part.materialKey === firstPart?.materialKey);
@@ -1609,12 +1724,12 @@ function renderParts() {
               <span class="cad-part-tree-icon"><i class="fa-solid fa-cube"></i></span>
               <span>
                 <b title="${escapeHtml(part.name)}">${escapeHtml(part.name)}</b>
-                <small>${part.geometry.volumeMm3.toFixed(1)} mm³</small>
+                <small>${part.invalidMass ? uiText('계산 불가') : part.surface ? uiText('표면 · 질량 제외') : part.geometry.volumeMm3.toFixed(1) + ' mm³'}</small>
               </span>
             </button>
             <div class="cad-part-material">
-              <select data-part-material aria-label="${escapeHtml(part.name)} ${uiText('재질')}">${materialOptions(part.materialKey)}</select>
-              <input type="number" data-part-density value="${Number((part.densityKgPerMm3 / KG_PER_MM3_PER_G_PER_CM3).toFixed(6))}" step="0.01" min="0" aria-label="${escapeHtml(part.name)} ${uiText('밀도')}">
+              <select data-part-material ${part.surface ? 'disabled' : ''} aria-label="${escapeHtml(part.name)} ${uiText('재질')}">${materialOptions(part.materialKey)}</select>
+              <input type="number" data-part-density ${part.surface ? 'disabled' : ''} value="${Number((part.densityKgPerMm3 / KG_PER_MM3_PER_G_PER_CM3).toFixed(6))}" step="0.01" min="0" aria-label="${escapeHtml(part.name)} ${uiText('밀도')}">
               <span class="cad-density-unit">g/cm³</span>
             </div>
           </div>
@@ -2296,7 +2411,12 @@ function calculateMassProperties() {
     if (!state.parts.length) throw new Error(uiText('CAD 파일을 먼저 불러오세요.'));
     readCoordinateInputs();
     const frame = getFrame();
-    const result = combineStepParts(state.parts, frame);
+    if (state.parts.some(part => part.invalidMass && part.enabled)) {
+      throw new Error('닫힌 솔리드를 확인할 수 없어 부하를 계산하지 않았습니다.');
+    }
+    const solids = state.parts.filter(part => part.geometry && part.enabled);
+    if (!solids.length) throw new Error(uiText('계산 가능한 솔리드가 없습니다.'));
+    const result = combineStepParts(solids, frame);
     const tcpTool = pointInFrame(state.tcp.toArray(), frame);
 
     el.mass.textContent = `${result.massKg.toFixed(4)} kg`;
@@ -2328,7 +2448,8 @@ function calculateMassProperties() {
     updateCadRobotSelectionAvailability();
     calculateCadRobotSuitability();
     el.result.classList.remove('hide');
-    setStatus('계산이 완료되었습니다.', 'ok');
+    setStatus(solids.some(part => part.geometry.source === 'closed-mesh')
+      ? '닫힌 메시로 계산한 근삿값입니다.' : '계산이 완료되었습니다.', 'ok');
     el.result.scrollIntoView({ behavior: 'smooth', block: 'start' });
   } catch (error) {
     console.error('Mode D calculation failed:', error);

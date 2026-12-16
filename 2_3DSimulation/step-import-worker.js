@@ -261,6 +261,54 @@ function prepareMergedStepImport(fileBuffer) {
     return { fileBuffer: result.buffer, mergedTags: tags, hasMergedFaceStyles: hasOverridingStyles && tags.size > 0 };
 }
 
+// Compute mass on complete, placed B-reps. Render buckets contain arbitrary
+// face ranges, NOT closed bodies. Enumerating shells here would also add the
+// volume of cavities and of unrelated construction surfaces.
+function measureStepSolids(kernel, shape) {
+    let solids = [];
+    try {
+        solids = kernel.getSubShapes(shape, 'solid');
+        return combineStepSolids(solids.map(solid => {
+            if (!kernel.isValid(solid)) throw new Error('Invalid STEP solid.');
+            const volumeMm3 = kernel.getVolume(solid);
+            const { x, y, z } = kernel.getCenterOfMass(solid);
+            const tensor = Array.from(kernel.getInertia(solid));
+            if (!(volumeMm3 > 0) || tensor.length !== 9 ||
+                ![volumeMm3, x, y, z, ...tensor].every(Number.isFinite) ||
+                [0, 4, 8].some(i => tensor[i] < 0)) throw new Error('Invalid STEP mass properties.');
+            return { source: 'occt-solid', solidCount: 1, volumeMm3, centroidMm: [x, y, z],
+                inertiaCentroidMm5: [tensor.slice(0, 3), tensor.slice(3, 6), tensor.slice(6)] };
+        }));
+    } catch (error) {
+        // Still render an invalid model, but never report a partial assembly.
+        console.warn('STEP mass unavailable:', error);
+        return { source: 'invalid' };
+    } finally {
+        for (const solid of solids) kernel.release(solid);
+    }
+}
+
+function combineStepSolids(entries) {
+    if (entries.some(entry => !entry || entry.source === 'invalid')) return { source: 'invalid' };
+    const bodies = entries.filter(entry => entry.source === 'occt-solid');
+    if (!bodies.length) return { source: 'surface', solidCount: 0 };
+    if (bodies.length === 1) return bodies[0];
+    const solidCount = bodies.reduce((n, body) => n + body.solidCount, 0);
+    const volumeMm3 = bodies.reduce((sum, body) => sum + body.volumeMm3, 0);
+    const centroidMm = [0, 1, 2].map(i =>
+        bodies.reduce((sum, body) => sum + body.volumeMm3 * body.centroidMm[i], 0) / volumeMm3);
+    const inertiaCentroidMm5 = Array.from({ length: 3 }, () => [0, 0, 0]);
+    for (const body of bodies) {
+        const d = body.centroidMm.map((v, i) => v - centroidMm[i]);
+        const r2 = d[0] ** 2 + d[1] ** 2 + d[2] ** 2;
+        for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
+            inertiaCentroidMm5[i][j] += body.inertiaCentroidMm5[i][j]
+                + body.volumeMm3 * ((i === j ? r2 : 0) - d[i] * d[j]);
+        }
+    }
+    return { source: 'occt-solid', solidCount, volumeMm3, centroidMm, inertiaCentroidMm5 };
+}
+
 function packAtomicMergedStep(entries, partMeta) {
     const indexCount = entries.reduce((sum, entry) => sum + entry.indexLength, 0);
     if (!indexCount || indexCount % 3) throw new Error('Invalid merged STEP triangle data.');
@@ -310,6 +358,7 @@ function packAtomicMergedStep(entries, partMeta) {
 
 function postAtomicMergedStep(entries, partMeta, requestId) {
     const mesh = packAtomicMergedStep(entries, partMeta);
+    if (entries.some(entry => entry.stepMass)) mesh.stepMass = combineStepSolids(entries.map(entry => entry.stepMass));
     const transfer = [mesh.positions.buffer, mesh.indices.buffer, mesh.colors.buffer];
     if (mesh.normals) transfer.push(mesh.normals.buffer);
     self.postMessage({ type: 'mesh', requestId, mesh }, transfer);
@@ -645,6 +694,7 @@ function createLargeMeshChunk(mesh, triangleRanges, preservesFaces = true, verte
 function largeMergedEntry(mesh, partMeta) {
     const ranges = getCompleteLargeMeshFaceRanges(mesh);
     return {
+        stepMass: partMeta.stepMass,
         // Keep owned arrays while other native shapes are tessellated/released.
         positions: new Float32Array(mesh.positions), indices: new Uint32Array(mesh.indices),
         normals: mesh.normals ? new Float32Array(mesh.normals) : null,
@@ -683,6 +733,8 @@ function postLargeMeshChunks(mesh, message, requestId, partMeta = {}) {
             partId: partMeta.partId || 'cad-large-whole',
             partName: partMeta.partName || message.fileName || 'STEP Assembly',
             assemblyPath: partMeta.assemblyPath || [],
+            // One measurement per occurrence, independent of render quality and chunk size.
+            ...(chunkIndex === 0 ? { stepMass: partMeta.stepMass } : {}),
             largeModelChunk: true,
             chunkIndex,
             chunkCount: groups.length
@@ -972,6 +1024,7 @@ async function parseLargeStepFile(message, requestId, preparedStep = null) {
                 let placedShape = null;
                 try {
                     if (part.placement) placedShape = kernel.located(part.shapeHandle, part.placement);
+                    part.stepMass = measureStepSolids(kernel, placedShape ?? part.shapeHandle);
                     const mesh = measureStepPhase(timings, 'tessellationMs', () => kernel.meshShape(placedShape ?? part.shapeHandle, {
                         linearDeflection: rootDeflections?.get(part.rootLabel) ?? (Number(message.parameters?.linearDeflectionAbsolute) || 1),
                         angularDeflection: Number(message.parameters?.angularDeflection) || 0.8
@@ -1028,6 +1081,7 @@ async function parseLargeStepFile(message, requestId, preparedStep = null) {
         sourceBuffer = null;
 
         self.postMessage({ type: 'progress', requestId, phase: 'tessellating' });
+        const stepMass = measureStepSolids(kernel, shape);
         const mesh = measureStepPhase(timings, 'tessellationMs', () => kernel.meshShape(shape, {
             linearDeflection: Number(message.parameters?.linearDeflectionAbsolute) || 1,
             angularDeflection: Number(message.parameters?.angularDeflection) || 0.8
@@ -1041,7 +1095,7 @@ async function parseLargeStepFile(message, requestId, preparedStep = null) {
         shape = null;
 
         self.postMessage({ type: 'progress', requestId, phase: 'packing', sourceMeshCount: 1 });
-        const meshCount = measureStepPhase(timings, 'packingMs', () => postLargeMeshChunks(mesh, message, requestId));
+        const meshCount = measureStepPhase(timings, 'packingMs', () => postLargeMeshChunks(mesh, message, requestId, { stepMass }));
         self.postMessage({
             type: 'done',
             requestId,

@@ -11,7 +11,8 @@ const html = readFileSync(new URL('../3_ToolSelector/index.html', import.meta.ur
 
 assert.doesNotMatch(html, /<script[^>]+occt-import-js@0\.0\.23/);
 assert.match(source, /new Worker\(new URL\('\.\/step-import-worker\.js\?v=20260720-exact-small-1', import\.meta\.url\)\)/);
-assert.match(source, /LARGE_STEP_ENGINE_MIN_BYTES\s*=\s*100 \* 1024 \* 1024/);
+assert.match(source, /LARGE_STEP_ENGINE_MIN_BYTES\s*=\s*32 \* 1024 \* 1024/);
+assert.match(source, /mergeLargeStepChunks/);
 assert.match(source, /LARGE_STEP_ENGINE_WORKER_URL\s*=\s*'\.\.\/2_3DSimulation\/step-import-worker\.js/);
 assert.match(source, /STEP_IMPORT_QUALITY_PRESETS/);
 assert.match(source, /linearDeflectionType: 'absolute_value'/);
@@ -48,7 +49,7 @@ assert.match(worker, /self\.postMessage\(\{ type: 'complete', result: compactRes
 const occtVersion = largeWorker.match(/occt-wasm@(\d+\.\d+\.\d+)\/dist\/index\.js/)?.[1];
 assert.ok(occtVersion && largeWorker.includes(`occt-wasm@${occtVersion}/dist/occt-wasm.wasm`));
 assert.match(largeWorker, /async function parseLargeStepFile\(message, requestId, preparedStep = null\)/);
-assert.match(largeWorker, /await parseLargeStepFile\(message, requestId\);/,
+assert.match(largeWorker, /(?:await|return) parseLargeStepFile\(message, requestId\);/,
   'The shared worker must still accept Tool Mode D requests without a preprocessed STEP.');
 assert.match(largeWorker, /kernel\.importXCAFFromSTEP\(sourceBuffer\)/);
 assert.match(largeWorker, /function collectXcafParts\(document[,)]/);

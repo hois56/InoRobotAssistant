@@ -1,8 +1,14 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
 import {
   combineStepParts,
   createCoordinateFrame,
   integrateStepMesh,
+  measureStepGeometry,
+  transformStepGeometry,
+  requiresStepTopology,
+  stepSourceDigest,
   pointInFrame
 } from '../3_ToolSelector/tool-mass.mjs';
 
@@ -68,4 +74,68 @@ nearlyEqual(rotated.inertiaCenterKgM2[2][2], expectedCenter[2], 1e-10, 'rotated 
 const toolPoint = pointInFrame([10, 20, 30], createCoordinateFrame([10, 10, 10], [1, 0, 0], [0, 1, 0]));
 assert.deepEqual(toolPoint, [0, 10, 20]);
 
+// Triangles for a single solid can be split across render chunks. In a
+// translated frame the individual open chunks have opposite signed volumes.
+const splitBox = createBoxMesh(10, 20, 30, [100, 200, 300]);
+const chunks = [0, 1].map(chunkIndex => ({
+  partId: 'a',
+  chunkIndex,
+  chunkCount: 2,
+  positions: splitBox.attributes.position.array,
+  indices: splitBox.index.array.slice(chunkIndex * 18, (chunkIndex + 1) * 18)
+}));
+const closed = measureStepGeometry(chunks.slice().reverse());
+assert.equal(closed.source, 'closed-mesh');
+nearlyEqual(closed.volumeMm3, 6000, 1e-7, 'signed chunk volume');
+assert.deepEqual(closed.centroidMm, [105, 210, 315]);
+assert.throws(() => measureStepGeometry(chunks.slice(1)), /Incomplete/);
+assert.throws(() => measureStepGeometry([chunks[0], chunks[0]]), /duplicated/);
+assert.throws(() => measureStepGeometry([{ ...chunks[0], chunkCount: 1 }]), /Open/);
+assert.throws(() => measureStepGeometry([{ stepMass: { source: 'invalid' } }]), /Invalid STEP/);
+assert.equal(measureStepGeometry([{ stepMass: { source: 'surface', solidCount: 0 } }]), null);
+
+// The worker filters out sheets, preserves each solid's void-aware moments,
+// checks validity and releases all occurrence handles even on failure.
+const worker = { self: { addEventListener() {} }, console: { warn() {} } };
+runInNewContext(readFileSync(new URL('../2_3DSimulation/step-import-worker.js', import.meta.url), 'utf8'), worker);
+const released = [];
+const kernel = {
+  getSubShapes: (shape, type) => type === 'solid' ? shape : [],
+  isValid: s => s.valid !== false,
+  getVolume: s => s.volume,
+  getCenterOfMass: s => ({ x: s.x, y: 0, z: 0 }),
+  getInertia: () => [3, 0, 0, 0, 4, 0, 0, 0, 5],
+  release: s => released.push(s)
+};
+const body = { volume: 5952, x: 10 };
+const sheet = worker.measureStepSolids(kernel, []);
+assert.equal(sheet.source, 'surface');
+const properties = worker.measureStepSolids(kernel, [body, { ...body, x: 20 }]);
+assert.equal(properties.solidCount, 2);
+assert.equal(properties.centroidMm[0], 15);
+assert.equal(properties.inertiaCentroidMm5[1][1], 8 + 2 * 5952 * 25);
+assert.equal(worker.measureStepSolids(kernel, [body, { valid: false }]).source, 'invalid');
+assert.equal(released.length, 4);
+const stepMass = worker.combineStepSolids([properties, sheet]);
+assert.equal(measureStepGeometry([{ ...chunks[0], stepMass }, chunks[1]]).volumeMm3, 11904);
+
+// Flange frame (180° about Y, nonzero offset) and nonuniform scale with reflection.
+const flange = transformStepGeometry(closed, [-1,0,0,0, 0,1,0,0, 0,0,-1,0, -26,8,101,1]);
+assert.deepEqual(flange.centroidMm, [-131, 218, -214]);
+nearlyEqual(flange.volumeMm3, closed.volumeMm3, 1e-7, 'flange volume invariance');
+const reflected = transformStepGeometry(closed, [0,2,0,0, 3,0,0,0, 0,0,4,0, 0,0,0,1]);
+const other = integrateStepMesh(createBoxMesh(60, 20, 120));
+nearlyEqual(reflected.volumeMm3, other.volumeMm3, 1e-6, 'volume determinant');
+for (let i = 0; i < 3; i++) {
+  nearlyEqual(flange.inertiaCentroidMm5[i][i], closed.inertiaCentroidMm5[i][i], 1e-7, 'flange inertia');
+  nearlyEqual(reflected.inertiaCentroidMm5[i][i], other.inertiaCentroidMm5[i][i], 1e-5, 'reflected inertia');
+}
+const encoder = new TextEncoder();
+for (const token of ['BREP_WITH_VOIDS', 'OPEN_SHELL', 'SHELL_BASED_SURFACE_MODEL']) {
+  assert.equal(requiresStepTopology(encoder.encode(' '.repeat(1024 * 1024 - 5) + token + '()').buffer), true);
+}
+assert.equal(requiresStepTopology(encoder.encode('MANIFOLD_SOLID_BREP()').buffer), false);
+if (globalThis.crypto?.subtle) {
+  assert.notEqual(await stepSourceDigest(encoder.encode('one')), await stepSourceDigest(encoder.encode('two')));
+}
 console.log('Tool Mode D mass-property validation passed.');

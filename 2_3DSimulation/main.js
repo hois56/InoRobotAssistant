@@ -63,8 +63,12 @@ import { buildStepSnapCandidates } from '../3_ToolSelector/snap-geometry.mjs?v=2
 import {
     combineStepParts,
     createCoordinateFrame,
-    integrateStepMesh
-} from '../3_ToolSelector/tool-mass.mjs';
+    integrateStepMesh,
+    measureStepGeometry,
+    requiresStepTopology,
+    stepSourceDigest,
+    transformStepGeometry
+} from '../3_ToolSelector/tool-mass.mjs?v=20261216-closed-1';
 import { MeshCollisionSystem } from './collision-system.mjs?v=20261213-stopper';
 import { isSimulationCollisionPair, shouldReportSimulationCollision, measureScaraToolSeat } from './collision-policy-core.mjs?v=20261213-stopper';
 import {
@@ -27333,7 +27337,13 @@ function normalizeToolLoadProperties(value = {}) {
 
 function getToolLoadPartRoots(model) {
     const parts = getImportedModelParts(model).filter(part => !part.userData.modelPartAggregate);
-    return parts.length ? parts : [model];
+    if (!parts.length) return [model];
+    // Keep construction surfaces selectable/renderable in the tree, but
+    // do not offer a density input for a part known to have no volume.
+    return parts.filter(part => {
+        const heads = (part.children || []).filter(child => child.userData.stepSource && child.userData.largeModelChunkIndex === 0);
+        return !heads.length || !heads.every(head => head.userData.stepMass?.source === 'surface');
+    });
 }
 
 function getToolLoadPartKey(part, index) {
@@ -27490,12 +27500,13 @@ function getToolLoadGeometryParts(model, mode, densityOverride = null) {
     const settingsByKey = new Map(settings.map((part) => [part.key, part]));
     const seenMeshes = new Set();
     const geometryParts = [];
+    const isStep = /^(?:step|stp)$/i.test(model.userData.sourceExtension);
+    model.updateWorldMatrix(true, true);
+    const toTool = new THREE.Matrix4().makeScale(model.scale.x, model.scale.y, model.scale.z)
+        .multiply(model.matrixWorld.clone().invert());
     roots.forEach((root, rootIndex) => {
         const setting = settingsByKey.get(getToolLoadPartKey(root, rootIndex)) || settings[rootIndex];
-        root.traverse((object) => {
-            if (!object.isMesh || seenMeshes.has(object)) return;
-            seenMeshes.add(object);
-            const geometry = createToolLoadMeshGeometry(object, model);
+        const add = geometry => {
             if (!geometry) return;
             geometryParts.push({
                 name: setting?.name || root.name || uiFormat('Part {index}', { index: rootIndex + 1 }),
@@ -27507,7 +27518,53 @@ function getToolLoadGeometryParts(model, mode, densityOverride = null) {
                         ? densityOverride
                         : setting?.densityKgPerMm3 || TOOL_LOAD_MATERIALS.aluminum.densityKgPerMm3
             });
+        };
+        const groups = new Map();
+        root.traverse(object => {
+            if (!object.isMesh || seenMeshes.has(object) || object.userData.collisionDebugMesh ||
+                object.userData.outlineSource || object.userData.simulationSnapFaceOverlay || object.userData.virtualVisionHelper) return;
+            seenMeshes.add(object);
+            if (object.userData.stepMass?.source === 'legacy') {
+                throw new Error('이전 STEP 모델입니다. 원본 파일을 다시 가져온 후 재질을 확인하세요.');
+            }
+            if (!object.userData.stepSource && !object.userData.stepMass && !isStep) {
+                return add(createToolLoadMeshGeometry(object, model));
+            }
+            const key = object.userData.cadPartKey;
+            if (!key) throw new Error('Missing STEP part identity.');
+            // The worker measures the placed shape in source coordinates.
+            // Its render chunks must share one pivot, not one mass per chunk.
+            const relative = toTool.clone().multiply(object.matrixWorld);
+            const group = groups.get(key) || { transform: relative, chunks: [] };
+            if (!group.transform.elements.every((value, i) =>
+                Math.abs(value - relative.elements[i]) < 1e-7)) throw new Error('Invalid STEP part placement.');
+            groups.set(key, group);
+            group.chunks.push({
+                partId: key,
+                chunkIndex: object.userData.largeModelChunkIndex,
+                chunkCount: object.userData.largeModelChunkCount,
+                nativeChunk: object.userData.largeModelChunk,
+                stepMass: object.userData.stepMass,
+                positions: object.geometry.attributes.position.array,
+                indices: object.geometry.index?.array
+            });
         });
+        if (isStep && !groups.size) throw new Error('Missing STEP geometry.');
+        for (const { chunks, transform } of groups.values()) {
+            // Standard reader groups by render color rather than numbered
+            // chunks. Validate all its color buckets as one closed part.
+            if (chunks.length > 1 && chunks.every(c => !c.stepMass && !c.nativeChunk && c.chunkCount === 1)) {
+                chunks.forEach((chunk, i) => { chunk.chunkIndex = i; chunk.chunkCount = chunks.length; });
+            }
+            let geometry;
+            try {
+                geometry = measureStepGeometry(chunks);
+            } catch (error) {
+                console.warn('STEP load unavailable:', error);
+                throw new Error('닫힌 솔리드를 확인할 수 없어 부하를 계산하지 않았습니다.');
+            }
+            if (geometry) add(transformStepGeometry(geometry, transform.elements));
+        }
     });
     if (!geometryParts.length) throw new Error('Tool에 계산할 수 있는 닫힌 형상이 없습니다.');
     return geometryParts;
@@ -27515,10 +27572,9 @@ function getToolLoadGeometryParts(model, mode, densityOverride = null) {
 
 function calculateModelLoadResult(model, properties, densityOverride = null) {
     const frame = createCoordinateFrame([0, 0, 0], [1, 0, 0], [0, 1, 0]);
-    const result = combineStepParts(
-        getToolLoadGeometryParts(model, properties.mode, densityOverride),
-        frame
-    );
+    const parts = getToolLoadGeometryParts(model, properties.mode, densityOverride);
+    const result = combineStepParts(parts, frame);
+    if (parts.some(part => part.geometry.source === 'closed-mesh')) result.approximate = true;
     if (properties.mode !== TOOL_LOAD_MODE_MASS) return result;
     const targetMass = Number(properties.massKg);
     if (!Number.isFinite(targetMass) || targetMass <= 0) {
@@ -27544,7 +27600,7 @@ function calculateToolLoadInfo() {
         state.toolLoadInfo.error = '';
         renderToolLoadResult(finalResult);
         setToolLoadInfoStatus(
-            properties.mode === TOOL_LOAD_MODE_MASS
+            finalResult.approximate ? '닫힌 메시로 계산한 근삿값입니다.' : properties.mode === TOOL_LOAD_MODE_MASS
                 ? '입력한 질량을 기준으로 형상에 맞춰 계산되었습니다.'
                 : '재질 입력값을 기준으로 계산되었습니다.',
             'success'
@@ -27732,7 +27788,7 @@ function calculateArmLoadPropertiesFromModel() {
         });
         renderArmLoadPanel();
         setArmLoadStatus(
-            properties.calculationMode === TOOL_LOAD_MODE_MASS
+            result.approximate ? '닫힌 메시로 계산한 근삿값입니다.' : properties.calculationMode === TOOL_LOAD_MODE_MASS
                 ? '입력한 질량을 기준으로 암 로드 물성을 계산해 입력했습니다.'
                 : '선택한 재질을 기준으로 암 로드 물성을 계산해 입력했습니다.',
             'success'
@@ -29257,6 +29313,11 @@ function normalizeToolAttachmentTransform(value) {
     return { position, quaternion, scale };
 }
 
+function stableSourcePartKey(key) {
+    // Generic mesh/hierarchy keys include a Three.js UUID regenerated on every import.
+    return typeof key === 'string' && key && !/^(mesh|hierarchy)-[a-f0-9]{8}-/i.test(key) ? key : null;
+}
+
 function normalizeToolAttachmentSource(value) {
     if (!value || typeof value !== 'object') return null;
     const mode = value.mode === 'part-copy' || value.mode === 'model-reparent'
@@ -29269,7 +29330,8 @@ function normalizeToolAttachmentSource(value) {
     const sourcePartId = typeof value.sourcePartId === 'string' && value.sourcePartId
         ? value.sourcePartId
         : null;
-    const sourcePartIndex = Number.isInteger(Number(value.sourcePartIndex))
+    const sourcePartIndex = value.sourcePartIndex != null && value.sourcePartIndex !== ''
+        && Number.isInteger(Number(value.sourcePartIndex))
         && Number(value.sourcePartIndex) >= 0
         ? Number(value.sourcePartIndex)
         : null;
@@ -29279,6 +29341,7 @@ function normalizeToolAttachmentSource(value) {
         sourceModelId,
         sourcePartId,
         sourcePartIndex,
+        ...(stableSourcePartKey(value.sourcePartKey) ? { sourcePartKey: value.sourcePartKey } : {}),
         sourceVisible: value.sourceVisible !== false,
         ...(sourceTransform ? { sourceTransform } : {})
     };
@@ -29386,6 +29449,7 @@ function installSceneModelAsTool(sourceModel, sourcePart, robot, { allowDuringMo
                 mode: 'part-copy',
                 sourceModelId: ensureWorkspaceModelId(sourceModel),
                 sourcePartId: sourcePart.userData.modelPartId || null,
+                sourcePartKey: stableSourcePartKey(sourcePart.userData.cadPartKey),
                 sourcePartIndex: getImportedModelParts(sourceModel).indexOf(sourcePart),
                 sourceVisible: sourcePartWasVisible
             };
@@ -29576,7 +29640,8 @@ function normalizeGripObjectSource(value) {
     const sourcePartId = typeof value.sourcePartId === 'string' && value.sourcePartId
         ? value.sourcePartId
         : null;
-    const sourcePartIndex = Number.isInteger(Number(value.sourcePartIndex))
+    const sourcePartIndex = value.sourcePartIndex != null && value.sourcePartIndex !== ''
+        && Number.isInteger(Number(value.sourcePartIndex))
         && Number(value.sourcePartIndex) >= 0
         ? Number(value.sourcePartIndex)
         : null;
@@ -29585,6 +29650,7 @@ function normalizeGripObjectSource(value) {
         sourceModelId,
         sourcePartId,
         sourcePartIndex,
+        ...(stableSourcePartKey(value.sourcePartKey) ? { sourcePartKey: value.sourcePartKey } : {}),
         sourceVisible: value.sourceVisible !== false
     };
 }
@@ -29812,6 +29878,7 @@ function attachEquipmentObject(sourceModel, sourcePart = null, robot = getGripOb
             mode: 'part-copy',
             sourceModelId: ensureWorkspaceModelId(sourceModel),
             sourcePartId: sourcePart.userData.modelPartId || null,
+            sourcePartKey: stableSourcePartKey(sourcePart.userData.cadPartKey),
             sourcePartIndex: getImportedModelParts(sourceModel).indexOf(sourcePart),
             sourceVisible: sourcePart.visible !== false
         }
@@ -30274,7 +30341,7 @@ function getLargeStepTessellationParameters(fileSizeBytes, qualityKey = 'auto') 
 
 function getStepImportCacheKey(file, parameters, qualityKey = 'auto') {
     return [
-        'step-mesh-v12-merged-face-colors',
+        'step-mesh-v13-closed-solids',
         file.name,
         file.size,
         file.lastModified || 0,
@@ -30312,14 +30379,20 @@ function openStepImportCacheDb() {
     return state.stepImportCacheDbPromise;
 }
 
-async function readStepImportCache(key) {
+async function readStepImportCache(key, digest = null) {
     const db = await openStepImportCacheDb();
     if (!db) return null;
     return new Promise((resolve) => {
         try {
             const transaction = db.transaction(STEP_IMPORT_CACHE_STORE_NAME, 'readonly');
             const request = transaction.objectStore(STEP_IMPORT_CACHE_STORE_NAME).get(key);
-            request.addEventListener('success', () => resolve(request.result || null));
+            request.addEventListener('success', () => {
+                const record = request.result;
+                if (!record || (digest && record.sourceDigest !== digest)) return resolve(null);
+                if ((record.engine === 'xcaf' || record.engine === 'large') &&
+                    !record.meshes?.every(mesh => mesh.chunkIndex || mesh.stepMass)) return resolve(null);
+                resolve(record);
+            });
             request.addEventListener('error', () => resolve(null));
         } catch (_) {
             resolve(null);
@@ -30403,7 +30476,7 @@ function scheduleStepWorkerRelease(session) {
 function getStepImportWorkerSession() {
     if (state.stepImportWorkerSession) return state.stepImportWorkerSession;
 
-    const workerUrl = new URL('./step-import-worker.js?v=20261216-assembly-1', import.meta.url);
+    const workerUrl = new URL('./step-import-worker.js?v=20261216-solid-mass-1', import.meta.url);
     const worker = new Worker(workerUrl);
     const session = { worker, pending: 0, idleTimer: null };
     state.stepImportWorkerSession = session;
@@ -30427,7 +30500,7 @@ function warmStepImportWorker() {
     }
 }
 
-function createStepMeshFromWorker(meshDefinition, index, placement, performanceMode = false) {
+function createStepMeshFromWorker(meshDefinition, index, placement, performanceMode = false, stepSource = true) {
     const positions = meshDefinition?.positions;
     const indices = meshDefinition?.indices;
     if (!(positions instanceof Float32Array) || positions.length < 9
@@ -30489,6 +30562,10 @@ function createStepMeshFromWorker(meshDefinition, index, placement, performanceM
         mesh.userData.legacyPartMeshIndex = meshDefinition.legacyPartMeshIndex;
     }
     mesh.userData.largeModelMode = performanceMode;
+    // A cloned STEP part becomes a "part-copy" in the workspace. Keep its
+    // source on the mesh so it cannot fall back to per-chunk integration.
+    if (stepSource) mesh.userData.stepSource = true;
+    if (meshDefinition.stepMass) mesh.userData.stepMass = meshDefinition.stepMass;
     mesh.userData.largeModelChunk = Boolean(performanceMode && meshDefinition.largeModelChunk);
     mesh.userData.largeModelChunkIndex = Number(meshDefinition.chunkIndex) || 0;
     mesh.userData.largeModelChunkCount = Number(meshDefinition.chunkCount) || 1;
@@ -30613,23 +30690,7 @@ async function parseStepFile(file, placement, qualityKey = 'auto', onProgress = 
     try {
         const useLargeFileEngine = file.size >= STEP_LARGE_FILE_ENGINE_MIN_BYTES;
         const legacyEngine = useLargeFileEngine ? 'large' : 'standard';
-        const requiresXcaf = savedEngine === 'xcaf';
-        const tryXcaf = !savedEngine && !useLargeFileEngine
-            && qualityKey === 'auto' && file.size >= STEP_XCAF_AUTO_MIN_BYTES;
-        const performanceMode = file.size >= LARGE_MODEL_PERFORMANCE_MIN_BYTES;
-        group.userData.largeModelMode = performanceMode;
-        const parameters = useLargeFileEngine
-            ? getLargeStepTessellationParameters(file.size, qualityKey)
-            : getStepTessellationParameters(file.size, qualityKey);
-        const cacheEnabled = file.size <= STEP_IMPORT_CACHE_MAX_SOURCE_BYTES;
-        const cacheKey = cacheEnabled ? getStepImportCacheKey(file, parameters, qualityKey) : null;
-        const xcafCacheKey = cacheKey ? `${cacheKey}|xcaf-relative-v1` : null;
-        const bundledAsset = BUNDLED_STEP_ASSETS.get(file.name.toLowerCase());
-        onProgress?.(5);
-        let cachedEngine = requiresXcaf ? 'xcaf' : legacyEngine;
-        let cachedKey = requiresXcaf ? xcafCacheKey : cacheKey;
-        let cached = cachedKey ? await readStepImportCache(cachedKey) : null;
-        let bundled = false;
+        const allowsCache = file.size <= STEP_IMPORT_CACHE_MAX_SOURCE_BYTES;
         let fileBuffer = null;
         let sourceReadMs = 0;
         const readSource = async () => {
@@ -30640,27 +30701,57 @@ async function parseStepFile(file, placement, qualityKey = 'auto', onProgress = 
             onProgress?.(18);
             return fileBuffer;
         };
+        onProgress?.(5);
+        const digest = allowsCache ? await stepSourceDigest(await readSource()) : null;
+        const needsTopology = !useLargeFileEngine && requiresStepTopology(fileBuffer ?? await readSource());
+        // Switching readers during restore can silently reassign materials
+        // and part edits to different CAD nodes. Retain that tree, but do
+        // not calculate loads from an old display-only import with voids.
+        const preserveLegacy = savedEngine === 'legacy' && needsTopology;
+        const requiresXcaf = savedEngine === 'xcaf' || (needsTopology && !preserveLegacy);
+        const tryXcaf = !requiresXcaf && !savedEngine && !useLargeFileEngine
+            && qualityKey === 'auto' && file.size >= STEP_XCAF_AUTO_MIN_BYTES;
+        const performanceMode = file.size >= LARGE_MODEL_PERFORMANCE_MIN_BYTES;
+        group.userData.largeModelMode = performanceMode;
+        const addMesh = (definition) => {
+            const mesh = createStepMeshFromWorker(definition, group.children.length, placement, performanceMode);
+            if (needsTopology && !mesh.userData.largeModelChunkIndex && !definition.stepMass) {
+                mesh.userData.stepMass = { source: preserveLegacy ? 'legacy' : 'invalid' };
+            }
+            group.add(mesh);
+        };
+        const parameters = useLargeFileEngine
+            ? getLargeStepTessellationParameters(file.size, qualityKey)
+            : getStepTessellationParameters(file.size, qualityKey);
+        const cacheEnabled = Boolean(digest);
+        const cacheKey = cacheEnabled ? getStepImportCacheKey(file, parameters, qualityKey) : null;
+        const xcafCacheKey = cacheKey ? `${cacheKey}|xcaf-relative-v1` : null;
+        const bundledAsset = BUNDLED_STEP_ASSETS.get(file.name.toLowerCase());
+        let cachedEngine = requiresXcaf ? 'xcaf' : legacyEngine;
+        let cachedKey = requiresXcaf ? xcafCacheKey : cacheKey;
+        let cached = cachedKey ? await readStepImportCache(cachedKey, digest) : null;
+        let bundled = false;
         if (!cached?.meshes?.length && !requiresXcaf && !useLargeFileEngine && qualityKey === 'auto' && bundledAsset
             && typeof DecompressionStream === 'function' && window.crypto?.subtle) {
-            await readSource();
+            if (!fileBuffer) await readSource();
             cached = await readBundledStepMesh(bundledAsset, file, fileBuffer, parameters);
             bundled = Boolean(cached);
         }
         if (!cached?.meshes?.length && requiresXcaf && cacheKey) {
             // A standard request may have been promoted by the worker to preserve authored face colors.
-            const promoted = await readStepImportCache(cacheKey);
+            const promoted = await readStepImportCache(cacheKey, digest);
             if (promoted?.engine === 'xcaf') { cached = promoted; cachedKey = cacheKey; }
         }
         if (!cached?.meshes?.length && tryXcaf && xcafCacheKey) {
             cachedEngine = 'xcaf';
             cachedKey = xcafCacheKey;
-            cached = await readStepImportCache(cachedKey);
+            cached = await readStepImportCache(cachedKey, digest);
         }
         // Workspaces label both ordinary and large STEP files as "legacy".
         // Match the reader that would actually run, keeping XCAF separate.
         let engine = requiresXcaf || tryXcaf ? 'xcaf' : legacyEngine;
         let openKey = null;
-        if (onOpenStep && !cacheEnabled && engine === 'large') {
+        if (onOpenStep && !allowsCache && engine === 'large') {
             openKey = await openStepKey(file, qualityKey, parameters, state.models, readSource);
             if (openKey) cached = findOpenStep(state.models, openKey);
         }
@@ -30669,7 +30760,7 @@ async function parseStepFile(file, placement, qualityKey = 'auto', onProgress = 
                 const batchProgressStart = bundled || openKey ? 18 : 10;
                 let batchStartedAt = performance.now();
                 for (let index = 0; index < cached.meshes.length; index += 1) {
-                    group.add(createStepMeshFromWorker(cached.meshes[index], index, placement, performanceMode));
+                    addMesh(cached.meshes[index]);
                     onProgress?.(batchProgressStart + Math.round((index + 1) / cached.meshes.length * (95 - batchProgressStart)));
                     if (index + 1 < cached.meshes.length && performance.now() - batchStartedAt >= 8) {
                         await yieldToAnimationFrame();
@@ -30705,12 +30796,7 @@ async function parseStepFile(file, placement, qualityKey = 'auto', onProgress = 
             (meshDefinition) => {
                 cacheMeshes?.push(meshDefinition);
                 const meshBuildStartedAt = performance.now();
-                group.add(createStepMeshFromWorker(
-                    meshDefinition,
-                    group.children.length,
-                    placement,
-                    performanceMode
-                ));
+                addMesh(meshDefinition);
                 meshBuildMs += performance.now() - meshBuildStartedAt;
                 if (engine === 'large') onPreview?.(group);
             },
@@ -30763,6 +30849,7 @@ async function parseStepFile(file, placement, qualityKey = 'auto', onProgress = 
         if (cacheEnabled) {
             scheduleStepImportCacheWrite({
                 key: engine === 'xcaf' ? xcafCacheKey : cacheKey,
+                sourceDigest: digest,
                 engine: actualEngine,
                 savedAt: Date.now(),
                 rootName: group.name,
@@ -30871,7 +30958,7 @@ async function parseSolidWorksModel(file, extension, placement, onProgress, opti
             const mesh = createStepMeshFromWorker({
                 ...definition, color: groups[0].color, materialGroups: groups.length > 1 ? groups : [],
                 partId: id, partName: name, brepFaces: faces
-            }, content.children.length, placement, performanceMode);
+            }, content.children.length, placement, performanceMode, false);
             mesh.position.fromArray(translation);
             mesh.userData.solidWorksHidden = hidden;
             mesh.visible = !hidden;
@@ -47340,14 +47427,34 @@ function restoreWorkspaceCadExtrudeFeature(entry) {
     }
 }
 
+// Runtime tree IDs are allocated globally and may refer to a completely
+// different part after reopening. Use the source CAD occurrence key. Older
+// saves predate this key and retain their import hierarchy and part index.
+function resolveWorkspaceCopySource(sourceModel, source) {
+    if (!sourceModel) return null;
+    const parts = getImportedModelParts(sourceModel);
+    let part;
+    if (source.sourcePartKey) {
+        const matches = parts.filter(item => item.userData.cadPartKey === source.sourcePartKey);
+        if (matches.length !== 1) return null;
+        part = matches[0];
+    } else if (source.sourcePartIndex !== null) {
+        part = parts[source.sourcePartIndex];
+    } else if (source.sourcePartId && !parts.some(item => stableSourcePartKey(item.userData.cadPartKey))) {
+        part = parts.find(item => item.userData.modelPartId === source.sourcePartId);
+    }
+    if (!part) return null;
+    source.sourcePartId = part.userData.modelPartId || null;
+    source.sourcePartIndex = parts.indexOf(part);
+    if (stableSourcePartKey(part.userData.cadPartKey)) source.sourcePartKey = part.userData.cadPartKey;
+    return part;
+}
+
 function restoreWorkspaceToolPart(entry, robotsById = new Map()) {
     const source = normalizeToolAttachmentSource(entry.toolAttachmentSource);
     if (source?.mode !== 'part-copy') throw new Error('Saved Tool part source data is invalid.');
     const sourceModel = findModelByWorkspaceId(source.sourceModelId);
-    const sourcePart = sourceModel
-        ? getImportedModelParts(sourceModel).find((part) => part.userData.modelPartId === source.sourcePartId)
-            || getImportedModelParts(sourceModel)[source.sourcePartIndex]
-        : null;
+    const sourcePart = resolveWorkspaceCopySource(sourceModel, source);
     const robot = entry.placement === 'tcp'
         ? robotsById.get(entry.hostRobotInstanceId) || null
         : null;
@@ -47391,10 +47498,7 @@ function restoreWorkspaceGripPart(entry, robotsById = new Map()) {
     const source = normalizeGripObjectSource(entry.gripObjectSource);
     if (source?.mode !== 'part-copy') throw new Error('Saved grip object part source data is invalid.');
     const sourceModel = findModelByWorkspaceId(source.sourceModelId);
-    const sourcePart = sourceModel
-        ? getImportedModelParts(sourceModel).find((part) => part.userData.modelPartId === source.sourcePartId)
-            || getImportedModelParts(sourceModel)[source.sourcePartIndex]
-        : null;
+    const sourcePart = resolveWorkspaceCopySource(sourceModel, source);
     if (!sourceModel || !sourcePart) throw new Error('The saved grip object source part is unavailable.');
     const placement = entry.placement === 'grip-object' ? 'grip-object' : 'scene';
     const robot = placement === 'grip-object'
@@ -53530,13 +53634,15 @@ async function importMountedToolLoad() {
                 for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) value += matrix[a * 3 + i] * tensor[a][b] * matrix[b * 3 + j];
                 return value;
             }));
-            return { mass: result.massKg, cog: center.toArray(), inertia };
+            return { mass: result.massKg, cog: center.toArray(), inertia, approximate: result.approximate };
         });
         const load = combineToolLoads(parts);
         const values = { mass: load.mass, cogX: load.cog[0], cogY: load.cog[1], cogZ: load.cog[2], ix: load.inertia[0], iy: load.inertia[1], iz: load.inertia[2] };
         Object.entries(values).forEach(([key, value]) => { el.toolLoadInputs[key].value = Number(value.toFixed(9)); });
         updateTcpProfileLive();
-        setTcpProfileStatus('모델 부하 정보를 가져왔습니다. 적용을 눌러 저장하세요.', 'success');
+        setTcpProfileStatus(parts.some(part => part.approximate)
+            ? '닫힌 메시로 계산한 근삿값입니다.'
+            : '모델 부하 정보를 가져왔습니다. 적용을 눌러 저장하세요.', 'success');
     } catch (error) {
         setTcpProfileStatus(error.message || '부하 정보를 계산할 수 없습니다.', 'error');
     }
