@@ -386,6 +386,14 @@
             "title": "3D Simulation",
             "versions": [
               {
+                "title": "Ver 26.12.16",
+                "items": [
+                  "`[개선]` STEP 모델의 툴 부하와 암 로드를 실제 닫힌 솔리드 형상 기준으로 계산하고, 부피가 없는 표면 형상은 재질 입력과 계산에서 제외합니다.",
+                  "`[수정]` 내부 빈 공간이나 열린 형상이 포함된 STEP 모델에서 부하가 잘못 계산되지 않도록 검증하고, 닫힌 솔리드를 확인할 수 없거나 근사 계산이 적용된 경우 안내합니다.",
+                  "`[수정]` 저장한 작업공간을 다시 열 때 STEP 조립품에서 복사한 툴과 그립 오브젝트가 원래 부품을 유지하도록 수정했습니다."
+                ]
+              },
+              {
                 "title": "Ver 26.12.15",
                 "items": [
                   "`[추가]` 모델 트리에서 로봇별 CAD 작업 영역을 반투명한 3D 형상으로 확인할 수 있습니다.",
@@ -932,6 +940,14 @@
             "title": "Robot Tool Selector",
             "versions": [
               {
+                "title": "Ver 26.12.16",
+                "items": [
+                  "`[개선]` CAD 모드에서 32MB 이상이거나 내부 빈 공간·표면이 포함된 STEP 파일을 대용량 변환 방식으로 자동 불러오고, 기본 변환에 실패한 파일도 이어서 읽습니다.",
+                  "`[개선]` CAD 모드의 질량과 관성모멘트를 실제 닫힌 솔리드 형상 기준으로 계산하고, 표면 부품은 질량에서 제외하며 닫힌 메시로 계산한 경우 근삿값임을 안내합니다.",
+                  "`[수정]` 분할 불러오기나 닫힌 솔리드를 확인할 수 없는 STEP 부품에서 질량이 잘못 계산되던 문제를 수정하고, 계산 불가 부품은 목록에 표시해 잘못된 부하 계산을 막습니다."
+                ]
+              },
+              {
                 "title": "Ver 26.12.15",
                 "items": [
                   "`[개선]` 다관절 로봇을 선택하면 손목 부하 곡선이 바로 표시되고, 입력값에 따라 플랜지 기준 무게중심과 부하 영역이 갱신됩니다.",
@@ -1169,6 +1185,14 @@
           {
             "title": "Software",
             "versions": [
+              {
+                "title": "Ver 26.12.16",
+                "items": [
+                  "`[업데이트]` 시뮬레이션 버전(SPC25K16)으로 업데이트했습니다. 통신 테스터 V5.0, 리본·도킹 메뉴와 티치펜던트 한국어 교정, 로컬 한국어 도움말 4종을 반영했습니다.",
+                  "`[수정]` 가상 컨트롤러에서 MC 통신을 연결할 때 통신 백엔드와 로봇랩이 함께 종료되던 문제를 수정했습니다.",
+                  "`[업데이트]` R24C4 계열 표준·디스플레이 버전용 한글 패치기를 V2.0.1로 업데이트했습니다."
+                ]
+              },
               {
                 "title": "Ver 26.12.10",
                 "items": [
@@ -2432,6 +2456,14 @@
             "title": "3D Simulation",
             "versions": [
               {
+                "title": "Ver 26.12.16",
+                "items": [
+                  "`[Improved]` Tool and arm load calculations for STEP models now use actual closed solid geometry, excluding zero-volume surface shapes from material inputs and mass calculations.",
+                  "`[Fixed]` Validated STEP models with internal cavities or open surfaces to prevent inaccurate load calculations, showing a notice when closed solids cannot be verified or when mesh approximation is used.",
+                  "`[Fixed]` Reopening a saved workspace now keeps copied STEP assembly tools and grip objects linked to their original parts."
+                ]
+              },
+              {
                 "title": "Ver 26.12.15",
                 "items": [
                   "`[Added]` From the model tree, you can display each robot’s CAD work envelope as a translucent 3D shape.",
@@ -2978,6 +3010,14 @@
             "title": "Robot Tool Selector",
             "versions": [
               {
+                "title": "Ver 26.12.16",
+                "items": [
+                  "`[Improved]` CAD mode now automatically uses the large-model converter for STEP files of 32 MB or larger and files with internal cavities or surfaces, and retries with it if standard conversion fails.",
+                  "`[Improved]` CAD mode calculates mass and moments of inertia from actual closed solid geometry, excludes surface parts from mass, and notes when closed-mesh approximation is used.",
+                  "`[Fixed]` Fixed inaccurate mass calculations on split STEP parts or parts without verified closed solids, marking uncalculable parts in the list and blocking invalid load calculations."
+                ]
+              },
+              {
                 "title": "Ver 26.12.15",
                 "items": [
                   "`[Improved]` Selecting an articulated robot immediately shows its wrist load curves, and changing the inputs updates the center of gravity relative to the flange and the load region.",
@@ -3215,6 +3255,14 @@
           {
             "title": "Software",
             "versions": [
+              {
+                "title": "Ver 26.12.16",
+                "items": [
+                  "`[Updated]` Updated the Simulation edition to SPC25K16, including Communication Tester V5.0, reviewed Korean UI for the ribbon, docking menus and Teach Pendant, and the four updated local Korean manuals.",
+                  "`[Fixed]` Fixed a crash where connecting MC communication on a virtual controller terminated both the communication backend and InoRobotLab.",
+                  "`[Updated]` Updated the Korean Patcher for R24C4 standard and display editions to V2.0.1."
+                ]
+              },
               {
                 "title": "Ver 26.12.10",
                 "items": [
@@ -4478,6 +4526,14 @@
             "title": "3D Simulation",
             "versions": [
               {
+                "title": "Ver 26.12.16",
+                "items": [
+                  "`[改进]` STEP 模型的工具负载和臂负载改为按实际封闭实体几何计算，无体积的表面几何将从材料输入和质量计算中排除。",
+                  "`[修复]` 针对含内部空腔或开放表面的 STEP 模型增加了校验，防止负载计算出错，并在无法确认封闭实体或采用网格近似计算时显示提示。",
+                  "`[修复]` 修复了重新打开已保存的工作区时，从 STEP 装配体复制的工具和抓取对象无法保持对应原始零件的问题。"
+                ]
+              },
+              {
                 "title": "Ver 26.12.15",
                 "items": [
                   "`[新增]` 可在模型树中以半透明三维形状显示各机器人的 CAD 工作范围。",
@@ -5024,6 +5080,14 @@
             "title": "Robot Tool Selector",
             "versions": [
               {
+                "title": "Ver 26.12.16",
+                "items": [
+                  "`[改进]` CAD 模式下对 32 MB 及以上或包含内部空腔、表面的 STEP 文件自动切换为大模型转换方式加载，常规转换失败时也会自动重试加载。",
+                  "`[改进]` CAD 模式改为按实际封闭实体几何计算质量和转动惯量，将表面零件排除在质量计算之外，并在使用封闭网格近似计算时显示提示。",
+                  "`[修复]` 修复了分段加载或无法确认封闭实体的 STEP 零件出现质量计算错误的问题，并在列表中标注无法计算的零件以阻止错误负载计算。"
+                ]
+              },
+              {
                 "title": "Ver 26.12.15",
                 "items": [
                   "`[改进]` 选择多关节机器人后即显示手腕负载曲线，修改输入值时会同步更新相对于法兰的重心位置和负载区域。",
@@ -5261,6 +5325,14 @@
           {
             "title": "Software",
             "versions": [
+              {
+                "title": "Ver 26.12.16",
+                "items": [
+                  "`[更新]` 将仿真版本更新至 SPC25K16，集成通信测试工具 V5.0、审校后的功能区·停靠菜单与示教器韩语界面，以及 4 份本地韩语帮助文档。",
+                  "`[修复]` 修复了虚拟控制器连接 MC 通信时通信后台进程与 InoRobotLab 一并退出的问题。",
+                  "`[更新]` 将 R24C4 标准版和显示版韩语补丁工具更新至 V2.0.1。"
+                ]
+              },
               {
                 "title": "Ver 26.12.10",
                 "items": [
@@ -6524,6 +6596,14 @@
             "title": "3D Simulation",
             "versions": [
               {
+                "title": "Ver 26.12.16",
+                "items": [
+                  "`[Cải tiến]` Tính toán tải dụng cụ và tải cánh tay cho mô hình STEP hiện dựa trên hình khối đặc kín thực tế, đồng thời loại bỏ các bề mặt không có thể tích khỏi phần nhập vật liệu và tính khối lượng.",
+                  "`[Sửa lỗi]` Đã bổ sung kiểm tra cho các mô hình STEP có khoang rỗng bên trong hoặc bề mặt hở để tránh tính sai tải, đồng thời thông báo khi không thể xác nhận khối đặc kín hoặc khi áp dụng tính gần đúng theo lưới.",
+                  "`[Sửa lỗi]` Đã sửa lỗi khiến dụng cụ và vật gắp sao chép từ cụm lắp ráp STEP không giữ đúng chi tiết gốc khi mở lại không gian làm việc đã lưu."
+                ]
+              },
+              {
                 "title": "Ver 26.12.15",
                 "items": [
                   "`[Thêm]` Từ cây mô hình, bạn có thể hiển thị vùng làm việc của từng robot dưới dạng khối 3D bán trong suốt lấy từ bản vẽ CAD.",
@@ -7070,6 +7150,14 @@
             "title": "Robot Tool Selector",
             "versions": [
               {
+                "title": "Ver 26.12.16",
+                "items": [
+                  "`[Cải tiến]` Trong chế độ CAD, các tệp STEP từ 32 MB trở lên hoặc có khoang rỗng, bề mặt được tự động tải bằng trình chuyển đổi mô hình lớn, và tự động thử lại nếu chuyển đổi thông thường thất bại.",
+                  "`[Cải tiến]` Chế độ CAD tính khối lượng và mô-men quán tính dựa trên hình khối đặc kín thực tế, loại các chi tiết dạng bề mặt khỏi khối lượng và thông báo khi dùng phép tính gần đúng theo lưới kín.",
+                  "`[Sửa lỗi]` Đã khắc phục lỗi tính sai khối lượng ở các chi tiết STEP bị chia mảnh hoặc không xác nhận được khối đặc kín, đồng thời đánh dấu chi tiết không thể tính trong danh sách để ngăn tính tải sai lệch."
+                ]
+              },
+              {
                 "title": "Ver 26.12.15",
                 "items": [
                   "`[Cải tiến]` Khi chọn robot khớp nối, biểu đồ tải cổ tay hiện ngay và vị trí trọng tâm so với mặt bích cùng vùng tải được cập nhật theo dữ liệu nhập.",
@@ -7307,6 +7395,14 @@
           {
             "title": "Software",
             "versions": [
+              {
+                "title": "Ver 26.12.16",
+                "items": [
+                  "`[Cập nhật]` Cập nhật phiên bản mô phỏng lên SPC25K16, tích hợp Communication Tester V5.0, giao diện tiếng Hàn đã rà soát cho thanh ribbon, menu neo và Teach Pendant cùng 4 tài liệu trợ giúp tiếng Hàn cục bộ.",
+                  "`[Sửa lỗi]` Khắc phục lỗi khiến cả tiến trình nền giao tiếp và InoRobotLab bị thoát khi kết nối giao tiếp MC trên bộ điều khiển ảo.",
+                  "`[Cập nhật]` Cập nhật Trình cài bản vá tiếng Hàn cho các phiên bản R24C4 tiêu chuẩn và hiển thị lên V2.0.1."
+                ]
+              },
               {
                 "title": "Ver 26.12.10",
                 "items": [
@@ -8570,6 +8666,14 @@
             "title": "3D Simulation",
             "versions": [
               {
+                "title": "Ver 26.12.16",
+                "items": [
+                  "`[İyileştirildi]` STEP modelleri için takım ve kol yükü hesaplamaları artık gerçek kapalı katı geometriye göre yapılır; hacmi olmayan yüzeyler malzeme girişinden ve kütle hesabından hariç tutulur.",
+                  "`[Düzeltildi]` İç boşluk veya açık yüzey içeren STEP modellerinde yanlış yük hesaplanmasını önlemek için doğrulama eklendi; kapalı katı doğrulanamadığında veya kafes yaklaşımı kullanıldığında uyarı gösterilir.",
+                  "`[Düzeltildi]` Kaydedilen bir çalışma alanı yeniden açıldığında STEP montajından kopyalanan takım ve kavrama nesnelerinin özgün parçalarıyla eşleşmesi düzeltildi."
+                ]
+              },
+              {
                 "title": "Ver 26.12.15",
                 "items": [
                   "`[Eklendi]` Model ağacından her robotun CAD modelindeki çalışma alanını yarı saydam bir 3B hacim olarak görüntüleyebilirsiniz.",
@@ -9116,6 +9220,14 @@
             "title": "Robot Tool Selector",
             "versions": [
               {
+                "title": "Ver 26.12.16",
+                "items": [
+                  "`[İyileştirildi]` CAD modunda 32 MB ve üzeri ya da iç boşluk ve yüzey içeren STEP dosyaları büyük model dönüştürücüsüyle otomatik olarak yüklenir; standart dönüştürme başarısız olursa da bu yöntemle devam edilir.",
+                  "`[İyileştirildi]` CAD modu kütle ve atalet momentlerini gerçek kapalı katı geometriye göre hesaplar, yüzey parçalarını kütle hesabından çıkarır ve kapalı kafes yaklaşımı kullanıldığında bunu bildirir.",
+                  "`[Düzeltildi]` Bölünerek yüklenen veya kapalı katısı doğrulanamayan STEP parçalarında yanlış kütle hesaplanması düzeltildi; hesaplanamayan parçalar listede işaretlenerek hatalı yük hesabı engellenir."
+                ]
+              },
+              {
                 "title": "Ver 26.12.15",
                 "items": [
                   "`[İyileştirildi]` Eklemli robotu seçtiğinizde bilek yük eğrileri hemen görünür ve girdiğiniz değerlere göre ağırlık merkezinin flanşa göre konumu ve yük bölgesi güncellenir.",
@@ -9353,6 +9465,14 @@
           {
             "title": "Software",
             "versions": [
+              {
+                "title": "Ver 26.12.16",
+                "items": [
+                  "`[Güncellendi]` Simülasyon sürümü SPC25K16’ya güncellendi; İletişim Test Aracı V5.0, şerit·yerleştirme menüleri ve Teach Pendant için gözden geçirilen Korece arayüz ile güncellenmiş 4 yerel Korece kılavuz eklendi.",
+                  "`[Düzeltildi]` Sanal kontrolörde MC iletişimi bağlanırken iletişim arka ucunun ve InoRobotLab’ın birlikte kapanmasına yol açan sorun giderildi.",
+                  "`[Güncellendi]` R24C4 standart ve ekran sürümleri için Korece yama aracı V2.0.1 sürümüne güncellendi."
+                ]
+              },
               {
                 "title": "Ver 26.12.10",
                 "items": [
@@ -10616,6 +10736,14 @@
             "title": "3D Simulation",
             "versions": [
               {
+                "title": "Ver 26.12.16",
+                "items": [
+                  "`[Улучшено]` Расчёт нагрузки инструмента и манипулятора для моделей STEP теперь выполняется по фактической замкнутой твердотельной геометрии, а поверхности без объёма исключаются из ввода материала и расчёта массы.",
+                  "`[Исправлено]` Добавлена проверка моделей STEP с внутренними полостями и открытыми поверхностями, чтобы исключить неверный расчёт нагрузки, с уведомлением при невозможности подтвердить замкнутое тело или при приближённом расчёте по сетке.",
+                  "`[Исправлено]` Исправлена ошибка, из-за которой при повторном открытии сохранённого рабочего пространства скопированные инструменты и захватываемые объекты из сборки STEP теряли привязку к исходной детали."
+                ]
+              },
+              {
                 "title": "Ver 26.12.15",
                 "items": [
                   "`[Добавлено]` В дереве моделей можно показать рабочую зону каждого робота из CAD-модели в виде полупрозрачной объёмной фигуры.",
@@ -11162,6 +11290,14 @@
             "title": "Robot Tool Selector",
             "versions": [
               {
+                "title": "Ver 26.12.16",
+                "items": [
+                  "`[Улучшено]` В режиме CAD файлы STEP размером от 32 МБ либо содержащие внутренние полости и поверхности автоматически загружаются через преобразователь для крупных моделей; он же запускается при сбое стандартного преобразования.",
+                  "`[Улучшено]` Режим CAD рассчитывает массу и моменты инерции по фактической замкнутой твердотельной геометрии, исключает поверхностные детали из массы и уведомляет при приближённом расчёте по замкнутой сетке.",
+                  "`[Исправлено]` Исправлен неверный расчёт массы для разделённых деталей STEP и деталей без подтверждённого замкнутого тела; невычисляемые детали помечаются в списке и блокируют ошибочный расчёт нагрузки."
+                ]
+              },
+              {
                 "title": "Ver 26.12.15",
                 "items": [
                   "`[Улучшено]` При выборе шарнирного робота сразу отображаются кривые нагрузки на запястье, а при изменении данных обновляются положение центра тяжести относительно фланца и область нагрузки.",
@@ -11399,6 +11535,14 @@
           {
             "title": "Software",
             "versions": [
+              {
+                "title": "Ver 26.12.16",
+                "items": [
+                  "`[Обновлено]` Симуляционная версия обновлена до SPC25K16: добавлен Communication Tester V5.0, уточнённый корейский интерфейс ленты, закрепляемых меню и пульта обучения, а также 4 обновлённых локальных руководства на корейском языке.",
+                  "`[Исправлено]` Исправлена ошибка, из-за которой подключение связи MC на виртуальном контроллере приводило к завершению фонового процесса связи и InoRobotLab.",
+                  "`[Обновлено]` Корейский языковой пакет для стандартной и дисплейной версий R24C4 обновлён до V2.0.1."
+                ]
+              },
               {
                 "title": "Ver 26.12.10",
                 "items": [

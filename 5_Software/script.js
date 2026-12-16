@@ -10,11 +10,11 @@ const softwareGroups = [
         icon: "monitor",
         versions: [
             {
-                tagName: "시뮬레이션 버전 (SPC25K15 R9)",
+                tagName: "시뮬레이션 버전 (SPC25K16)",
                 description: "가상 컨트롤러 시뮬레이션용 InoRobotLab·펜던트 통합 포터블 버전",
-                date: "2026-11-26",
+                date: "2026-12-16",
                 downloads: [
-                    { label: "Download Portable", type: "portable", size: "657MB", path: "InoRobotLab/Simulation/InoRobotLab_TP_SPC25K15_MultiVC_20261126_R9_Runtime.zip", url: "https://github.com/hois56/InoRobotAssistant/releases/download/inorobotlab-simulation-k15-20261126-r9/InoRobotLab_TP_SPC25K15_MultiVC_20261126_R9_Runtime.zip" }
+                    { label: "Download Portable", type: "portable", size: "563MB", path: "InoRobotLab/Simulation/InoRobotLab_TP_SPC25K16_MultiVC.zip", url: "https://github.com/hois56/InoRobotAssistant/releases/download/inorobotlab-simulation-k16-20261216/InoRobotLab_TP_SPC25K16_MultiVC.zip" }
                 ]
             },
             {
@@ -74,11 +74,11 @@ const softwareGroups = [
         icon: "languages",
         versions: [
             {
-                tagName: "V2.0.0",
+                tagName: "V2.0.1",
                 description: "InoRobotLab·InoRobotTP R24C4 계열 표준·디스플레이 버전용 한글 패치기",
-                date: "2026-12-04",
+                date: "2026-12-14",
                 downloads: [
-                    { label: "Download Install", type: "install", size: "79MB", path: "InoRobotKoreanInstaller/InoRobotKoreanInstaller_V2.0.0.zip", previewLocal: true, url: "https://github.com/hois56/InoRobotAssistant/releases/download/inorobot-korean-installer-v2.0.0/InoRobotKoreanInstaller_V2.0.0.zip" }
+                    { label: "Download Install", type: "install", size: "79MB", path: "InoRobotKoreanInstaller/InoRobotKoreanInstaller_V2.0.1.zip", previewLocal: true, url: "https://github.com/hois56/InoRobotAssistant/releases/download/inorobot-korean-installer-v2.0.1/InoRobotKoreanInstaller_V2.0.1.zip" }
                 ]
             }
         ]

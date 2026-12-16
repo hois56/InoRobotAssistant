@@ -5,12 +5,12 @@
   "assets": [
     {
       "paths": [
-        "5_Software/InoRobotLab/Simulation/InoRobotLab_TP_SPC25K15_MultiVC_20261126_R9_Runtime.zip"
+        "5_Software/InoRobotLab/Simulation/InoRobotLab_TP_SPC25K16_MultiVC.zip"
       ],
-      "fileName": "InoRobotLab_TP_SPC25K15_MultiVC_20261126_R9_Runtime.zip",
-      "size": 656621069,
-      "sha256": "7b0924cf33586584c1105398501e3c16d46c205ced2c035ae472bc39bb2e356f",
-      "url": "https://github.com/hois56/InoRobotAssistant/releases/download/inorobotlab-simulation-k15-20261126-r9/InoRobotLab_TP_SPC25K15_MultiVC_20261126_R9_Runtime.zip"
+      "fileName": "InoRobotLab_TP_SPC25K16_MultiVC.zip",
+      "size": 562980868,
+      "sha256": "9710fb199531e152d53a363241a4a6bc589b560df8c7a8cf896d8e701b5a8a12",
+      "url": "https://github.com/hois56/InoRobotAssistant/releases/download/inorobotlab-simulation-k16-20261216/InoRobotLab_TP_SPC25K16_MultiVC.zip"
     },
     {
       "paths": [
@@ -140,12 +140,12 @@
     },
     {
       "paths": [
-        "5_Software/InoRobotKoreanInstaller/InoRobotKoreanInstaller_V2.0.0.zip"
+        "5_Software/InoRobotKoreanInstaller/InoRobotKoreanInstaller_V2.0.1.zip"
       ],
-      "fileName": "InoRobotKoreanInstaller_V2.0.0.zip",
-      "size": 79211176,
-      "sha256": "cd121bed83963a2cfe13f6591037a32f32647e0c97915d87a98094bd1e46e4ff",
-      "url": "https://github.com/hois56/InoRobotAssistant/releases/download/inorobot-korean-installer-v2.0.0/InoRobotKoreanInstaller_V2.0.0.zip"
+      "fileName": "InoRobotKoreanInstaller_V2.0.1.zip",
+      "size": 79163755,
+      "sha256": "e844a744bc8942fdc2d0b5c084b872e19955b907f13dfcd99e84783737f9f446",
+      "url": "https://github.com/hois56/InoRobotAssistant/releases/download/inorobot-korean-installer-v2.0.1/InoRobotKoreanInstaller_V2.0.1.zip"
     },
     {
       "paths": [
