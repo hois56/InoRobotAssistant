@@ -9,10 +9,45 @@ function header(size, signature) {
     return { bytes, view };
 }
 
+// Blobs are shared with the worker without materialising another copy. Only
+// acknowledge a chunk after the picker (or the download sink) has accepted it.
+export async function writeWorkspaceArchive(entries, writable) {
+    if (typeof Worker !== 'function' || entries.reduce((size, entry) => size + entry.blob.size, 0) < 512 * 1024) {
+        return writeWorkspaceArchiveStream(entries, writable);
+    }
+    let worker, started = false;
+    try {
+        worker = new Worker(new URL('./workspace-archive-worker.mjs?v=1', import.meta.url), { type: 'module' });
+        await new Promise((resolve, reject) => {
+            worker.onerror = event => {
+                event.preventDefault();
+                reject(new Error(event.message || 'Project compression worker stopped.'));
+            };
+            worker.onmessageerror = () => reject(new Error('Invalid archive worker response.'));
+            worker.onmessage = async ({ data }) => {
+                try {
+                    started = true;
+                    if (data.error) throw new Error(data.error);
+                    if (data.done) return resolve();
+                    await writable.write(data.chunk);
+                    worker.postMessage({ written: true });
+                } catch (error) { reject(error); }
+            };
+            worker.postMessage({ entries });
+        });
+    } catch (error) {
+        // A blocked module worker is recoverable only before writing any bytes.
+        if (started) throw error;
+        return writeWorkspaceArchiveStream(entries, writable);
+    } finally {
+        worker?.terminate();
+    }
+}
+
 // Read, compress and write one source at a time. JSZip prepares Blob inputs
 // eagerly, which otherwise holds all original files in memory even when its
 // compressed output is streamed. Keep the existing standard ZIP file format.
-export async function writeWorkspaceArchive(entries, writable) {
+export async function writeWorkspaceArchiveStream(entries, writable) {
     if (entries.length > 65535) throw new Error('Too many files for a ZIP archive.');
     const encoder = new TextEncoder(), directory = [];
     let offset = 0;
@@ -35,11 +70,16 @@ export async function writeWorkspaceArchive(entries, writable) {
         local.view.setUint16(26, name.length, true);
         await write(local.bytes); await write(name);
         let crc = 0xffffffff, size = 0, compressedSize = 0;
+        let lastYield = performance.now();
         let stream = entry.blob.stream().pipeThrough(new TransformStream({
             transform(chunk, controller) {
                 size += chunk.byteLength;
-                for (const value of chunk) crc = crcTable[(crc ^ value) & 255] ^ (crc >>> 8);
+                for (let i = 0; i < chunk.length; ++i) crc = crcTable[(crc ^ chunk[i]) & 255] ^ (crc >>> 8);
                 controller.enqueue(chunk);
+                if (typeof window !== 'undefined' && performance.now() - lastYield >= 8) {
+                    lastYield = performance.now();
+                    return new Promise(resolve => setTimeout(resolve, 0));
+                }
             }
         }));
         if (compressor) stream = stream.pipeThrough(compressor);

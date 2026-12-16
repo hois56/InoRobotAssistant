@@ -41,8 +41,9 @@ assert.match(
 );
 assert.match(
     main,
-    /partTransforms: getImportedModelParts\(model\)\.map\(\(part\)/
+    /function captureModelHistory\(model\)[\s\S]*?const parts = getImportedModelParts\(model\);[\s\S]*?const partTransforms = share\(parts, previous\?\.partTransforms,[\s\S]*?part\.matrix\.elements\.every[\s\S]*?return \{ part, matrix: part\.matrix\.toArray\(\), matrixAutoUpdate \};/
 );
+assert.match(main, /function captureSceneSnapshot\(\)[\s\S]*?\.\.\.captureModelHistory\(model\),/);
 assert.match(
     main,
     /function captureWorkspacePartState\(model\)[\s\S]*?matrix: part\.matrix\.toArray\(\)/

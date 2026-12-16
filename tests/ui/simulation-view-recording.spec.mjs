@@ -26,6 +26,250 @@ function videoTiming(file) {
     return { defaultDuration, blocks };
 }
 
+test('녹화 시작 시 인코더를 조회하거나 원본 장면을 복제용 프로토타입으로 쓰지 않는다', async ({ page }) => {
+    await page.route('**/2_3DSimulation/main.js*', async route => {
+        const response = await route.fetch();
+        await route.fulfill({ response, body: (await response.text()) + '\nwindow.__capture = { state, THREE };' });
+    });
+    await page.goto('/2_3DSimulation/');
+    await page.locator('[data-panel-toggle="view-presets-panel"]').click();
+    const result = await page.evaluate(async () => {
+        const { state, THREE } = window.__capture;
+        const part = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial());
+        part.userData.self = part;
+        part.material.userData.owner = part;
+        state.scene.add(part);
+        const live = new Set([state.scene, state.camera, part, part.material]);
+        const create = Object.create;
+        const support = window.VideoEncoder?.isConfigSupported;
+        let prototypes = 0, probes = 0;
+        try {
+            // Turning a live instance into a prototype slows down subsequent
+            // matrix updates and draws in V8 even after the recorder has stopped.
+            Object.create = function (target, descriptors) {
+                if (live.has(target)) prototypes++;
+                return create(target, descriptors);
+            };
+            if (support) VideoEncoder.isConfigSupported = async () => { probes++; return { supported: true }; };
+            const button = document.querySelector('#view-record');
+            for (let i = 0; i < 2; i++) {
+                button.click();
+                await new Promise(requestAnimationFrame);
+                if (!state.viewRecording.active) throw new Error('Recording did not start');
+                document.querySelector('#view-record-end').click();
+            }
+            await new Promise(requestAnimationFrame);
+            return { prototypes, probes, active: state.viewRecording.active,
+                intact: part.userData.self === part && part.material.userData.owner === part };
+        } finally {
+            Object.create = create;
+            if (support) VideoEncoder.isConfigSupported = support;
+        }
+    });
+    expect(result).toEqual({ prototypes: 0, probes: 0, active: false, intact: true });
+});
+
+test('SCARA 케이블을 프레임마다 복사하지 않고 종료 후에도 앞뒤로 같은 형상을 재생한다', async ({ page }) => {
+    await page.route('**/2_3DSimulation/main.js*', async route => {
+        const response = await route.fetch();
+        await route.fulfill({ response, body: (await response.text()) + '\nwindow.__motion = { state, setJointAngle };' });
+    });
+    await page.goto('/2_3DSimulation/');
+    await page.locator('#model-select').selectOption('robot:IR-S10-80Z20');
+    await page.waitForFunction(() => window.__motion.state.activeArticulatedModel?.userData.scaraTube);
+    const result = await page.evaluate(async () => {
+        const { SceneRecording } = await import('/2_3DSimulation/scene-recording.mjs');
+        const { state, setJointAngle } = window.__motion;
+        const { joints, scaraTube } = state.activeArticulatedModel.userData;
+        const { position, normal } = scaraTube.geometry.attributes;
+        const arrays = [position.array, normal.array];
+        const timeline = new SceneRecording(() => null);
+        const record = time => timeline.sample(state.scene, state.camera, time, state.models);
+        record(0);
+        const replay = timeline.nodes.get(scaraTube).copy;
+        const poses = [arrays.map(a => a.slice())];
+        const slice = Float32Array.prototype.slice;
+        let bytes = 0;
+        try {
+            Float32Array.prototype.slice = function (...args) {
+                const copy = slice.apply(this, args);
+                if (arrays.includes(this)) bytes += copy.byteLength;
+                return copy;
+            };
+            for (const angle of [20, 45, 45, -25, 0]) {
+                setJointAngle(joints[0], angle, false);
+                record(poses.length * 100);
+                poses.push(arrays.map(a => new Float32Array(a)));
+            }
+        } finally { Float32Array.prototype.slice = slice; }
+        timeline.finish();
+        const retained = timeline.nodes.has(scaraTube) || timeline.geometries.has(scaraTube.geometry)
+            || timeline.materials.has(scaraTube.material) || timeline.sourceScene === state.scene
+            || replay.geometry === scaraTube.geometry || replay.material === scaraTube.material;
+        const matches = [3, 0, 5, 1, 4].map(i => {
+            timeline.play(i * 100);
+            return ['position', 'normal'].every((key, j) =>
+                replay.geometry.attributes[key].array.every((v, k) => v === poses[i][j][k]));
+        });
+        const liveIntact = arrays.every((a, j) => a.every((v, k) => v === poses.at(-1)[j][k]));
+        timeline.dispose();
+        return { bytes, matches, liveIntact, retained };
+    });
+    expect(result).toEqual({ bytes: 0, matches: [true, true, true, true, true], liveIntact: true, retained: false });
+});
+
+test('녹화 중 정지 화면은 다시 그리지 않고, 변경 없는 편집본은 원본과 일치한다', async ({ page }) => {
+    await page.route('**/2_3DSimulation/main.js*', async route => {
+        const response = await route.fetch();
+        await route.fulfill({ response, body: (await response.text()) + '\nwindow.__idle = { state, requestRender };' });
+    });
+    await page.goto('/2_3DSimulation/');
+    await page.locator('[data-panel-toggle="view-presets-panel"]').click();
+    await page.locator('#view-record').click();
+    await expect(page.locator('#view-record')).toHaveAttribute('aria-pressed', 'true');
+    const idle = await page.evaluate(async () => {
+        const { state, requestRender } = window.__idle;
+        const wait = async n => { for (let i = 0; i < n; i++) await new Promise(requestAnimationFrame); };
+        await wait(5);
+        const before = state.renderer.info.render.frame;
+        await wait(12);
+        const unchanged = state.renderer.info.render.frame;
+        requestRender();
+        await wait(3);
+        return { repeated: unchanged - before, onRequest: state.renderer.info.render.frame - unchanged };
+    });
+    await page.locator('#view-record-end').click();
+    expect.soft(idle.repeated).toBeLessThan(3);
+    expect(idle.onRequest).toBeGreaterThan(0);
+    const save = async button => {
+        const ready = page.waitForEvent('download');
+        await button.click();
+        return readFile(await (await ready).path());
+    };
+    const raw = await save(page.locator('#view-record-save'));
+    expect(videoTiming(raw).blocks.length).toBeGreaterThan(5);
+    await page.locator('#view-record-edit').click();
+    const field = key => page.locator('[data-edit="' + key + '"]');
+    await field('seek').press('ArrowRight');
+    await field('split').click();
+    const edited = await save(field('save'));
+    expect(edited.equals(raw)).toBe(true);
+});
+
+test('144Hz 입력도 초당 60회 기록하고 다음 정지 구간에 마지막 이동을 남긴다', async ({ page }) => {
+    await page.route('**/2_3DSimulation/main.js*', async route => {
+        const response = await route.fetch();
+        await route.fulfill({ response, body: (await response.text()) + '\nwindow.__state = state;' });
+    });
+    await page.route('**/2_3DSimulation/scene-recording.mjs*', async route => {
+        const response = await route.fetch();
+        await route.fulfill({ response, body: (await response.text()) + `
+            const sample = SceneRecording.prototype.sample;
+            SceneRecording.prototype.sample = function(...args) {
+                window.__take = this;
+                sample.apply(this, args);
+            };` });
+    });
+    await page.goto('/2_3DSimulation/');
+    await page.locator('[data-panel-toggle="view-presets-panel"]').click();
+    await page.locator('#view-record').click();
+    await page.waitForFunction(() => window.__take);
+    const result = await page.evaluate(() => {
+        const { camera, viewRecording } = window.__state;
+        const timeline = window.__take;
+        const start = performance.now() + 200;
+        const before = timeline.serial;
+        for (let i = 0; i < 144; i++) viewRecording.sample(start + i * 1000 / 144);
+        const samples = timeline.serial - before;
+        viewRecording.sample(start + 1000, true);
+        camera.position.x += 7;
+        viewRecording.sample(start + 1007);
+        viewRecording.sample(start + 1021, true);
+        viewRecording.sample(start + 1050, true);
+        timeline.play(timeline.time);
+        return { samples, error: Math.abs(timeline.camera.position.x - camera.position.x) };
+    });
+    await page.locator('#view-record-end').click();
+    expect(result).toEqual({ samples: 60, error: 0 });
+});
+
+test('VP9 정지 프레임을 다시 열면 이동과 긴 대기 구간의 경계에서도 색과 시각이 일치한다', async ({ page }) => {
+    await page.goto('/2_3DSimulation/');
+    const result = await page.evaluate(async () => {
+        const { encodeVideo } = await import('/2_3DSimulation/recording-video.mjs');
+        const { indexRecording, recordingDecoder } = await import('/2_3DSimulation/recording-webm.mjs');
+        const config = { codec: 'vp09.00.41.08', width: 320, height: 180, bitrate: 600000, framerate: 60 };
+        if (!globalThis.VideoEncoder || !globalThis.VideoDecoder || !(await VideoEncoder.isConfigSupported(config)).supported) return null;
+        const signal = new AbortController().signal;
+        const canvas = document.createElement('canvas');
+        canvas.width = 320;
+        canvas.height = 180;
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        const blob = await encodeVideo({ ...config, config, count: 150, signal, progress() {},
+            draw(i) {
+                if (![0, 30, 144].includes(i)) return null;
+                ctx.fillStyle = i === 0 ? 'red' : i === 30 ? 'blue' : 'lime';
+                ctx.fillRect(0, 0, 320, 180);
+                return canvas;
+            }
+        });
+        const recording = await indexRecording(blob, 320, 180, 150, signal);
+        const decoder = recordingDecoder(recording, signal);
+        const channels = [];
+        try {
+            for (const i of [0, 29, 30, 37, 119, 120, 143, 144, 149, 10]) {
+                ctx.drawImage(await decoder.frame(i), 0, 0);
+                channels.push(ctx.getImageData(100, 60, 1, 1).data.slice(0, 3).findIndex(x => x > 180));
+            }
+        } finally { decoder.dispose(); }
+        return { channels, repeats: recording.frames.filter(f => f.end - f.start === 1).length };
+    });
+    test.skip(!result, 'VP9 WebCodecs 미지원');
+    expect(result.channels).toEqual([0, 0, 2, 2, 2, 2, 2, 1, 1, 0]);
+    expect(result.repeats).toBeGreaterThan(120);
+});
+
+test('저장한 WebM에서 뒤를 자를 때 남은 프레임을 다시 압축하지 않는다', async ({ page }) => {
+    await page.goto('/2_3DSimulation/');
+    await page.locator('[data-panel-toggle="view-presets-panel"]').click();
+    await page.locator('#view-record-edit').click();
+    const field = name => page.locator('[data-edit="' + name + '"]');
+    const bytes = await page.evaluate(async () => {
+        const { encodeVideo, selectFormat } = await import('/2_3DSimulation/recording-video.mjs');
+        const canvas = document.createElement('canvas');
+        canvas.width = 320; canvas.height = 180;
+        const ctx = canvas.getContext('2d');
+        const blob = await encodeVideo({ width: 320, height: 180, config: await selectFormat(320, 180), count: 30,
+            draw(frame) {
+                ctx.fillStyle = frame < 10 ? '#4080c0' : '#ff4040';
+                ctx.fillRect(0, 0, 320, 180);
+                ctx.fillStyle = '#fff';
+                ctx.fillRect(frame * 8, 50, 16, 16);
+                return canvas;
+            }, progress() {}
+        });
+        window.__encodes = 0;
+        if (window.VideoEncoder) {
+            const encode = VideoEncoder.prototype.encode;
+            VideoEncoder.prototype.encode = function(...args) { window.__encodes++; return encode.apply(this, args); };
+        }
+        return Array.from(new Uint8Array(await blob.arrayBuffer()));
+    });
+    const original = Buffer.from(bytes);
+    await field('file').setInputFiles({ name: 'test.webm', mimeType: 'video/webm', buffer: original });
+    await expect(field('seek')).toHaveAttribute('max', '30');
+    await field('seek').evaluate(el => { el.value = '18'; el.dispatchEvent(new Event('input')); });
+    await field('split').click();
+    await field('delete-piece').click();
+    await expect(field('seek')).toHaveAttribute('max', '18');
+    const ready = page.waitForEvent('download');
+    await field('save').click();
+    const cut = await readFile(await (await ready).path());
+    expect(videoTiming(cut).blocks).toEqual(videoTiming(original).blocks.slice(0, 18));
+    expect(await page.evaluate(() => window.__encodes)).toBe(0);
+    expect(cut.length).toBeLessThan(original.length);
+});
+
 test('저장한 녹화 파일을 잘라 이어 붙이고 지정 프레임부터 스톱워치를 넣어 저장한다', async ({ page }) => {
     test.setTimeout(90_000);
     await page.goto('/2_3DSimulation/');
@@ -354,6 +598,7 @@ test('녹화 중 시점을 오갈 때 추가된 물체와 형상 변경을 되�
         mesh.position.x = 8;
         vertices.setX(0, 9); vertices.needsUpdate = true;
         rec.sample(scene, camera, 200);
+        rec.finish();
         frames.push(read(200), read(150), read(0), read(200));
         rec.dispose();
         return { initial, frames, live: [mesh.position.x, vertices.getX(0), mesh.parent.name] };

@@ -68,7 +68,8 @@ function ensureLargeOcctKernel() {
 
 function retainLargeOcctKernel(kernel) {
     // WASM heaps cannot shrink. Do not retain an oversized heap between files.
-    if (kernel.getRawModule()?.HEAPU8?.byteLength > LARGE_OCCT_RETAIN_MAX_BYTES) {
+    const module = kernel.getRawModule();
+    if ((module?.HEAPU8 ?? module?.HEAPF32)?.byteLength > LARGE_OCCT_RETAIN_MAX_BYTES) {
         disposeLargeOcctKernel();
         return;
     }
@@ -950,7 +951,7 @@ async function parseLargeStepFile(message, requestId, preparedStep = null) {
                 }
                 parts = measureStepPhase(timings, 'readingMs', () => collectXcafParts(document, labelNames, prepared.mergedTags));
             } catch (error) {
-                if (relative) throw error;
+                if (relative || message.partition) throw error;
                 console.warn('XCAF STEP hierarchy import failed; trying direct import.', error);
                 document?.close();
                 document = null;
@@ -960,13 +961,13 @@ async function parseLargeStepFile(message, requestId, preparedStep = null) {
         if (parts.length) {
             sourceBuffer = null;
             self.postMessage({ type: 'progress', requestId, phase: 'tessellating', partIndex: 0, partCount: parts.length });
-            let meshCount = 0;
+            let meshCount = 0, emptyPartCount = 0;
             const atomicEntries = new Map(), atomicRemaining = new Map();
             for (const part of parts) if (part.mergedAtomic)
                 atomicRemaining.set(part.partId, (atomicRemaining.get(part.partId) || 0) + 1);
             for (let index = 0; index < parts.length; index += 1) {
                 const part = parts[index];
-                self.postMessage({ type: 'progress', requestId, phase: 'tessellating',
+                if (!message.partition) self.postMessage({ type: 'progress', requestId, phase: 'tessellating',
                     partIndex: index, partCount: parts.length, partName: part.partName });
                 let placedShape = null;
                 try {
@@ -975,6 +976,15 @@ async function parseLargeStepFile(message, requestId, preparedStep = null) {
                         linearDeflection: rootDeflections?.get(part.rootLabel) ?? (Number(message.parameters?.linearDeflectionAbsolute) || 1),
                         angularDeflection: Number(message.parameters?.angularDeflection) || 0.8
                     }));
+                    // A STEP placement may point to an empty compound (e.g. R35 P0).
+                    // Never hide a failed tessellation of a real face, wire or point.
+                    if (!part.mergedAtomic && mesh?.positions?.length === 0 && mesh?.indices?.length === 0
+                        && kernel.getShapeType?.(part.shapeHandle) === 'compound'
+                        && ['face', 'edge', 'vertex'].every(type =>
+                            kernel.subShapeHashes?.(part.shapeHandle, type, 2147483647)?.length === 0)) {
+                        emptyPartCount++;
+                        continue;
+                    }
                     if (!mesh?.positions?.length || !mesh?.indices?.length || (relative && !getCompleteLargeMeshFaceRanges(mesh))) {
                         throw new Error('STEP part contains no triangulated mesh: ' + part.partName);
                     }
@@ -996,13 +1006,17 @@ async function parseLargeStepFile(message, requestId, preparedStep = null) {
                     kernel.release(part.shapeHandle);
                 }
             }
+            if (!meshCount) throw new Error('The STEP file contains no triangulated mesh.');
             self.postMessage({ type: 'done', requestId, engine: message.engine, rootName: message.fileName || 'STEP Assembly',
-                meshCount, partCount: parts.length, failedPartCount: 0, segmented: true,
+                meshCount, partCount: parts.length - emptyPartCount, emptyPartCount, failedPartCount: 0, segmented: true,
+                ...(message.partition ? { slots: parts.map(part => [
+                    part.partId, part.placement, part.partName, part.assemblyPath
+                ]) } : {}),
                 timings: { ...timings, totalMs: performance.now() - startedAt } });
             completed = true;
             return;
         }
-        if (relative) throw new Error('The STEP assembly has no importable parts.');
+        if (relative || message.partition) throw new Error('The STEP assembly has no importable parts.');
         // Close the assembly before the fallback so two representations are
         // never retained together. Part conversion errors above must propagate.
         if (document) {
@@ -1081,13 +1095,53 @@ function indexLegacyStepMeshes(meshes, parts) {
     return result;
 }
 
+async function importStepAssembly(message, requestId) {
+    // Only the large reader uses absolute tolerances independent of the
+    // document bounds. Limit concurrent heaps on small and unknown devices.
+    const size = message.fileBuffer.byteLength;
+    const cores = self.navigator?.hardwareConcurrency || 0;
+    const memory = self.navigator?.deviceMemory || 0;
+    if (message.partition) {
+        return parseLargeStepFile(message, requestId, { fileBuffer: message.fileBuffer, mergedTags: new Map() });
+    }
+    if (message.engine !== 'large' || typeof Worker !== 'function' || cores < 4 || memory < 4
+        || size < 64 * 1024 * 1024 || size > (memory >= 8 ? 192 : 96) * 1024 * 1024) {
+        return parseLargeStepFile(message, requestId);
+    }
+    const startedAt = performance.now();
+    self.postMessage({ type: 'progress', requestId, phase: 'reading' });
+    const prepared = prepareMergedStepImport(message.fileBuffer);
+    let result;
+    if (!prepared.mergedTags.size) {
+        try {
+            const { convertStepPartitions } = await import('./step-assembly-partitions.mjs?v=20261216-1');
+            if (largeOcctKernel) disposeLargeOcctKernel();
+            const count = cores >= 8 && memory >= 8 ? 3 : 2;
+            result = await convertStepPartitions(message, count, progress => self.postMessage(progress));
+        } catch (error) {
+            console.warn('STEP assembly split unavailable, reading the complete document.', error);
+        }
+    }
+    if (!result) return parseLargeStepFile(message, requestId, prepared);
+    // The original buffer stays intact until every occurrence is validated.
+    message.fileBuffer = prepared.fileBuffer = null;
+    for (const mesh of result.meshes) {
+        const transfer = [mesh.positions.buffer, mesh.indices.buffer];
+        if (mesh.normals) transfer.push(mesh.normals.buffer);
+        self.postMessage({ type: 'mesh', requestId, mesh }, transfer);
+    }
+    self.postMessage({ type: 'done', requestId, engine: message.engine, rootName: message.fileName || 'STEP Assembly',
+        meshCount: result.meshes.length, partCount: result.partCount, emptyPartCount: 0, failedPartCount: 0, segmented: true,
+        timings: { partitions: result.partitions, totalMs: performance.now() - startedAt } });
+}
+
 async function handleStepImportMessage(event) {
     const message = event.data || {};
     const requestId = message.requestId;
     const startedAt = performance.now();
     try {
         if (message.type === 'parse' && (message.engine === 'large' || message.engine === 'xcaf')) {
-            await parseLargeStepFile(message, requestId);
+            await importStepAssembly(message, requestId);
             return;
         }
         if (message.type === 'init') {

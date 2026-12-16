@@ -1,4 +1,5 @@
-import { FPS, recordingSize, selectFormat, encodeVideo } from './recording-video.mjs';
+import { FPS, recordingSize, selectFormat, encodeVideo } from './recording-video.mjs?v=20261215-record-1';
+import { indexRecording, copyClips, recordingDecoder } from './recording-webm.mjs?v=20261215-record-1';
 import { RecordingCuts, timecode } from './recording-cuts.mjs?v=20261120-5';
 import { createRecordingTimeline } from './recording-timeline.mjs?v=20261120-5';
 import { uiText, uiFormat } from './ui-language.mjs';
@@ -48,22 +49,36 @@ function frameTime(video, index) {
     return Math.max(0, Math.min((index + 0.5) / FPS, video.duration - 0.0001));
 }
 
-async function openFrameReader(source, signal) {
-    if (source.createReader) return source.createReader();
-    const video = await openVideo(source.url, signal);
+async function openFrameReader(source, signal, recording) {
+    let decoder, video;
+    if (recording && globalThis.VideoDecoder) {
+        try { decoder = recordingDecoder(recording, signal); }
+        catch { /* The native media element may still support the file. */ }
+    }
+    if (!decoder) video = await openVideo(source.url, signal);
     return {
         async frame(index) {
+            if (decoder) {
+                try { return await decoder.frame(index); }
+                catch {
+                    decoder.dispose();
+                    decoder = null;
+                    signal.throwIfAborted();
+                    video = await openVideo(source.url, signal);
+                }
+            }
             const time = frameTime(video, index);
             if (video.currentTime !== time) await waitForMedia(video, 'seeked', signal, () => { video.currentTime = time; });
             return video;
         },
-        dispose() { releaseVideo(video); }
+        dispose() { decoder?.dispose(); if (video) releaseVideo(video); }
     };
 }
 
 function drawFrame(context, image, elapsed = null) {
     const { width, height } = context.canvas;
-    const imageWidth = image.videoWidth || image.width, imageHeight = image.videoHeight || image.height;
+    const imageWidth = image.videoWidth || image.displayWidth || image.width;
+    const imageHeight = image.videoHeight || image.displayHeight || image.height;
     const sourceWidth = Math.min(imageWidth, imageHeight * width / height);
     const visibleWidth = Math.min(width, height * sourceWidth / imageHeight);
     context.fillStyle = '#000';
@@ -84,19 +99,41 @@ function drawFrame(context, image, elapsed = null) {
 }
 
 async function exportEdit(source, cuts, progress, signal) {
-    const reader = await openFrameReader(source, signal);
+    const count = cuts.length;
+    if (source.createReader && cuts.stopwatch === null && count === source.frames) {
+        // Splitting alone does not change the video.
+        return source.encodeOriginal(progress, signal);
+    }
+    // Freeze the selected size at Save, including while indexing an earlier export.
+    const { width, height } = recordingSize(source.height);
+    const file = source.blob ?? source.savedBlob;
+    let recording;
+    if (file && (!source.createReader || cuts.stopwatch === null)) {
+        recording = await indexRecording(file, width, height, cuts.sourceLength, signal);
+        if (recording && cuts.stopwatch === null) {
+            const copied = await copyClips(recording, cuts, progress, signal);
+            if (copied) return copied;
+        }
+    }
+    const reader = source.createReader ? source.createReader(height) : await openFrameReader(source, signal, recording);
     try {
-        // The simulation reader fixes its resolution when Save is clicked. Imported files keep their source height.
-        const { width, height } = source.createReader ? reader : recordingSize(source.height);
-        const canvas = document.createElement('canvas');
-        canvas.width = width;
-        canvas.height = height;
-        const context = canvas.getContext('2d', { alpha: false });
-        const config = await selectFormat(width, height);
-        return await encodeVideo({ width, height, config, count: cuts.length, progress, signal,
-            async draw(frame) {
-                drawFrame(context, await reader.frame(cuts.sourceFrame(frame)), cuts.elapsed(frame));
-                return canvas;
+        const limit = file ? file.size * 8 * FPS / cuts.sourceLength * 0.9 : Infinity;
+        const config = await selectFormat(width, height, limit);
+        let context, previousElapsed;
+        return await encodeVideo({ width, height, config, count, progress, signal,
+            async draw(frame, acceptsVideoFrame) {
+                const elapsed = cuts.elapsed(frame);
+                const image = await reader.frame(cuts.sourceFrame(frame), frame > 0 && elapsed === previousElapsed);
+                previousElapsed = elapsed;
+                if (!image || (elapsed === null && (source.createReader || (acceptsVideoFrame && image.displayWidth)))) return image;
+                if (!context) {
+                    const canvas = document.createElement('canvas');
+                    canvas.width = width;
+                    canvas.height = height;
+                    context = canvas.getContext('2d', { alpha: false });
+                }
+                drawFrame(context, image, elapsed);
+                return context.canvas;
             }
         });
     } finally {
@@ -347,7 +384,7 @@ export function createRecordingEditor(dialog, download) {
             const video = await openVideo(url, job.signal);
             if (job.signal.aborted) { releaseVideo(video); job.signal.throwIfAborted(); }
             const old = file;
-            file = { video, url, name, height: video.videoHeight, frames: Math.max(1, Math.round(video.duration * FPS)) };
+            file = { video, url, blob, name, height: video.videoHeight, frames: Math.max(1, Math.round(video.duration * FPS)) };
             select(file);
             if (old) { releaseVideo(old.video); URL.revokeObjectURL(old.url); }
             controls.status.textContent = '';

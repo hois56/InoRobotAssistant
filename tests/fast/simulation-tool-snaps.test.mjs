@@ -68,3 +68,35 @@ test('숨긴 Tool 또는 부품은 치수 스냅에서 제외한다', () => {
   assert.ok(!context.getAllSimulationSnapMeshes('measurement').includes(toolMesh));
   assert.ok(context.getAllSimulationSnapMeshes('measurement', { includeHidden: true }).includes(toolMesh));
 });
+
+test('면 선택은 로봇과 Tool의 표시 상태를 구분하고 부착 순서와 관계없이 Tool을 한 번만 찾는다', () => {
+  const { context, state, robot, robotMesh, tool, toolPart, toolMesh } = fixture();
+  const faces = scope => Array.from(context.getAllSimulationSnapMeshes(scope, { excludeRobots: true }));
+  for (const order of [[robot, tool], [tool, robot]]) {
+    state.models = order;
+    assert.deepEqual(faces('measurement'), [toolMesh]);
+    assert.deepEqual(faces('placement'), [toolMesh]);
+    robot.userData.modelTreeHidden = true;
+    assert.deepEqual(faces('measurement'), [toolMesh]);
+    assert.ok(!context.getAllSimulationSnapMeshes('measurement').includes(robotMesh));
+    toolPart.visible = false;
+    assert.deepEqual(faces('measurement'), []);
+    toolPart.visible = true;
+    robot.userData.modelTreeHidden = false;
+  }
+});
+
+test('치수 스냅의 최상위 모델 검색은 부착 관계를 모델마다 다시 전수 검색하지 않는다', () => {
+  const { context, state, robot, tool } = fixture();
+  let reads = 0;
+  const models = Array.from({ length: 500 }, () => ({
+    visible: true, userData: { get attachmentHost() { reads++; return null; } }
+  }));
+  state.models = [robot, tool, ...models];
+  robot.userData.modelTreeHidden = true;
+  const roots = context.getSimulationSnapModels('measurement');
+  assert.equal(roots.length, models.length + 1);
+  assert.equal(roots[0], robot);
+  assert.ok(!roots.includes(tool));
+  assert.ok(reads <= 3 * models.length, '부착 관계 조회 횟수 ' + reads);
+});

@@ -74,12 +74,13 @@ function fixture({ heapBytes = 1024, assembly = false, failPart = false } = {}) 
             postMessage(message, transfer) { messages.push(structuredClone(message, { transfer })); }
         }
     });
-    vm.runInContext(workerSource.replace('import(LARGE_OCCT_MODULE_URL)', '__loadLargeModule()'), context);
+    vm.runInContext(workerSource.replace('import(LARGE_OCCT_MODULE_URL)', '__loadLargeModule()')
+        .replace(/import\('\.\/step-assembly-partitions\.mjs[^']*'\)/, '__loadPartitions()'), context);
     const parse = (id = 1) => handler({ data: {
         type: 'parse', engine: 'large', requestId: id, fileBuffer: new ArrayBuffer(8),
         fileName: 'fixture.step', parameters: { linearDeflectionAbsolute: 0.125, angularDeflection: 0.25 }
     } });
-    return { context, calls, messages, timers, mesh, parse, fail: () => { failImport = true; } };
+    return { context, calls, messages, timers, mesh, kernel, parse, fail: () => { failImport = true; } };
 }
 
 test('STEP 연속 가져오기는 엔진을 재사용하고 매번 형상을 정리한다', async () => {
@@ -135,6 +136,31 @@ test('조립 STEP의 일부 부품 변환 실패를 성공으로 보고하지 �
     assert.equal(messages.at(-1).type, 'error');
     assert.equal(messages.some(message => message.type === 'done'), false);
     assert.equal(calls.closed, 1);
+});
+
+test('R35처럼 빈 배치 참조가 있는 STEP은 실제 부품의 ID와 면을 유지한다', async () => {
+    const { parse, kernel, messages, mesh } = fixture({ assembly: true });
+    kernel.meshShape = id => id === 12 ? { positions: new Float32Array(), indices: new Uint32Array() } : mesh;
+    kernel.getShapeType = () => 'compound';
+    kernel.subShapeHashes = id => id === 12 ? [] : [101, 102];
+    await parse();
+    assert.equal(messages.at(-1).type, 'done');
+    assert.equal(messages.at(-1).emptyPartCount, 1);
+    const meshes = messages.filter(item => item.type === 'mesh').map(item => item.mesh);
+    assert.deepEqual(meshes.map(item => item.partId), ['cad-xcaf-0-1']);
+    assert.equal(meshes[0].indices.length, 6);
+});
+
+test('면이 있는 부품의 빈 변환 결과와 형상이 전혀 없는 STEP은 계속 실패한다', async () => {
+    for (const hasFace of [true, false]) {
+        const { kernel, parse, messages } = fixture({ assembly: true });
+        kernel.meshShape = () => ({ positions: new Float32Array(), indices: new Uint32Array() });
+        kernel.getShapeType = () => 'compound';
+        kernel.subShapeHashes = () => hasFace ? [101] : [];
+        await parse();
+        assert.equal(messages.at(-1).type, 'error');
+        assert.equal(messages.some(item => item.type === 'done'), false);
+    }
 });
 
 test('중첩 조립 참조는 반복 부품의 ID와 부모 회전·이동을 보존한다', () => {
@@ -235,6 +261,40 @@ test('큰 WASM 힙은 가져오기 직후 정리하여 계속 보관하지 않�
     assert.equal(timers.size, 0);
     await parse(2);
     assert.equal(calls.init, 2);
+});
+
+test('바이트 배열을 노출하지 않는 변환기도 실제 WASM 메모리 크기로 정리한다', async () => {
+    const { parse, calls, kernel } = fixture();
+    kernel.getRawModule = () => ({ HEAPF32: { byteLength: 600 * 1024 * 1024 } });
+    await parse();
+    assert.equal(calls.disposed, 1);
+});
+
+test('대형 STEP 병렬 변환 실패 시 원본 전체를 한 번만 다시 읽고 일반 부품만 전달한다', async () => {
+    const { context, messages, kernel } = fixture({ assembly: true });
+    const original = new ArrayBuffer(8);
+    Object.defineProperty(original, 'byteLength', { value: 80 * 1024 * 1024 });
+    const inputs = [], attempts = [];
+    const read = kernel.importXCAFFromSTEP;
+    kernel.importXCAFFromSTEP = buffer => { inputs.push(buffer); return read(buffer); };
+    context.self.navigator = { hardwareConcurrency: 8, deviceMemory: 8 };
+    context.Worker = class {};
+    context.console = { warn() {} };
+    context.__loadPartitions = async () => ({
+        convertStepPartitions(message, count) {
+            attempts.push([message.fileBuffer, count]);
+            throw new Error('failed partition');
+        }
+    });
+    await context.handleStepImportMessage({ data: {
+        type: 'parse', engine: 'large', requestId: 7, fileBuffer: original
+    } });
+    assert.deepEqual(attempts, [[original, 3]]);
+    assert.deepEqual(inputs, [original]);
+    assert.deepEqual(messages.filter(m => m.type === 'mesh').map(m => m.mesh.partId), ['cad-xcaf-0-0', 'cad-xcaf-0-1']);
+    assert.equal(messages.at(-1).type, 'done');
+    assert.equal(messages.at(-1).partCount, 2);
+    assert.equal(messages.at(-1).requestId, 7);
 });
 
 test('배열 일괄 복사는 중첩 배열과 정점 인덱스 오프셋의 기존 결과를 보존한다', () => {

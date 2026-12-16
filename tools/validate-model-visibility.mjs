@@ -44,7 +44,7 @@ assert.match(
 );
 assert.match(main, /isModelTreeAttachedObject\(object, model\)/);
 assert.match(main, /function isSceneModelObjectPickable\(object, model\)/);
-assert.match(main, /if \(!isSceneModelObjectPickable\(object, model\)\) return null;/);
+assert.match(main, /for \(const \{ object \} of intersections\) \{\s*const model = findSceneModelAncestor\(object\);\s*if \(!isSceneModelObjectPickable\(object, model\)\) continue;/);
 assert.match(main, /modelTreeVisibilityRecords/);
 assert.match(main, /syncModelTreeHiddenHost\(host\)/);
 assert.match(main, /applyModelTreeVisibilityVisual\(robot, snapshot\.visible !== false\)/);
@@ -69,7 +69,8 @@ assert.doesNotMatch(
     'Robot outlines must not be hidden while model-tree placement is active.'
 );
 assert.match(main, /setModelPartHighlight\(part, highlighted\)[\s\S]*?updateModelSelectionOutlines\(\);/);
-assert.match(main, /state\.selectedModel = model \|\| null;[\s\S]{0,500}?updateModelSelectionOutlines\(\);/);
+const selectModel = main.match(/function selectSceneModel\([^\n]*\{[\s\S]*?\n\}/)[0];
+assert.match(selectModel, /state\.selectedModel = model \|\| null;[\s\S]*?updateModelSelectionOutlines\(\);[\s\S]*?refreshModelTreeSelection\(\);/);
 assert.doesNotMatch(main, /material\.emissive\.setHex\(MODEL_SELECTION_OUTLINE_COLOR\)/);
 assert.match(main, /function normalizeModelTransparencyPercent\(value\)[\s\S]*?return Math\.max\(0, Math\.min\(100/);
 assert.match(main, /const displayTransparency = transparency;/);

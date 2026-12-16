@@ -3,7 +3,7 @@
 // for picking, collision, snapping or measurements.
 import { createRequire } from 'node:module';
 import { readFileSync, readdirSync, mkdirSync, writeFileSync } from 'node:fs';
-import { gzipSync } from 'node:zlib';
+import { packStudioPart } from './pack-studio-part.mjs';
 import { Box3, Triangle, Vector3, BufferGeometry, BufferAttribute } from '../3_ToolSelector/vendor/three/three.module.js';
 import { SCARA_LOWER_COVERS } from '../2_3DSimulation/scara-lower-cover-faces.mjs';
 import { SCARA_CONDUIT_FITTINGS } from '../2_3DSimulation/scara-conduit.mjs';
@@ -217,36 +217,6 @@ function prepare(part, folder, joint, axes, motor = false) {
     return geometry;
 }
 
-// Keep the exact float32 positions of shared seams. Delta coding the index
-// stream and storing unit normals as signed 16-bit values reduces transfers.
-function pack(geometry) {
-    const p = geometry.attributes.position.array, n = geometry.attributes.normal.array;
-    const order = geometry.index.array;
-    const remap = new Int32Array(p.length / 3).fill(-1);
-    let vertices = 0;
-    for (const i of order) if (remap[i] < 0) remap[i] = vertices++;
-    const positions = new Float32Array(vertices * 3);
-    const normals = new Int16Array(vertices * 3);
-    for (let i = 0; i < remap.length; i++) {
-        const v = remap[i];
-        if (v < 0) continue;
-        for (let k = 0; k < 3; k++) {
-            positions[3 * v + k] = p[3 * i + k];
-            normals[3 * v + k] = Math.round(32767 * Math.max(-1, Math.min(1, n[3 * i + k])));
-        }
-    }
-    let last = 0;
-    const indices = Int32Array.from(order, i => {
-        const delta = remap[i] - last;
-        last = remap[i];
-        return delta;
-    });
-    const header = new Uint32Array([0x31505249, vertices, order.length, 0, 0, 0, 0]);
-    for (const { materialIndex, count } of geometry.groups) header[3 + materialIndex] = count;
-    const data = [header, positions, indices, normals].map(a => Buffer.from(a.buffer));
-    return gzipSync(Buffer.concat(data), { level: 9 });
-}
-
 mkdirSync(destination, { recursive: true });
 const requested = process.argv.slice(2);
 for (const part of requested) {
@@ -284,7 +254,7 @@ for (const [name, model, joint, index, axes, copies = []] of parts) {
         throw new Error('Check R16 motor occurrences in the STEP assembly');
     }
     const geometry = prepare(assembly.meshes[index], folder, joint, axes, motor);
-    const compressed = pack(geometry);
+    const compressed = packStudioPart(geometry);
     writeFileSync(new URL(name + '.bin.gz', destination), compressed);
     console.log(name, geometry.index.count / 3, 'triangles,', compressed.length, 'bytes');
 }

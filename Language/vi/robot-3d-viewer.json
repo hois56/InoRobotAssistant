@@ -199,6 +199,8 @@
     "선 또는 모서리를 클릭하면 길이 치수, 스냅 지점을 차례로 클릭하면 X 또는 Y 한 축 위치 치수를 기입하세요.": "Nhấp vào đường hoặc cạnh để tạo kích thước chiều dài, hoặc chọn lần lượt các điểm bắt để tạo kích thước vị trí một trục X hoặc Y.",
     "선 또는 유효한 스냅 지점을 클릭하세요.": "Hãy nhấp vào đường hoặc điểm bắt hợp lệ.",
     "겹친 면 보정": "Giảm nhấp nháy mặt chồng",
+    "작업 반경 범위 보기": "Hiện vùng làm việc 3D",
+    "로봇 작업 영역을 불러오지 못했습니다. 다시 시도하세요.": "Không thể tải vùng làm việc của robot. Vui lòng thử lại.",
     "SolidWorks 부품의 저장된 표시 형상과 정밀 본체를 읽을 수 없습니다. CAD에서 파일을 다시 저장하거나 STEP으로 변환해 주세요.": "Không đọc được hình học hiển thị hoặc khối hình học đã lưu của chi tiết. Hãy lưu lại tệp trong CAD hoặc xuất sang STEP.",
     "SolidWorks 참조 부품": "Chi tiết tham chiếu SolidWorks",
     "폴더 선택": "Chọn thư mục",

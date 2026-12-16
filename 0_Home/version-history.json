@@ -386,6 +386,19 @@
             "title": "3D Simulation",
             "versions": [
               {
+                "title": "Ver 26.12.15",
+                "items": [
+                  "`[추가]` 모델 트리에서 로봇별 CAD 작업 영역을 반투명한 3D 형상으로 확인할 수 있습니다.",
+                  "`[개선]` 녹화 중과 종료 후 화면이 덜 끊기고 원본과 편집본이 더 빠르게 저장되며 파일 용량도 줄었습니다.",
+                  "`[개선]` 대형 STEP 조립품을 여러 개 열어도 외곽선 설정에 관계없이 시점 전환과 로봇 동작이 더 부드러워졌습니다.",
+                  "`[개선]` 일반 모드와 고품질 모드를 연달아 전환할 때 대기 시간이 짧아졌습니다.",
+                  "`[개선]` 일부 대형 STEP 조립품을 처음 열 때 변환 시간이 짧아졌습니다.",
+                  "`[개선]` STEP 부품을 선택하거나 같은 파일을 다시 불러오는 시간이 짧아지고, 여러 복사본을 편집할 때 메모리 사용량이 줄었습니다.",
+                  "`[수정]` 빈 부품 참조가 포함된 일부 대용량 STEP 조립품을 불러오지 못하던 문제를 해결했습니다.",
+                  "`[수정]` 3D 핸들로 6축 로봇을 도달 한계까지 뻗었다가 접을 때 움직임이 끊기던 문제를 해결했습니다."
+                ]
+              },
+              {
                 "title": "Ver 26.12.12",
                 "items": [
                   "`[추가]` 고품질 모드를 기본 적용해 로봇과 CAD 모델의 곡면, 재질, 그림자와 부품 디테일을 개선했습니다.",
@@ -918,6 +931,13 @@
           {
             "title": "Robot Tool Selector",
             "versions": [
+              {
+                "title": "Ver 26.12.15",
+                "items": [
+                  "`[개선]` 다관절 로봇을 선택하면 손목 부하 곡선이 바로 표시되고, 입력값에 따라 플랜지 기준 무게중심과 부하 영역이 갱신됩니다.",
+                  "`[개선]` 다관절 로봇의 툴 선정에 J6 회전 중 J5에 걸리는 최대 토크와 관성모멘트를 반영합니다."
+                ]
+              },
               {
                 "title": "Ver 26.12.10",
                 "items": [
@@ -2412,6 +2432,19 @@
             "title": "3D Simulation",
             "versions": [
               {
+                "title": "Ver 26.12.15",
+                "items": [
+                  "`[Added]` From the model tree, you can display each robot’s CAD work envelope as a translucent 3D shape.",
+                  "`[Improved]` The simulation runs more smoothly during and after recording, and original and edited videos save faster and take up less space.",
+                  "`[Improved]` Switching views and simulating robot motion are smoother with multiple large STEP assemblies, with or without outlines.",
+                  "`[Improved]` Switching back and forth between standard and high-quality modes is faster.",
+                  "`[Improved]` Some large STEP assemblies now convert faster the first time you open them.",
+                  "`[Improved]` Selecting STEP parts and adding another copy of an open model are faster, and editing multiple copies uses less memory.",
+                  "`[Fixed]` Some large STEP assemblies failed to load when they contained empty part references.",
+                  "`[Fixed]` Fixed stuttering when extending a six-axis robot to its reach limit and retracting it with the 3D handle."
+                ]
+              },
+              {
                 "title": "Ver 26.12.12",
                 "items": [
                   "`[Added]` High quality mode is now on by default, with smoother surfaces, improved materials and shadows, and clearer part details on robots and CAD models.",
@@ -2944,6 +2977,13 @@
           {
             "title": "Robot Tool Selector",
             "versions": [
+              {
+                "title": "Ver 26.12.15",
+                "items": [
+                  "`[Improved]` Selecting an articulated robot immediately shows its wrist load curves, and changing the inputs updates the center of gravity relative to the flange and the load region.",
+                  "`[Improved]` Tool selection for articulated robots now accounts for peak J5 torque and inertia as J6 rotates."
+                ]
+              },
               {
                 "title": "Ver 26.12.10",
                 "items": [
@@ -4438,6 +4478,19 @@
             "title": "3D Simulation",
             "versions": [
               {
+                "title": "Ver 26.12.15",
+                "items": [
+                  "`[新增]` 可在模型树中以半透明三维形状显示各机器人的 CAD 工作范围。",
+                  "`[改进]` 减少了录制过程中和结束后的画面卡顿，原始视频和编辑后的视频保存更快，占用空间更小。",
+                  "`[改进]` 同时打开多个大型 STEP 装配体时，无论是否显示轮廓线，切换视角和模拟机器人运动都更加流畅。",
+                  "`[改进]` 在普通模式和高画质模式之间连续切换时，等待时间更短。",
+                  "`[改进]` 首次打开部分大型 STEP 装配体时，转换时间更短。",
+                  "`[改进]` 选择 STEP 零件和再次导入已打开的模型更快，编辑多个副本时占用的内存更少。",
+                  "`[修复]` 修复了部分含空零件引用的大型 STEP 装配体无法加载的问题。",
+                  "`[修复]` 修复了使用 3D 手柄将六轴机器人伸展到极限再收回时出现卡顿的问题。"
+                ]
+              },
+              {
                 "title": "Ver 26.12.12",
                 "items": [
                   "`[新增]` 默认启用高画质模式，改善机器人和 CAD 模型的曲面、材质、阴影和部件细节。",
@@ -4970,6 +5023,13 @@
           {
             "title": "Robot Tool Selector",
             "versions": [
+              {
+                "title": "Ver 26.12.15",
+                "items": [
+                  "`[改进]` 选择多关节机器人后即显示手腕负载曲线，修改输入值时会同步更新相对于法兰的重心位置和负载区域。",
+                  "`[改进]` 多关节机器人工具选型时会考虑 J6 旋转过程中 J5 的最大扭矩和转动惯量。"
+                ]
+              },
               {
                 "title": "Ver 26.12.10",
                 "items": [
@@ -6464,6 +6524,19 @@
             "title": "3D Simulation",
             "versions": [
               {
+                "title": "Ver 26.12.15",
+                "items": [
+                  "`[Thêm]` Từ cây mô hình, bạn có thể hiển thị vùng làm việc của từng robot dưới dạng khối 3D bán trong suốt lấy từ bản vẽ CAD.",
+                  "`[Cải tiến]` Giảm giật hình trong và sau khi ghi, đồng thời giúp lưu video gốc và video đã chỉnh sửa nhanh hơn với dung lượng nhỏ hơn.",
+                  "`[Cải tiến]` Khi mở nhiều cụm lắp ráp STEP lớn, việc chuyển góc nhìn và mô phỏng chuyển động của rô-bốt mượt hơn dù bật hay tắt đường viền.",
+                  "`[Cải tiến]` Chuyển qua lại giữa chế độ tiêu chuẩn và chế độ chất lượng cao nhanh hơn.",
+                  "`[Cải tiến]` Thời gian chuyển đổi khi mở lần đầu một số cụm lắp ráp STEP lớn đã được rút ngắn.",
+                  "`[Cải tiến]` Việc chọn chi tiết STEP và nhập lại mô hình đang mở nhanh hơn, đồng thời chỉnh sửa nhiều bản sao tốn ít bộ nhớ hơn.",
+                  "`[Sửa lỗi]` Đã khắc phục lỗi không tải được một số cụm lắp ráp STEP lớn có tham chiếu đến chi tiết rỗng.",
+                  "`[Sửa lỗi]` Đã khắc phục hiện tượng giật khi dùng tay nắm 3D để duỗi rô-bốt 6 trục đến giới hạn tầm với rồi thu lại."
+                ]
+              },
+              {
                 "title": "Ver 26.12.12",
                 "items": [
                   "`[Thêm]` Chế độ chất lượng cao được bật mặc định, giúp bề mặt, vật liệu, bóng đổ và chi tiết của robot và mô hình CAD hiển thị rõ hơn.",
@@ -6996,6 +7069,13 @@
           {
             "title": "Robot Tool Selector",
             "versions": [
+              {
+                "title": "Ver 26.12.15",
+                "items": [
+                  "`[Cải tiến]` Khi chọn robot khớp nối, biểu đồ tải cổ tay hiện ngay và vị trí trọng tâm so với mặt bích cùng vùng tải được cập nhật theo dữ liệu nhập.",
+                  "`[Cải tiến]` Khi chọn dụng cụ cho robot khớp nối, hệ thống tính đến mô-men xoắn và mô-men quán tính lớn nhất của J5 khi J6 quay."
+                ]
+              },
               {
                 "title": "Ver 26.12.10",
                 "items": [
@@ -8490,6 +8570,19 @@
             "title": "3D Simulation",
             "versions": [
               {
+                "title": "Ver 26.12.15",
+                "items": [
+                  "`[Eklendi]` Model ağacından her robotun CAD modelindeki çalışma alanını yarı saydam bir 3B hacim olarak görüntüleyebilirsiniz.",
+                  "`[İyileştirildi]` Kayıt sırasında ve sonrasında görüntü daha akıcı, orijinal ve düzenlenmiş videolar ise daha hızlı kaydediliyor ve daha az yer kaplıyor.",
+                  "`[İyileştirildi]` Birden fazla büyük STEP montajı açıkken, ana hatlar gösterilse de gizlense de görünüm geçişleri ve robot hareketleri daha akıcı hale geldi.",
+                  "`[İyileştirildi]` Standart ve yüksek kalite modları arasında art arda geçiş yapmak artık daha hızlı.",
+                  "`[İyileştirildi]` Bazı büyük STEP montajları ilk kez açıldığında daha hızlı dönüştürülüyor.",
+                  "`[İyileştirildi]` STEP parçalarını seçmek ve açık bir modeli yeniden içe aktarmak hızlandı, birden fazla kopyayı düzenlerken bellek kullanımı azaldı.",
+                  "`[Düzeltildi]` Boş parça referansları içeren bazı büyük STEP montajlarının yüklenememesi sorunu giderildi.",
+                  "`[Düzeltildi]` 3D tutamaçla altı eksenli robotu erişim sınırına kadar uzatıp geri çekerken oluşan takılma giderildi."
+                ]
+              },
+              {
                 "title": "Ver 26.12.12",
                 "items": [
                   "`[Eklendi]` Varsayılan yüksek kalite modu, robotların ve CAD modellerinin yüzeylerini, malzemelerini, gölgelerini ve parça ayrıntılarını iyileştirir.",
@@ -9022,6 +9115,13 @@
           {
             "title": "Robot Tool Selector",
             "versions": [
+              {
+                "title": "Ver 26.12.15",
+                "items": [
+                  "`[İyileştirildi]` Eklemli robotu seçtiğinizde bilek yük eğrileri hemen görünür ve girdiğiniz değerlere göre ağırlık merkezinin flanşa göre konumu ve yük bölgesi güncellenir.",
+                  "`[İyileştirildi]` Eklemli robotlar için takım seçimi artık J6 dönerken J5’te oluşan en yüksek torku ve atalet momentini dikkate alır."
+                ]
+              },
               {
                 "title": "Ver 26.12.10",
                 "items": [
@@ -10516,6 +10616,19 @@
             "title": "3D Simulation",
             "versions": [
               {
+                "title": "Ver 26.12.15",
+                "items": [
+                  "`[Добавлено]` В дереве моделей можно показать рабочую зону каждого робота из CAD-модели в виде полупрозрачной объёмной фигуры.",
+                  "`[Улучшено]` Во время и после записи изображение стало плавнее, а исходные и отредактированные видео сохраняются быстрее и занимают меньше места.",
+                  "`[Улучшено]` При работе с несколькими крупными сборками STEP смена ракурса и движение робота стали плавнее как с контурами, так и без них.",
+                  "`[Улучшено]` Повторное переключение между обычным режимом и режимом высокого качества занимает меньше времени.",
+                  "`[Улучшено]` Некоторые крупные сборки STEP теперь преобразуются быстрее при первом открытии.",
+                  "`[Улучшено]` Выбор деталей STEP и повторная загрузка открытой модели ускорились, а редактирование нескольких копий требует меньше памяти.",
+                  "`[Исправлено]` Устранена ошибка, из-за которой не загружались некоторые крупные сборки STEP со ссылками на пустые детали.",
+                  "`[Исправлено]` Устранены рывки при выдвижении руки шестиосевого робота до предела досягаемости и её возврате с помощью 3D-манипулятора."
+                ]
+              },
+              {
                 "title": "Ver 26.12.12",
                 "items": [
                   "`[Добавлено]` Режим высокого качества включён по умолчанию и улучшает отображение поверхностей, материалов, теней и деталей роботов и моделей САПР.",
@@ -11048,6 +11161,13 @@
           {
             "title": "Robot Tool Selector",
             "versions": [
+              {
+                "title": "Ver 26.12.15",
+                "items": [
+                  "`[Улучшено]` При выборе шарнирного робота сразу отображаются кривые нагрузки на запястье, а при изменении данных обновляются положение центра тяжести относительно фланца и область нагрузки.",
+                  "`[Улучшено]` При подборе оснастки для шарнирного робота учитываются максимальные крутящий момент и момент инерции J5 при вращении J6."
+                ]
+              },
               {
                 "title": "Ver 26.12.10",
                 "items": [

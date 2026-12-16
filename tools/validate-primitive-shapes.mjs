@@ -139,7 +139,8 @@ const primitiveDimensionLabelFinishFunction = main.match(
 assert.match(primitiveDimensionLabelFinishFunction, /!apply && edit\.liveChanged/);
 assert.match(primitiveDimensionLabelFinishFunction, /edit\.beforeDimensions/);
 assert.match(main, /function findSceneModelPartAncestor\(/);
-assert.match(main, /\.find\(\(selection\) => selection && \(selection\.part \|\| getImportedModelParts\(selection\.model\)\.length <= 1\)\)/);
+assert.match(main, /function shouldDisplayModelTreeParts\(model\) \{\s*const parts = getImportedModelParts\(model\);\s*return parts\.length > 1;/);
+assert.match(main, /const multiple = shouldDisplayModelTreeParts\(model\);\s*const part = multiple \? findSceneModelPartAncestor\(object, model\) : null;\s*if \(multiple && !part\) continue;\s*return \{ model, robotLink: [^,]+, part \};/);
 assert.match(main, /if \(selection\.part\) selectSceneModelPart\(selection\.model, selection\.part\);/);
 assert.match(main, /serializePrimitiveShapeRecord\(/);
 assert.match(main, /function restoreWorkspacePrimitiveShape\(/);

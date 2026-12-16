@@ -136,6 +136,25 @@ assert.equal(
     'Collision results must retain the render mesh for highlighting when a proxy is used.'
 );
 
+// Distant imports need no search tree. Visibility, pose changes and a cold
+// restart must still produce every hit on the first intersecting frame.
+const lazyLeft = createBoxRoot(0), lazyRight = createBoxRoot(3);
+const lazySystem = new MeshCollisionSystem();
+const lazyScan = () => lazySystem.checkAll([lazyLeft, lazyRight], { allowWarmHitReuse: false });
+assert.equal(lazyScan().length, 0);
+assert.equal(lazySystem.geometryCache.size, 0);
+lazyRight.position.x = 0.5;
+lazyRight.updateMatrixWorld(true);
+assert.equal(lazyScan().length, 1);
+assert.equal(lazySystem.geometryCache.size, 2);
+lazyRight.children[0].visible = false;
+assert.equal(lazyScan().length, 0);
+lazyRight.children[0].visible = true;
+assert.equal(lazyScan().length, 1);
+lazySystem.clear();
+assert.equal(lazySystem.geometryCache.size, 0);
+assert.equal(lazyScan().length, 1);
+
 const prewarmLeft = createBoxRoot(0);
 const prewarmRight = createBoxRoot(3);
 const prewarmSystem = new MeshCollisionSystem();
@@ -722,9 +741,11 @@ assert.doesNotMatch(
 );
 assert.match(
     viewerSource,
-    /if \(force\) state\.collision\.system\.prepare\(collisionModels\);\s*const rawResult = force[\s\S]*?checkAll\(collisionModels, \{ allowWarmHitReuse: false, pairFilter: isSimulationCollisionPair, meshPairFilter: shouldCheckSceneCollisionMeshes \}\)/,
-    'A forced viewer scan must prepare every BVH and consume every collision hit without stale reuse.'
+    /const rawResult = force \|\| changedRoots\.size === 0\s*\? state\.collision\.system\.checkAll\(collisionModels, \{ allowWarmHitReuse: false, pairFilter: isSimulationCollisionPair, meshPairFilter: shouldCheckSceneCollisionMeshes \}\)/,
+    'A forced viewer scan must consume every collision hit without stale reuse.'
 );
+assert.doesNotMatch(viewerSource, /state\.collision\.system\??\.prepare\(collisionModels\)/);
+assert.match(viewerSource, /if \(mode === COLLISION_MODE\.OFF && state\.collision\.enabled\) \{\s*state\.collision\.system\?\.clear\(\);/);
 assert.match(
     viewerSource,
     /function collectCollisionHighlightMaterials\(result\)[\s\S]*?const attachedTools = new Set\(\)/,
@@ -751,8 +772,8 @@ assert.match(
 );
 assert.match(
     viewerSource,
-    /if \(state\.collision\.enabled\) state\.collision\.system\?\.prepare\(\[importedModel\]\);\s*state\.models\.push\(importedModel\);/,
-    'Imported scene and Tool models must prepare their collision BVHs before interactive motion.'
+    /state\.models\.push\(importedModel\);\s*reportProgress\(90\);\s*markSceneCollisionDirty\(\);/,
+    'Imported scene and Tool models must invalidate all collision pairs before interactive motion.'
 );
 assert.match(
     viewerSource,
@@ -761,8 +782,8 @@ assert.match(
 );
 assert.match(
     viewerSource,
-    /part\.visible = nextVisible; \}\);\s*if \(nextVisible && state\.collision\.enabled\) state\.collision\.system\?\.prepare\(\[model\]\);\s*markSceneCollisionDirty\(model\);/,
-    'A part made visible again must rebuild any evicted BVH before the next collision frame.'
+    /part\.visible = nextVisible; \}\);\s*markSceneCollisionDirty\(model\);/,
+    'Changing part visibility must invalidate its collision pairs before the next collision frame.'
 );
 assert.match(viewerSource, /ignoredMotionCollisionKeys:\s*new Set\(\)/, 'Motion restart must track every existing collision pair.');
 assert.match(viewerSource, /const currentCollisionResults = checkSceneCollisions\(\{ force: true \}\)/, 'Restart must accept the current collision pose.');

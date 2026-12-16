@@ -90,6 +90,11 @@ pub(super) const VIEW: Node = tag("div", &[("id", "model-context-menu"), ("class
         text("\n        "),
     ]),
     text("\n        "),
+    tag("button", &[("id", "model-work-radius"), ("type", "button"), ("role", "menuitemcheckbox"), ("aria-checked", "false"), ("hidden", "")], &[
+        tag("i", &[("class", "fa-solid fa-bullseye"), ("aria-hidden", "true")], &[]),
+        tag("span", &[("data-i18n", "legacy.작업 반경 범위 보기")], &[text("작업 반경 범위 보기")]),
+    ]),
+    text("\n        "),
     tag("button", &[("id", "model-vision-camera"), ("type", "button"), ("role", "menuitem"), ("hidden", "")], &[
         text("\n            "),
         tag("i", &[("class", "fa-solid fa-camera-retro")], &[]),

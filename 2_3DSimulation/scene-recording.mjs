@@ -1,28 +1,36 @@
 import * as THREE from 'three';
-import { materialShaderBeforeAO } from './contact-ambient-occlusion.mjs?v=20261212-studio';
+import { renderCopySource } from './render-copy.mjs?v=20261215-record-2';
+import { deformScaraConduit } from './scara-conduit.mjs?v=20261215-record-2';
+import { materialShaderBeforeAO } from './contact-ambient-occlusion.mjs?v=20261216-quality-1';
+
+function sameValues(a, b) {
+    if (!b || a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+    return true;
+}
 
 // Only moving objects need a pose per sample. Keep the end of a stationary
 // interval so starting a move does not interpolate across the preceding wait.
 class Keyframes {
-    constructor(apply, animated) {
+    constructor(apply, recording) {
         this.apply = apply;
-        this.animated = animated;
+        this.recording = recording;
         this.keys = [];
         this.cursor = 0;
     }
 
-    sample(time, values, cut = false) {
-        const previous = this.keys.at(-1);
-        if (!previous || values.some((value, index) => value !== previous.values[index])) {
-            if (previous && this.lastTime > previous.time) {
-                this.keys.push({ time: this.lastTime, values: previous.values });
+    sample(values, cut = false) {
+        const previous = this.keys[this.keys.length - 1];
+        if (!previous || !sameValues(values, previous.values)) {
+            const { time, previousTime, animated } = this.recording;
+            if (previous && previousTime > previous.time) {
+                this.keys.push({ time: previousTime, values: previous.values });
             }
             const key = { time, values: values.slice(), cut };
             this.keys.push(key);
-            if (previous) this.animated.add(this);
+            if (previous) animated.add(this);
             else this.apply(key.values, key.values, 0);
         }
-        this.lastTime = time;
     }
 
     play(time) {
@@ -38,6 +46,10 @@ class Keyframes {
         const b = this.keys[this.cursor + 1];
         const fraction = b && !b.cut ? Math.max(0, (time - a.time) / (b.time - a.time)) : 0;
         this.apply(a.values, b?.values ?? a.values, fraction);
+        // A held pose shares its values with the end key. Interpolated motion
+        // must still be drawn at each output timestamp, even between samples.
+        if (!b) return Infinity;
+        return b.cut || a.values === b.values ? b.time : time;
     }
 }
 
@@ -67,9 +79,7 @@ function applyPose(copy, a, b, t) {
 }
 
 function copyNode(source) {
-    // Application userData contains robot joints, DOM and circular references.
-    // Copy render properties only, and leave live controls and scripts behind.
-    const view = Object.create(source, { userData: { value: {} } });
+    const view = renderCopySource(source);
     let copy;
     if (source.isScene || source.isLight || source.isCamera || source.isSkinnedMesh || source.isInstancedMesh) {
         copy = view.clone(false);
@@ -78,7 +88,8 @@ function copyNode(source) {
             : source.isLineLoop ? THREE.LineLoop : source.isLine ? THREE.Line
             : source.isPoints ? THREE.Points : source.isSprite ? THREE.Sprite
             : source.isBone ? THREE.Bone : THREE.Group;
-        copy = new Type().copy(view, false);
+        copy = (source.geometry && !source.isSprite
+            ? new Type(source.geometry, source.material) : new Type()).copy(view, false);
     }
     copy.matrixAutoUpdate = true;
     copy.matrixWorldAutoUpdate = true;
@@ -92,7 +103,7 @@ function copyNode(source) {
         copy.userData.conduit = { anchor: anchor.clone(), sourceSpan };
         copy.userData.fitting = source.userData.fitting;
     }
-    for (const key of ['sourceExtension', 'testModel', 'robotAssetFolder', 'outlineSource',
+    for (const key of ['sourceExtension', 'testModel', 'robotAssetFolder', 'outlineSource', 'stepShapeId',
         'robotLogoMaterialIndex', 'robotLogoProjection',
         'virtualVisionHelper', 'simulationSnapFaceOverlay']) {
         if (source.userData[key]) copy.userData[key] = source.userData[key];
@@ -122,7 +133,9 @@ export class SceneRecording {
         this.nextEvent = 0;
         this.serial = 0;
         this.time = 0;
-        this.playbackSkeletons = [];
+        this.playbackNodes = [];
+        this.resources = [];
+        this.rewindBuffers = [];
         this.modelRoots = new Set();
     }
 
@@ -131,7 +144,8 @@ export class SceneRecording {
     material(source) {
         let entry = this.materials.get(source);
         if (!entry) {
-            const copy = Object.create(source, { userData: { value: {} } }).clone();
+            const copy = renderCopySource(source).clone();
+            this.resources.push(copy);
             if (source.userData.catalogFinish) copy.userData.catalogFinish = source.userData.catalogFinish;
             const belt = this.getBeltAnimation(source);
             const shader = materialShaderBeforeAO(source);
@@ -146,16 +160,19 @@ export class SceneRecording {
             if (belt) entry.phase = new Keyframes(([a], [b], t) => {
                 const delta = b - a;
                 travel.value = a + t * (delta - Math.round(delta / belt.length) * belt.length);
-            }, this.animated);
+            }, this);
             this.materials.set(source, entry);
         }
         if (entry.serial !== this.serial) {
             entry.serial = this.serial;
-            const style = [source.color?.r, source.color?.g, source.color?.b, source.emissive?.r,
-                source.emissive?.g, source.emissive?.b, source.opacity, source.transparent, source.visible,
-                source.wireframe, source.depthWrite, source.emissiveIntensity];
-            if (!entry.style || style.some((value, i) => value !== entry.style[i])) {
-                entry.style = style;
+            const { color, emissive, opacity, transparent, visible, wireframe, depthWrite, emissiveIntensity } = source;
+            const last = entry.style;
+            if (!last || color?.r !== last[0] || color?.g !== last[1] || color?.b !== last[2]
+                || emissive?.r !== last[3] || emissive?.g !== last[4] || emissive?.b !== last[5]
+                || opacity !== last[6] || transparent !== last[7] || visible !== last[8]
+                || wireframe !== last[9] || depthWrite !== last[10] || emissiveIntensity !== last[11]) {
+                const style = entry.style = [color?.r, color?.g, color?.b, emissive?.r, emissive?.g, emissive?.b,
+                    opacity, transparent, visible, wireframe, depthWrite, emissiveIntensity];
                 const copy = entry.copy;
                 this.event(() => {
                     copy.color?.fromArray(style);
@@ -164,12 +181,13 @@ export class SceneRecording {
                     copy.needsUpdate = true;
                 });
             }
-            if (entry.belt) entry.phase.sample(this.time, [entry.belt.travel.value], this.discontinuous);
+            if (entry.belt) entry.phase.sample([entry.belt.travel.value], this.discontinuous);
         }
         return entry.copy;
     }
 
-    geometry(source) {
+    geometry(mesh) {
+        const source = mesh.geometry;
         let entry = this.geometries.get(source);
         if (!entry) {
             const mutable = Object.entries(source.attributes).filter(([, attribute]) =>
@@ -185,27 +203,52 @@ export class SceneRecording {
             copy.groups = source.groups.slice();
             copy.boundingBox = source.boundingBox?.clone() ?? null;
             copy.boundingSphere = source.boundingSphere?.clone() ?? null;
-            const buffers = mutable.map(([name, attr]) => {
-                copy.setAttribute(name, attr.clone());
-                return { attr, copy: copy.attributes[name], last: attr.array.slice(), version: attr.version };
-            });
+            this.resources.push(copy);
+            const buffers = [];
             entry = { copy, buffers };
+            // A SCARA hose is a deterministic deformation of its authored
+            // mesh. Keep two socket coordinates per change, not two complete
+            // vertex buffers per frame. Only the replay attributes are written.
+            const { conduit, fitting } = mesh.userData;
+            if (conduit?.originalPositions && conduit.originalNormals && fitting?.inlet
+                && source.attributes.position?.usage === THREE.DynamicDrawUsage
+                && source.attributes.normal?.usage === THREE.DynamicDrawUsage
+                && Number.isFinite(conduit.lastX) && Number.isFinite(conduit.lastY)) {
+                entry.conduit = conduit;
+                const replay = { ...conduit };
+                entry.socket = new Keyframes(([x, y]) => {
+                    deformScaraConduit(copy, replay, fitting.inlet, x, y);
+                }, this);
+            }
+            for (const [name, attr] of mutable) {
+                copy.setAttribute(name, attr.clone());
+                if (entry.socket && (name === 'position' || name === 'normal')) continue;
+                buffers.push({ attr, copy: copy.attributes[name], last: attr.array.slice(), version: attr.version });
+            }
             this.geometries.set(source, entry);
         }
         if (entry.serial !== this.serial) {
             entry.serial = this.serial;
+            const { copy } = entry;
+            if (entry.socket) {
+                const { lastX, lastY } = entry.conduit;
+                entry.socket.sample([lastX, lastY], true);
+            }
             for (const buffer of entry.buffers) {
                 if (buffer.attr.version === buffer.version) continue;
                 buffer.version = buffer.attr.version;
-                buffer.initial ??= buffer.last.slice();
+                if (!buffer.tracked) {
+                    buffer.tracked = true;
+                    this.rewindBuffers.push({ geometry: copy, attribute: buffer.copy, initial: buffer.last.slice() });
+                }
                 updateBuffer(buffer.attr, buffer.copy, buffer.last, this.event);
-                this.event(() => { entry.copy.boundingSphere = null; entry.copy.boundingBox = null; });
+                this.event(() => { copy.boundingSphere = null; copy.boundingBox = null; });
             }
             const { start, count } = source.drawRange;
             if (entry.start !== start || entry.count !== count) {
                 entry.start = start;
                 entry.count = count;
-                this.event(() => entry.copy.setDrawRange(start, count));
+                this.event(() => copy.setDrawRange(start, count));
             }
         }
         return entry.copy;
@@ -213,9 +256,11 @@ export class SceneRecording {
 
     visit(source, parent) {
         let node = this.nodes.get(source);
-        if (!node) {
+        const firstVisit = !node;
+        if (firstVisit) {
             const copy = copyNode(source);
-            node = { copy, pose: new Keyframes((a, b, t) => applyPose(copy, a, b, t), this.animated) };
+            this.playbackNodes.push(copy);
+            node = { copy, pose: new Keyframes((a, b, t) => applyPose(copy, a, b, t), this) };
             this.nodes.set(source, node);
         }
         if (node.seen === this.serial) return node.copy;
@@ -226,13 +271,18 @@ export class SceneRecording {
             node.parent = parent;
             this.event(() => { if (parent) parent.add(copy); else copy.removeFromParent(); });
         }
-        node.pose.sample(this.time, readPose(source), this.discontinuous || (reparented && node.pose.keys.length > 0));
+        // Static CAD nodes use local matrices. Decomposing thousands of identical
+        // transforms on every tick competes with the live simulation.
+        if (source.matrixAutoUpdate || !node.matrix?.equals(source.matrix)) {
+            node.matrix = source.matrixAutoUpdate ? null : (node.matrix ?? new THREE.Matrix4()).copy(source.matrix);
+            node.pose.sample(readPose(source), this.discontinuous || (reparented && node.pose.keys.length > 0));
+        }
         if (node.visible !== source.visible || node.layers !== source.layers.mask) {
             const visible = node.visible = source.visible, layers = node.layers = source.layers.mask;
             this.event(() => { copy.visible = visible; copy.layers.mask = layers; });
         }
         if (source.geometry) {
-            const geometry = this.geometry(source.geometry);
+            const geometry = this.geometry(source);
             if (node.geometry !== geometry) {
                 node.geometry = geometry;
                 this.event(() => { copy.geometry = geometry; });
@@ -241,8 +291,15 @@ export class SceneRecording {
         if (source.material) {
             const material = source.material;
             if (Array.isArray(material)) {
-                const values = material.map(item => this.material(item));
-                if (!Array.isArray(node.material) || values.length !== node.material.length || values.some((v, i) => v !== node.material[i])) {
+                const previous = node.material;
+                let values = Array.isArray(previous) && previous.length === material.length ? previous : new Array(material.length);
+                for (let i = 0; i < material.length; i++) {
+                    const value = this.material(material[i]);
+                    if (value === values[i]) continue;
+                    if (values === previous) values = previous.slice();
+                    values[i] = value;
+                }
+                if (values !== previous) {
                     node.material = values;
                     this.event(() => { copy.material = values; });
                 }
@@ -254,9 +311,15 @@ export class SceneRecording {
                 }
             }
         }
+        // Mesh.copy starts with live references. Release them even when the
+        // user keeps the last take without ever opening its preview.
+        if (firstVisit) {
+            if (node.geometry) copy.geometry = node.geometry;
+            if (node.material) copy.material = node.material;
+        }
         if (source.morphTargetInfluences?.length) {
-            node.morphs ??= new Keyframes((a, b, t) => a.forEach((v, i) => { copy.morphTargetInfluences[i] = mix(v, b[i], t); }), this.animated);
-            node.morphs.sample(this.time, source.morphTargetInfluences, this.discontinuous);
+            node.morphs ??= new Keyframes((a, b, t) => a.forEach((v, i) => { copy.morphTargetInfluences[i] = mix(v, b[i], t); }), this);
+            node.morphs.sample(source.morphTargetInfluences, this.discontinuous);
         }
         for (const child of source.children) {
             if (!child.isTransformControls) this.visit(child, copy);
@@ -264,14 +327,21 @@ export class SceneRecording {
         return copy;
     }
 
-    sample(scene, camera, time, models = [], discontinuous = false, highQuality = false) {
+    // The render scheduler can extend a stationary interval without visiting
+    // any objects. All tracks use its end as the next interpolation boundary.
+    hold(time) {
         this.time = time;
+        this.serial++;
+    }
+
+    sample(scene, camera, time, models = [], discontinuous = false, highQuality = false) {
+        this.previousTime = this.time;
+        this.hold(time);
         if (this.lastHighQuality !== highQuality) {
             this.lastHighQuality = highQuality;
             this.event(() => { this.highQuality = highQuality; });
         }
         this.discontinuous = discontinuous;
-        this.serial++;
         const sceneCopy = this.visit(scene, null);
         if (this.sourceScene !== scene) {
             this.sourceScene = scene;
@@ -292,8 +362,8 @@ export class SceneRecording {
         node.lens ??= new Keyframes((a, b, t) => {
             fields.forEach((key, i) => { copy[key] = mix(a[i], b[i], t); });
             copy.updateProjectionMatrix();
-        }, this.animated);
-        node.lens.sample(time, fields.map(key => camera[key]), this.discontinuous);
+        }, this);
+        node.lens.sample(fields.map(key => camera[key]), this.discontinuous);
         for (const entry of this.nodes.values()) {
             if (entry.seen === this.serial || !entry.parent) continue;
             entry.parent = null;
@@ -310,11 +380,21 @@ export class SceneRecording {
             if (source.isSkinnedMesh && source.skeleton && !node.skeletonReady) {
                 copy.skeleton = new THREE.Skeleton(source.skeleton.bones.map(bone => this.nodes.get(bone)?.copy),
                     source.skeleton.boneInverses.map(matrix => matrix.clone()));
-                this.playbackSkeletons.push(copy.skeleton);
+                this.resources.push(copy.skeleton);
                 node.skeletonReady = source.skeleton.bones.every(bone => this.nodes.has(bone));
             }
             if (source.target && this.nodes.has(source.target)) copy.target = this.nodes.get(source.target).copy;
         }
+    }
+
+    finish() {
+        // Resolve cross-branch references before dropping the capture indexes.
+        // Replaying, seeking and disposing only need the copies and keyframes.
+        this.prepare();
+        this.nodes.clear();
+        this.materials.clear();
+        this.geometries.clear();
+        this.sourceScene = this.sourceCamera = this.getBeltAnimation = null;
     }
 
     play(time) {
@@ -322,27 +402,24 @@ export class SceneRecording {
         // Poses support random access. Rebuild discrete changes only when a
         // backwards seek crosses one (hierarchy, visibility, materials or geometry).
         if (this.nextEvent && this.events[this.nextEvent - 1].time > time) {
-            for (const { copy } of this.nodes.values()) copy.removeFromParent();
-            for (const { copy, buffers } of this.geometries.values()) {
-                for (const buffer of buffers) {
-                    if (!buffer.initial) continue;
-                    buffer.copy.array.set(buffer.initial);
-                    buffer.copy.needsUpdate = true;
-                    copy.boundingSphere = null;
-                    copy.boundingBox = null;
-                }
+            for (const copy of this.playbackNodes) copy.removeFromParent();
+            for (const { geometry, attribute, initial } of this.rewindBuffers) {
+                attribute.array.set(initial);
+                attribute.needsUpdate = true;
+                geometry.boundingSphere = null;
+                geometry.boundingBox = null;
             }
             this.nextEvent = 0;
         }
         while (this.nextEvent < this.events.length && this.events[this.nextEvent].time <= time) {
             this.events[this.nextEvent++].apply();
         }
-        for (const track of this.animated) track.play(time);
+        let unchangedUntil = this.events[this.nextEvent]?.time ?? Infinity;
+        for (const track of this.animated) unchangedUntil = Math.min(unchangedUntil, track.play(time));
+        return Math.min(unchangedUntil, this.time);
     }
 
     dispose() {
-        for (const { copy } of this.materials.values()) copy.dispose();
-        for (const { copy } of this.geometries.values()) copy.dispose();
-        for (const skeleton of this.playbackSkeletons) skeleton.dispose();
+        for (const resource of this.resources) resource.dispose();
     }
 }

@@ -154,11 +154,13 @@ test('Renderer와 새 가져오기 캐시는 단일 메시의 면별 색상을 �
     class Mesh { constructor(geometry, material) { this.geometry = geometry; this.material = material; this.userData = {}; } }
     const material = { color: { values: [], fromArray(values) { this.values = values; }, toArray() { return this.values; }, setRGB(...values) { this.values = values; } } };
     const context = vm.createContext({ THREE: { BufferGeometry: Geometry, BufferAttribute: Attribute, Mesh }, Float32Array, Uint32Array, ArrayBuffer,
-        createImportedPlacementMaterial: () => material, getValidatedStepBrepFaces: mesh => mesh.userData.stepBrepFaces });
+        createImportedPlacementMaterial: () => material, getValidatedStepBrepFaces: mesh => mesh.userData.stepBrepFaces,
+        raycastStepMesh() {} });
     vm.runInContext(['createStepMeshFromWorker', 'stepMeshCacheBytes'].map(name => mainSource.match(new RegExp(`function ${name}\\([^]*?\\n\\}`))[0]).join('\n'), context);
     const definition = { positions: new Float32Array(9), normals: new Float32Array(9), indices: new Uint32Array([0, 1, 2]), colors: new Float32Array(9),
         color: [1, 1, 1], partId: 'one', partName: 'Merged', mergedAtomic: true };
     const mesh = context.createStepMeshFromWorker(definition, 0, 'tool');
+    assert.equal(mesh.raycast, context.raycastStepMesh);
     assert.equal(mesh.geometry.attributes.color.array, definition.colors);
     assert.equal(mesh.material.vertexColors, true); assert.equal(Array.isArray(mesh.material), false);
     assert.equal(mesh.userData.cadParentPartKey, undefined);

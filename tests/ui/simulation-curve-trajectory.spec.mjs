@@ -9,8 +9,10 @@ async function fillNumber(page, selector, value) {
     await expect(input).toHaveValue(value);
 }
 
-async function setup(page, model = 'IR-S7-60Z20') {
-    await page.setViewportSize({ width: 1600, height: 1000 });
+async function setup(page, model = 'IR-S7-60Z20', { pickOnMainCanvas = false } = {}) {
+    // Keep both projected edges clear of the docked program panel without
+    // changing camera distance, vertical field of view or the target model.
+    await page.setViewportSize({ width: pickOnMainCanvas ? 1920 : 1600, height: 1000 });
     await page.route('**/2_3DSimulation/main.js*', async route => {
         const response = await route.fetch();
         await route.fulfill({ response, body: `${await response.text()}
@@ -97,9 +99,17 @@ for (const locale of ['ko', 'en']) test(`${locale}: 숫자 설정을 클릭하�
     await page.locator('#curve-trajectory-panel').screenshot({ path: testInfo.outputPath(`stable-numeric-settings-${locale}.png`) });
 });
 
-async function setupBox(page) {
-    await setup(page);
-    return page.evaluate(() => {
+async function expectCanvasTargets(page, points) {
+    const covered = await page.evaluate(targets => {
+        const canvas = window.__curveTest.state.renderer.domElement;
+        return targets.filter(({ x, y }) => document.elementFromPoint(x, y) !== canvas);
+    }, points);
+    expect(covered, '곡선 선택 좌표가 다른 패널에 가려져 있습니다.').toEqual([]);
+}
+
+async function setupBox(page, { fixedView = false } = {}) {
+    await setup(page, undefined, { pickOnMainCanvas: !fixedView });
+    const points = await page.evaluate(() => {
         const a = window.__curveTest;
         const box = a.createPrimitiveShapeRoot('box', { x: 160, y: 120, z: 100 }, { name: 'Click edges' });
         box.position.set(1500, 0, 200); a.state.scene.add(box); a.state.models.push(box);
@@ -123,15 +133,19 @@ async function setupBox(page) {
             hiddenWorld: hidden.points,
             camera: a.state.camera.position.toArray(), selectedModel: a.state.selectedModel?.uuid };
     });
+    if (!fixedView) await expectCanvasTargets(page, [points.front, points.side, points.face, points.hidden]);
+    return points;
 }
 
 test('선택한 곡선은 두꺼운 강조선으로 유지하고 순서 표시는 작게 표시한다', async ({ page }, testInfo) => {
     const points = await setupBox(page);
     await page.mouse.click(points.front.x, points.front.y);
     await page.mouse.move(5, 5);
-    await page.waitForFunction(() => window.__curveTest.state.scene.children.find(g => g.userData.curveTrajectoryPreview)
-        ?.children.filter(child => child.userData.trajectoryHighlight === 'selected')
-        .every(line => line.material.resolution.x > 100 && line.material.resolution.y > 100));
+    await page.waitForFunction(() => {
+        const group = window.__curveTest.state.scene.children.find(g => g.userData.curveTrajectoryPreview);
+        const lines = group?.children.filter(child => child.userData.trajectoryHighlight === 'selected');
+        return lines?.length && lines.every(line => line.material.resolution.x > 100 && line.material.resolution.y > 100);
+    });
     const visuals = await page.evaluate(() => {
         const a = window.__curveTest, group = a.state.scene.children.find(g => g.userData.curveTrajectoryPreview);
         const lines = group.children.filter(child => child.userData.trajectoryHighlight === 'selected');
@@ -166,7 +180,7 @@ test('면을 클릭하면 외곽선만 연결 순서로 선택하고 다시 클�
 });
 
 for (const kind of ['cad', 'mesh', 'sketch']) test(`${kind} 모델도 변환된 면의 외곽선만 선택한다`, async ({ page }) => {
-    await setup(page);
+    await setup(page, undefined, { pickOnMainCanvas: true });
     const points = await page.evaluate(kind => {
         const cadFace = kind === 'cad';
         const a = window.__curveTest, root = new a.THREE.Group();
@@ -194,6 +208,7 @@ for (const kind of ['cad', 'mesh', 'sketch']) test(`${kind} 모델도 변환된 
         };
         return { face: screen(50, 0), otherTriangle: screen(-50, 0), edge: screen(0, -60) };
     }, kind);
+    await expectCanvasTargets(page, [points.face, points.otherTriangle, points.edge]);
     await page.mouse.click(points.face.x, points.face.y);
     await expect(page.locator('#trajectory-curves [data-selected-curve]')).toHaveCount(kind === 'cad' ? 5 : 4);
     await page.mouse.click(points.otherTriangle.x, points.otherTriangle.y);
@@ -263,7 +278,7 @@ test('3D 모서리를 바로 클릭해 순서대로 선택하고 드래그와 �
 
 for (const detached of [false, true]) test(`${detached ? '분리 창' : '페이지'} 고정 뷰도 해당 카메라의 곡선을 클릭해 선택한다`, async ({ page }) => {
     const errors = []; page.on('pageerror', error => errors.push(error.message));
-    const fixture = await setupBox(page);
+    const fixture = await setupBox(page, { fixedView: true });
     await page.evaluate(() => {
         const a = window.__curveTest;
         a.state.viewPresets[0] = null; a.openViewWindow(0);

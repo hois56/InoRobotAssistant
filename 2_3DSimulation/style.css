@@ -2175,6 +2175,13 @@ body.fullscreen-ui-mode.fullscreen-statsbar-revealed #stats-bar {
     min-width: 0;
 }
 
+/* Use the usual row height until a distant leaf scrolls into view. All
+   controls stay in the tree for keyboard navigation and drag ordering. */
+.model-tree-long-list > .model-tree-part-node {
+    content-visibility: auto;
+    contain-intrinsic-block-size: auto 28px;
+}
+
 .model-tree-part-row {
     display: grid;
     grid-template-columns: 22px minmax(0, 1fr);
@@ -2218,6 +2225,14 @@ body.fullscreen-ui-mode.fullscreen-statsbar-revealed #stats-bar {
     border-color: var(--focus-line);
     background: var(--selected-fill);
     color: var(--accent);
+}
+
+/* Reused tree rows should show the selected state immediately, just like
+   newly inserted rows. Keep the existing hover transitions. */
+.model-tree-button.active,
+.model-tree-button.contains-selection,
+.model-tree-part-button.active {
+    transition: none;
 }
 
 .model-tree-part-icon {

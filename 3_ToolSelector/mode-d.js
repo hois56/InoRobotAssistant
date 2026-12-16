@@ -202,9 +202,12 @@ function cacheElements() {
     robotSpec: document.getElementById('cad-robot-spec'),
     robotCalculate: document.getElementById('cad-robot-calculate'),
     robotResult: document.getElementById('cad-robot-result'),
-    robotSummary: document.getElementById('cad-robot-summary'),
-    robotTable: document.getElementById('cad-robot-table'),
-    robotOverall: document.getElementById('cad-robot-overall'),
+    robotView: {
+      summary: document.getElementById('cad-robot-summary'),
+      table: document.getElementById('cad-robot-table'),
+      overall: document.getElementById('cad-robot-overall'),
+      chart: document.getElementById('cad-wrist-chart')
+    },
     snapType: document.getElementById('cad-snap-type'),
     snapReadout: document.getElementById('cad-snap-readout'),
     snapMarker: document.getElementById('cad-snap-marker'),
@@ -2216,19 +2219,23 @@ function updateCadRobotSpec(preserveJ5Offset = false) {
   if (!robot) return;
 
   const isScara = robot.type === 'scara';
+  setWristManualButton(document.getElementById('cad-wrist-manual-button'), robot);
   el.robotJ5OffsetRow.classList.toggle('is-disabled', isScara);
   el.robotJ5Offset.disabled = isScara;
   if (!isScara && !preserveJ5Offset) el.robotJ5Offset.value = robot.j5;
 
-  el.robotSpec.textContent = isScara
-    ? `${uiText('형식 SCARA')} · ${uiText('정격 부하')} ${robot.rated} kg · ${uiText('최대 부하')} ${robot.load} kg · ${uiText('J4 정격 관성모멘트')} ${robot.i4r} kgm² · ${uiText('J4 허용 관성모멘트')} ${robot.i4} kgm²`
-    : `${uiText('허용 질량')} ${robot.load} kg · ${uiText('J5 허용 토크')} ${robot.t5} N·m · ${uiText('J6 허용 토크')} ${robot.t6} N·m · ${uiText('J5 허용 관성모멘트')} ${robot.i5} kgm² · ${uiText('J6 허용 관성모멘트')} ${robot.i6} kgm²`;
+  el.robotSpec.textContent = robotSpecText(robot);
 }
 
 function updateCadRobotSelectionAvailability() {
   const available = Boolean(state.massProperties && getSelectedCadRobot());
   if (el.robotCalculate) el.robotCalculate.disabled = !available;
-  if (!available && el.robotResult) el.robotResult.hidden = true;
+  if (!available && el.robotResult) hideCadRobotResult();
+}
+
+function hideCadRobotResult() {
+  el.robotResult.hidden = true;
+  renderWristChart(el.robotView.chart, getSelectedCadRobot());
 }
 
 function invalidateCadRobotSelection() {
@@ -2259,49 +2266,26 @@ function setupCadRobotSelection() {
 function calculateCadRobotSuitability() {
   const robot = getSelectedCadRobot();
   const massProperties = state.massProperties;
-  if (!robot || !massProperties) return;
+  if (!robot || !massProperties) return hideCadRobotResult();
 
-  const mass = massProperties.massKg;
-  const [xMm, yMm, zMm] = massProperties.centerOfMassToolMm;
-  const centerInertia = massProperties.inertiaCenterKgM2;
-  const centerValues = [xMm, yMm, zMm].map(Number);
-  const inertiaValues = [centerInertia?.[1]?.[1], centerInertia?.[2]?.[2]].map(Number);
-  if (![mass, ...centerValues, ...inertiaValues].every(Number.isFinite)) return;
-
-  const isScara = robot.type === 'scara';
-  const j5OffsetInput = el.robotJ5Offset.value.trim();
-  const enteredJ5Offset = j5OffsetInput === '' ? Number.NaN : Number(j5OffsetInput);
-  const j5Offset = Number.isFinite(enteredJ5Offset) ? enteredJ5Offset : robot.j5;
-  const [j5ToCenter, j6ToCenter, j5Torque, j6Torque, j5Inertia, j6Inertia] =
-    InoSite.wristLoad(mass, ...centerValues, isScara ? 0 : j5Offset, ...inertiaValues);
-  const rows = isScara
-    ? [[uiText('최대 부하'), mass, robot.load, 'kg'], [uiText('J4 허용 관성모멘트'), j6Inertia, robot.i4, 'kgm²']]
-    : [
-      [uiText('허용 질량'), mass, robot.load, 'kg'],
-      [uiText('J5 허용 토크'), j5Torque, robot.t5, 'N·m'],
-      [uiText('J6 허용 토크'), j6Torque, robot.t6, 'N·m'],
-      [uiText('J5 허용 관성모멘트'), j5Inertia, robot.i5, 'kgm²'],
-      [uiText('J6 허용 관성모멘트'), j6Inertia, robot.i6, 'kgm²']
-    ];
-
-  const worst = window.renderToolLimits(el.robotTable, rows);
-  el.robotSummary.innerHTML = isScara
-    ? `<div>${uiText('총 질량')}<b>${mass.toFixed(3)} kg</b></div><div>${uiText('CoG 반경 (XY)')}<b>${(j6ToCenter * 1000).toFixed(1)} mm</b></div><div>${uiText('J4 관성')}<b>${j6Inertia.toFixed(3)} kgm²</b></div>`
-    : `<div>${uiText('총 질량')}<b>${mass.toFixed(3)} kg</b></div><div>${uiText('J5→CoG')}<b>${(j5ToCenter * 1000).toFixed(1)} mm</b></div><div>${uiText('J6→CoG')}<b>${(j6ToCenter * 1000).toFixed(1)} mm</b></div>`;
-
-  el.robotOverall.removeAttribute('style');
-  if (worst === 2) {
-    el.robotOverall.className = 'overall ng';
-    el.robotOverall.textContent = `❌ ${uiText('부적합 — 상위 모델 또는 Tool 재설계 필요')}`;
-  } else if (worst === 1) {
-    el.robotOverall.className = 'overall ng';
-    el.robotOverall.style.background = 'rgba(245,158,11,.1)';
-    el.robotOverall.style.borderColor = 'rgba(245,158,11,.3)';
-    el.robotOverall.style.color = '#fbbf24';
-    el.robotOverall.textContent = `⚠️ ${uiText('적합하나 마진 부족')}`;
-  } else {
-    el.robotOverall.className = 'overall ok';
-    el.robotOverall.textContent = `✅ ${uiText('적합 — 설치 가능')}`;
+  const view = el.robotView;
+  const [Cx, Cy, Cz] = massProperties.centerOfMassToolMm;
+  const inertia = massProperties.inertiaCenterKgM2;
+  const offset = el.robotJ5Offset.valueAsNumber;
+  try {
+    if (robot.type !== 'scara' && !(offset > 0)) throw new RangeError('J5 거리는 0보다 커야 합니다.');
+    renderToolSelection(view, robot, offset, {
+      M: massProperties.massKg, Cx, Cy, Cz,
+      Ixx: inertia[0][0], Iyy: inertia[1][1], Izz: inertia[2][2], Ixy: inertia[0][1]
+    });
+    view.table.closest('table').hidden = false;
+  } catch (error) {
+    if (!(error instanceof RangeError)) throw error;
+    view.table.closest('table').hidden = true;
+    view.summary.replaceChildren();
+    renderWristChart(view.chart, robot);
+    view.overall.className = 'overall ng';
+    view.overall.textContent = uiText(error.message);
   }
   el.robotResult.hidden = false;
 }
@@ -2457,6 +2441,7 @@ function bindEvents() {
     updateCadRobotSpec();
     calculateCadRobotSuitability();
   });
+  el.robotJ5Offset?.addEventListener('input', hideCadRobotResult);
   el.robotJ5Offset?.addEventListener('change', calculateCadRobotSuitability);
   el.robotCalculate?.addEventListener('click', calculateCadRobotSuitability);
   el.mode.querySelectorAll('[data-vector]').forEach((input) => {

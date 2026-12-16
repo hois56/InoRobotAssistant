@@ -4,7 +4,14 @@ async function setup(page) {
   await page.route('**/2_3DSimulation/main.js*', async route => {
     const response = await route.fetch();
     await route.fulfill({ response, body: `${await response.text()}
-window.__cartesianJog = { state, THREE, getJogTargetRobot, getCurrentTcpPoseBase, getCartesianJogFrame,
+let attempts = 0;
+const solveAttempt = solveRobotIKAttempt;
+solveRobotIKAttempt = (...args) => { attempts++; return solveAttempt(...args); };
+let outputUpdates = 0;
+const updateOutputs = syncWorkOriginOutputStates;
+syncWorkOriginOutputStates = () => { outputUpdates++; return updateOutputs(); };
+window.__cartesianJog = { state, THREE, attempts: () => attempts, updates: () => outputUpdates,
+  getJogTargetRobot, getCurrentTcpPoseBase, getCartesianJogFrame,
   setJointAngle, captureCurrentTcpTarget, setBaseJogGizmoEnabled, beginBaseJogGizmoDrag,
   applyBaseJogGizmoTarget, endBaseJogGizmoDrag, captureMotionPointCoordinates };` });
   });
@@ -237,6 +244,88 @@ for (const frame of ['base', 'wobj', 'tool']) {
     })).toBeLessThan(1e-7);
   });
 }
+
+test('6축 핸들은 최대 신장에서 한 눈금 벗어나도 재탐색 없이 멈추고 복귀 입력을 즉시 반영한다', async ({ page }) => {
+  await setup(page);
+  const runs = await page.evaluate(() => {
+    const a = window.__cartesianJog, robot = a.getJogTargetRobot(), { state } = a;
+    const { joints, tcpFrame } = robot.userData, c = state.baseJogTransformControls;
+    const samples = [];
+    // The base in setup() is translated and rotated. The active tool can also
+    // rotate independently of the flange and extend past the wrist's reach.
+    for (const tool of [false, true]) {
+      joints.forEach(j => a.setJointAngle(j, 0, false));
+      if (tool) {
+        tcpFrame.position.set(40, -35, 240);
+        tcpFrame.rotation.set(0.3, 0.4, -1.1);
+      }
+      a.captureCurrentTcpTarget(robot);
+      c.setMode('translate');
+      c.axis = 'X';
+      a.beginBaseJogGizmoDrag();
+      const start = c.object.position.clone();
+      const move = dx => {
+        c.object.position.copy(start);
+        c.object.position.x += dx;
+        a.applyBaseJogGizmoTarget();
+      };
+      // R10H-120 at the zero pose reaches another 396.7709 mm along BASE X.
+      for (let cycle = 0; cycle < 2; ++cycle) {
+        move(390);
+        move(396.7);
+        const edge = c.object.position.clone();
+        const angles = joints.map(j => j.angle);
+        const attempts = a.attempts();
+        for (const dx of [396.8, 407, 450, 407, 396.8]) move(dx);
+        const pose = a.getCurrentTcpPoseBase(robot);
+        const sample = {
+          edge: edge.x - start.x, drift: pose.position.distanceTo(edge),
+          held: c.object.position.distanceTo(edge), attempts: a.attempts() - attempts,
+          changed: joints.some((j, i) => j.angle !== angles[i]),
+          error: pose.quaternion.angleTo(state.baseJogGizmoStartTarget.quaternion)
+        };
+        move(396.6);
+        sample.back = a.getCurrentTcpPoseBase(robot).position.x - start.x;
+        move(0);
+        sample.restored = a.getCurrentTcpPoseBase(robot).position.distanceTo(start);
+        samples.push(sample);
+      }
+      a.endBaseJogGizmoDrag();
+    }
+    return samples;
+  });
+  for (const result of runs) {
+    expect(result.edge).toBeCloseTo(396.7, 6);
+    expect(result.drift).toBeLessThan(0.001);
+    expect(result.held).toBe(0);
+    expect(result.changed).toBe(false);
+    expect(result.error).toBeLessThan(Math.PI / 180000);
+    expect(result.back).toBeCloseTo(396.6, 2);
+    expect(result.restored).toBeLessThan(0.001);
+    expect(result.attempts).toBe(0);
+  }
+});
+
+test('6축 핸들 이동은 계산 중간 자세를 작업 원점 출력에 반영하지 않는다', async ({ page }) => {
+  await setup(page);
+  const result = await page.evaluate(() => {
+    const a = window.__cartesianJog, robot = a.getJogTargetRobot();
+    const c = a.state.baseJogTransformControls;
+    c.setMode('translate');
+    c.axis = 'X';
+    a.beginBaseJogGizmoDrag();
+    const updates = a.updates();
+    const start = c.object.position.x;
+    c.object.position.x -= 75;
+    a.applyBaseJogGizmoTarget();
+    const distance = start - a.getCurrentTcpPoseBase(robot).position.x;
+    const count = a.updates() - updates;
+    a.endBaseJogGizmoDrag();
+    return { distance, count };
+  });
+  expect(Math.abs(result.distance - 75)).toBeLessThan(0.051);
+  expect(result.count).toBe(1);
+});
 
 test('3D 핸들 드래그는 0.1 mm·0.1° 단위로 움직이고 놓아도 목표값을 유지한다', async ({ page }) => {
   await setup(page);

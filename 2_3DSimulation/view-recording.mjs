@@ -1,11 +1,11 @@
 import * as THREE from 'three';
-import { SceneRecording } from './scene-recording.mjs?v=20261213-detail-1';
-import { renderWithContactAO, disposeContactAO } from './contact-ambient-occlusion.mjs?v=20261212-studio';
-import { renderStudio, disposeStudio } from './studio-rendering.mjs?v=20261214-motors-1';
-import { usesSoftwareRasterizer } from './software-renderer.mjs?v=frame-limit-1';
+import { SceneRecording } from './scene-recording.mjs?v=20261216-quality-1';
+import { renderWithContactAO, disposeContactAO } from './contact-ambient-occlusion.mjs?v=20261216-quality-1';
+import { renderStudio, disposeStudio } from './studio-rendering.mjs?v=20261216-quality-1';
+import { usesSoftwareRasterizer, RenderFrameLimit } from './software-renderer.mjs?v=frame-limit-1';
 import { uiText, uiFormat } from './ui-language.mjs';
-import { FPS, recordingSize, selectFormat, encodeVideo } from './recording-video.mjs';
-import { createRecordingEditor } from './recording-editor.mjs?v=20261213-video-resolution-1';
+import { FPS, recordingSize, selectFormat, encodeVideo } from './recording-video.mjs?v=20261215-record-1';
+import { createRecordingEditor } from './recording-editor.mjs?v=20261215-record-1';
 
 function recordingRenderer(take) {
     const { width, height, display, timeline } = take;
@@ -17,10 +17,16 @@ function recordingRenderer(take) {
     renderer.outputColorSpace = display.outputColorSpace;
     let models = [];
     const software = usesSoftwareRasterizer(renderer);
-    let matte;
+    let matte, held = false, lastTime = -1, unchangedUntil = -1;
     return {
-        frame(time) {
-            timeline.play(time);
+        frame(time, allowRepeat) {
+            if (time >= lastTime && time < unchangedUntil) {
+                if (allowRepeat) return null;
+                if (held) return matte.canvas;
+            }
+            lastTime = time;
+            unchangedUntil = timeline.play(time);
+            held = false;
             const camera = timeline.camera;
             const aspect = camera.isPerspectiveCamera ? camera.aspect : (camera.right - camera.left) / (camera.top - camera.bottom);
             const sourceWidth = height * aspect;
@@ -32,19 +38,22 @@ function recordingRenderer(take) {
             if (canvas.width !== renderWidth || canvas.height !== height) renderer.setSize(renderWidth, height, false);
             if (models.length !== timeline.modelRoots.size) models = [...timeline.modelRoots];
             if (timeline.highQuality) renderStudio(renderer, timeline.scene, camera, models, software);
-            else if (software) renderer.render(timeline.scene, camera);
-            else renderWithContactAO(renderer, timeline.scene, camera, models);
-            if (renderWidth === width) return canvas;
-            // A narrower source needs side bars to keep its full height at the same scale.
+            else renderWithContactAO(renderer, timeline.scene, camera, models, { software });
+            if (renderWidth === width && (allowRepeat || unchangedUntil <= time + 1000 / FPS)) return canvas;
+            // Keep a stable background for a changing stopwatch or preview.
+            // A narrower source also needs side bars to retain its full height.
             if (!matte) {
                 const output = document.createElement('canvas');
                 output.width = width;
                 output.height = height;
                 matte = output.getContext('2d', { alpha: false });
             }
-            matte.fillStyle = 'black';
-            matte.fillRect(0, 0, width, height);
+            if (renderWidth !== width) {
+                matte.fillStyle = 'black';
+                matte.fillRect(0, 0, width, height);
+            }
             matte.drawImage(canvas, Math.floor((width - renderWidth) / 2), 0);
+            held = true;
             return matte.canvas;
         },
         dispose() { disposeStudio(renderer); disposeContactAO(renderer); renderer.dispose(); renderer.forceContextLoss(); }
@@ -57,6 +66,7 @@ class SimulationTake {
         this.getOutputWidth = getOutputWidth;
         this.name = 'InoRobot-3D-' + new Date().toISOString().replace(/[:.]/g, '-') + '.webm';
         this.timeline = new SceneRecording(getBeltAnimation);
+        this.sampleLimit = new RenderFrameLimit();
         this.readers = 0;
         this.running = false;
         this.retired = false;
@@ -68,19 +78,26 @@ class SimulationTake {
     resume(state, now) {
         this.origin = now - this.timeline.time;
         this.running = true;
-        this.sample(state, now, true, true);
+        this.sample(state, now, { force: true, discontinuous: true });
     }
 
-    sample(state, now, force = false, discontinuous = false) {
+    sample(state, now, { force = false, discontinuous = false, idle = false } = {}) {
         if (!this.running) return;
         const time = Math.max(this.timeline.time, now - this.origin);
-        if (!force && time - this.timeline.time < 1000 / FPS - 1) return;
+        if (force) this.sampleLimit.reset();
+        if (!this.sampleLimit.permits(time)) {
+            // A one-off change between ticks must survive the next idle frame.
+            if (!idle) this.pendingChange = true;
+            return;
+        }
+        if (idle && !this.pendingChange) return this.timeline.hold(time);
+        this.pendingChange = false;
         this.timeline.sample(state.scene, state.camera, time, state.models, discontinuous,
             state.highQuality && !state.sketch.active);
     }
 
     pause(state) {
-        try { this.sample(state, performance.now(), true); }
+        try { this.sample(state, performance.now(), { force: true }); }
         finally { this.running = false; }
     }
 
@@ -90,7 +107,7 @@ class SimulationTake {
         this.readers++;
         return {
             ...size,
-            frame: frame => view.frame(frame * 1000 / FPS),
+            frame: (frame, allowRepeat = false) => view.frame(frame * 1000 / FPS, allowRepeat),
             dispose: () => {
                 view.dispose();
                 if (--this.readers === 0 && this.retired) this.timeline.dispose();
@@ -103,14 +120,20 @@ class SimulationTake {
         if (!this.readers) this.timeline.dispose();
     }
 
-    async encodeOriginal(progress) {
+    get savedBlob() {
+        return this.cached?.revision === this.timeline.serial && this.cached.height === this.height ? this.cached.blob : null;
+    }
+
+    async encodeOriginal(progress, signal) {
         // A take stores the 3D scene. Freeze the size and frame count for this save only.
         const revision = this.timeline.serial, count = this.frames, height = this.height;
-        if (this.cached?.revision === revision && this.cached.height === height) return this.cached.blob;
+        const saved = this.savedBlob;
+        if (saved) return saved;
         const reader = this.createReader(height);
         try {
             const config = await selectFormat(reader.width, height);
-            const blob = await encodeVideo({ width: reader.width, height, config, count, draw: reader.frame, progress });
+            const blob = await encodeVideo({ width: reader.width, height, config, count, progress, signal,
+                draw: i => reader.frame(i, i > 0) });
             if (this.timeline.serial === revision && !this.retired) this.cached = { revision, height, blob };
             return blob;
         } finally {
@@ -164,11 +187,14 @@ export function createViewRecording({ button, editButton, editorDialog, state, r
             if (current?.running) {
                 current.pause(state);
             } else if (!current) {
-                starting = true;
-                refresh();
-                // Keep the early browser support check even if the size changes before export.
-                const width = getOutputWidth();
-                await selectFormat(width, width * 9 / 16);
+                // Capturing a scene doesn't use a video encoder. Probe the
+                // actual output size at export, not on the first motion frame.
+                if (!globalThis.VideoEncoder || !globalThis.VideoFrame) {
+                    starting = true;
+                    refresh();
+                    const width = getOutputWidth();
+                    await selectFormat(width, width * 9 / 16);
+                }
                 const take = new SimulationTake(state.renderer, getOutputWidth, getBeltAnimation);
                 try { take.resume(state, performance.now()); }
                 catch (error) { take.retire(); throw error; }
@@ -185,7 +211,10 @@ export function createViewRecording({ button, editButton, editorDialog, state, r
     });
     finish.addEventListener('click', () => {
         if (!current) return;
-        try { current.pause(state); } catch (error) { report(error); }
+        try {
+            current.pause(state);
+            current.timeline.finish();
+        } catch (error) { report(error); }
         const old = last;
         last = current;
         current = null;
@@ -199,7 +228,7 @@ export function createViewRecording({ button, editButton, editorDialog, state, r
         percent = 0;
         refresh();
         try {
-            take.sample(state, performance.now(), true);
+            take.sample(state, performance.now(), { force: true });
             const blob = await take.encodeOriginal(value => {
                 if (percent !== value) { percent = value; refresh(); }
             });
@@ -214,8 +243,9 @@ export function createViewRecording({ button, editButton, editorDialog, state, r
     refresh();
     return {
         get active() { return !!current?.running; },
-        sample(now) {
-            try { current?.sample(state, now); }
+        sample(now, idle = false) {
+            // The open editor can follow changes independently of the main view.
+            try { current?.sample(state, now, { idle: idle && !editorDialog.open }); }
             catch (error) { current.running = false; publish(); report(error); }
         },
         refresh

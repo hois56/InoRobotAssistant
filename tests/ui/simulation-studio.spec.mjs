@@ -44,6 +44,48 @@ test('고품질은 처음 열 때 켜지고 껐다가 새로고침해도 다시 
     expect(errors).toEqual([]);
 });
 
+test('일반 모드에서 GPU 자원을 정리한 뒤에도 변경되지 않은 로봇 곡면만 다시 쓴다', async ({ page }) => {
+    const errors = await openSimulator(page);
+    await page.locator('#model-select').selectOption('robot:IR-S7-50Z20');
+    await page.waitForFunction(() => window.studioTest.state.activeArticulatedModel?.userData.tcpFrame);
+    await page.clock.install();
+    const capture = () => page.evaluate(() => {
+        const api = window.studioTest;
+        const { renderer, camera, scene, models, activeArticulatedModel } = api.state;
+        const housing = activeArticulatedModel.getObjectByName('P0');
+        const render = renderer.render;
+        let shape;
+        renderer.render = function (world, view) {
+            if (world === scene && view === camera && !scene.overrideMaterial) shape = housing.geometry;
+            return render.apply(this, arguments);
+        };
+        try { api.renderStudio(renderer, scene, camera, models, true); }
+        finally { renderer.render = render; }
+        if (!api.initial) {
+            api.initial = shape;
+            api.disposals = 0;
+            shape.addEventListener('dispose', () => api.disposals++);
+        }
+        return { refined: shape !== housing.geometry, same: shape === api.initial, disposed: api.disposals };
+    });
+    expect(await capture()).toEqual({ refined: true, same: true, disposed: 0 });
+    const toggle = () => page.evaluate(() => document.querySelector('#btn-high-quality').click());
+    await toggle();
+    await page.clock.fastForward(11_000);
+    expect(await page.evaluate(() => window.studioTest.disposals)).toBe(1);
+    await toggle();
+    expect(await capture()).toEqual({ refined: true, same: true, disposed: 1 });
+    await toggle();
+    await page.clock.fastForward(11_000);
+    await page.evaluate(() => {
+        const robot = window.studioTest.state.activeArticulatedModel;
+        robot.getObjectByName('P0').geometry.attributes.position.needsUpdate = true;
+    });
+    await toggle();
+    expect((await capture()).same).toBe(false);
+    expect(errors).toEqual([]);
+});
+
 test('검은색 그라데이션 배경에서도 외곽선 버튼 상태대로 화면에 그린다', async ({ page }) => {
     test.setTimeout(90_000);
     const errors = await openSimulator(page);

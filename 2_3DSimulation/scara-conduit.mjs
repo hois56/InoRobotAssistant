@@ -127,3 +127,47 @@ export function createScaraSpanMapping(sourceSpan, targetSpan, heightOffset) {
         return mapped;
     };
 }
+
+// The simulator and the recording must deform the same authored vertices.
+export function deformScaraConduit(geometry, conduit, inlet, socketX, socketY) {
+    const { sourceEnd, anchor, sourceSpan, cableZ, originalPositions, originalNormals } = conduit;
+    const dx = socketX - anchor.x;
+    const dy = socketY - anchor.y;
+    const span = Math.hypot(dx, dy);
+    const [inletX, inletZ] = inlet;
+    const targetSpan = span + inletX;
+    if (targetSpan <= 0) return;
+
+    const yaw = Math.atan2(dy, dx);
+
+    if (Math.abs(socketX - conduit.lastX) < 1e-6 && Math.abs(socketY - conduit.lastY) < 1e-6) return yaw;
+    conduit.lastX = socketX;
+    conduit.lastY = socketY;
+    const ux = dx / span;
+    const uy = dy / span;
+    const zOffset = anchor.z - sourceEnd.z;
+    const map = createScaraSpanMapping(sourceSpan, targetSpan, inletZ - cableZ - zOffset);
+    const position = geometry.getAttribute('position');
+    const normal = geometry.getAttribute('normal');
+
+    for (let i = 0; i < originalPositions.length; i += 3) {
+        const { distance, scale, height, slope } = map(originalPositions[i] - sourceEnd.x);
+        const lateral = originalPositions[i + 1] - sourceEnd.y;
+        position.array[i] = anchor.x + ux * distance - uy * lateral;
+        position.array[i + 1] = anchor.y + uy * distance + ux * lateral;
+        position.array[i + 2] = originalPositions[i + 2] + zOffset + height;
+
+        const nz = originalNormals[i + 2];
+        const nu = (originalNormals[i] - slope * nz) / scale;
+        const nv = originalNormals[i + 1];
+        const length = Math.hypot(nu, nv, nz) || 1;
+        normal.array[i] = (ux * nu - uy * nv) / length;
+        normal.array[i + 1] = (uy * nu + ux * nv) / length;
+        normal.array[i + 2] = nz / length;
+    }
+    position.needsUpdate = true;
+    normal.needsUpdate = true;
+    geometry.computeBoundingBox();
+    geometry.computeBoundingSphere();
+    return yaw;
+}

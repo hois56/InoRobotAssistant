@@ -1,3 +1,4 @@
+import { fetchCompressedMesh } from './compressed-mesh.mjs';
 import { studioParts } from './studio-parts/catalog.mjs?v=20261213-detail-1';
 import { positionFingerprint } from './studio-geometry.mjs?v=20261213-detail-1';
 
@@ -68,19 +69,8 @@ export function decodeStudioPart(buffer, dx, dz, materialCount) {
         index: { array: indices.subarray(0, end), count: end }, groups };
 }
 
-async function fetchPart(name, options) {
-    const response = await fetch(new URL('./studio-parts/' + name + '.bin.gz?v=20261213-detail-1', import.meta.url), options);
-    if (!response.ok || !response.body) return null;
-    let stream = response.body;
-    // A server can serve .gz as HTTP-encoded data (decoded by fetch), or
-    // apply a second transport encoding around the compressed file.
-    if (response.headers.has('Content-Encoding')) {
-        const file = await response.blob();
-        const signature = new Uint8Array(await file.slice(0, 2).arrayBuffer());
-        if (signature[0] !== 0x1f || signature[1] !== 0x8b) return file.arrayBuffer();
-        stream = file.stream();
-    }
-    return new Response(stream.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+function fetchPart(name, options) {
+    return fetchCompressedMesh(new URL('./studio-parts/' + name + '.bin.gz?v=20261213-detail-1', import.meta.url), options);
 }
 
 // Unlike replacement surfaces, these two drives are missing from P1 in

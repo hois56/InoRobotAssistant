@@ -1,17 +1,29 @@
 import * as THREE from 'three';
+import { renderCopySource } from './render-copy.mjs?v=20261215-record-2';
 import { buildRobotOutlinePositions } from './outline-geometry-core.mjs?v=20261213-detail-1';
 import { refineCadSurface } from './studio-geometry.mjs?v=20261213-detail-1';
+import { prepareStepDisplay, takeStepSurface } from './step-geometry.mjs?v=20261216-large-2';
 import { studioPart, isStandaloneSurface } from './studio-parts.mjs?v=20261214-motors-1';
 import { studioBandSource, clipStudioBand } from './robot-joint-accent.mjs?v=20261213-spline-1';
 import { detailBallSpline } from './studio-ball-spline.mjs?v=20261213-spline-1';
 import { robotPanel } from './studio-panel-layouts.mjs?v=20261213-fittings-2';
 import { detailPanel, panelFinishes } from './studio-hardware.mjs?v=20261213-fittings-2';
 import { robotFasteners } from './studio-fasteners.mjs?v=20261213-detail-1';
-import { materialShaderBeforeAO, renderWithContactAO } from './contact-ambient-occlusion.mjs?v=20261212-studio';
+import { materialShaderBeforeAO, renderWithContactAO } from './contact-ambient-occlusion.mjs?v=20261216-quality-1';
+import { allowStepColors, finishVersion } from './step-surface-palette.mjs?v=20261216-large-2';
+import { StepSurfaceBatches } from './step-surface-batches.mjs?v=20261216-large-2';
+import { StepRenderPlan, dimStudioOutline } from './step-render-plan.mjs?v=20261216-large-2';
 
 // A filtered HDR room gives the machined parts long reflections even when the
 // camera moves. Build it once per WebGL context, only on the first studio frame.
 const studios = new WeakMap();
+const idleShapes = new WeakMap();
+const MAX_IDLE_SHAPE_BYTES = 32 * 1024 * 1024;
+
+export function prepareStepSurfaces(renderer, geometries, highQuality, outline, cacheOutline) {
+    const available = highQuality ? studios.get(renderer)?.remainingFaces ?? 1_600_000 : 0;
+    return prepareStepDisplay(geometries, available, outline, cacheOutline);
+}
 
 function createEnvironment(renderer) {
     // A few WebGL implementations cannot render to the half-float PMREM target.
@@ -67,8 +79,7 @@ export function createBackdrop([center, mid, edge] = ['#f9fbff', '#d5dfe9', '#71
 
 function createSurface(source, robot, imported) {
     const finish = new THREE.MeshPhysicalMaterial();
-    // Material.copy serializes userData, which may contain large import metadata.
-    const view = Object.create(source, { userData: { value: {} } });
+    const view = renderCopySource(source);
     if (source.isMeshStandardMaterial) {
         THREE.MeshStandardMaterial.prototype.copy.call(finish, view);
         finish.defines.PHYSICAL = '';
@@ -189,10 +200,11 @@ void main() {
     quad.frustumCulled = false;
     pass.add(quad);
     const inverse = new THREE.Matrix4();
+    let filtered = false;
     ground.onBeforeRender = (renderer, scene) => {
         // Skip the AO normal pass. The light map is current just before
         // the floor is drawn, including on the first frame after a seek.
-        if (scene.overrideMaterial || !light.shadow.map) return;
+        if (filtered || scene.overrideMaterial || !light.shadow.map) return;
         uniforms.shadowDepth.value = light.shadow.map.texture;
         // World Z in shadow coordinates, relative to the real floor, in
         // units of the light camera depth range. This includes its tilt.
@@ -202,6 +214,7 @@ void main() {
         try {
             renderer.setRenderTarget(target);
             renderer.render(pass, camera);
+            filtered = true;
         } finally {
             renderer.setRenderTarget(previous);
         }
@@ -221,10 +234,13 @@ float getShadowMask() {
     #endif
 }`);
     };
-    return () => {
-        target.dispose();
-        quad.geometry.dispose();
-        material.dispose();
+    return {
+        invalidate() { filtered = false; },
+        dispose() {
+            target.dispose();
+            quad.geometry.dispose();
+            material.dispose();
+        }
     };
 }
 
@@ -307,8 +323,10 @@ function curvedGeometry(source, cadNormals, budget, spindleX, panel, materialCou
     const band = !precise && robotPart && studioBandSource(source);
     const input = precise || band || source;
     const { position, normal, color } = input.attributes;
-    const surface = precise ? null : refineCadSurface(position.array, input.index?.array, cadNormals && normal?.array,
-        color?.array, budget, spindleX, scaraArmLength, robotPart);
+    const prepared = cadNormals && !robotPart ? takeStepSurface(source) : undefined;
+    const surface = precise ? null : prepared !== undefined ? prepared
+        : refineCadSurface(position.array, input.index?.array, cadNormals && normal?.array,
+            color?.array, budget, spindleX, scaraArmLength, robotPart);
     if (band && !surface) return null;
     let data = precise ? { positions: position.array, normals: normal.array, indices: precise.index.array,
         groups: precise.groups } : surface;
@@ -338,11 +356,98 @@ function curvedGeometry(source, cadNormals, budget, spindleX, panel, materialCou
     return result;
 }
 
+// The directional light follows the scene bounds, not the viewer. Compare
+// the actual depth inputs so camera-only navigation can reuse both maps.
+// Deforming or custom depth shaders always get a fresh pass.
+class ShadowInputs {
+    constructor() {
+        this.values = [];
+        this.valid = false;
+    }
+
+    begin(camera) {
+        this.index = 0;
+        this.changed = !this.valid;
+        this.valid = false;
+        this.add(camera.layers.mask);
+    }
+
+    add(value) {
+        if (this.values[this.index] !== value) {
+            this.values[this.index] = value;
+            this.changed = true;
+        }
+        this.index++;
+    }
+
+    moved(start, end) {
+        if (start >= end) return;
+        // This segment has new transforms. Redraw now and invalidate the
+        // first caster ID so a later full traversal cannot match old values.
+        this.changed = true;
+        this.values[start] = null;
+    }
+
+    caster(object) {
+        const geometry = object.geometry;
+        if (!object.isMesh || object.isSkinnedMesh || object.isInstancedMesh || object.morphTargetInfluences
+            || object.customDepthMaterial || object.onBeforeShadow !== THREE.Object3D.prototype.onBeforeShadow) {
+            this.changed = true;
+            return;
+        }
+        this.add(object.id);
+        this.add(object.layers.mask);
+        this.add(object.frustumCulled);
+        const matrix = object.matrixWorld.elements;
+        for (let i = 0; i < 16; ++i) this.add(matrix[i]);
+        this.add(geometry.id);
+        const position = geometry.attributes.position;
+        this.add(position);
+        this.add(position?.version ?? position?.data?.version);
+        this.add(geometry.index);
+        this.add(geometry.index?.version);
+        this.add(geometry.drawRange.start);
+        this.add(geometry.drawRange.count);
+        if (Array.isArray(object.material)) {
+            this.add(geometry.groups.length);
+            for (const group of geometry.groups) {
+                this.add(group.start);
+                this.add(group.count);
+                this.add(group.materialIndex);
+            }
+            this.add(object.material.length);
+            for (const material of object.material) this.material(material);
+        } else this.material(object.material);
+    }
+
+    material(material) {
+        if (!material || material.alphaTest || material.alphaHash || material.displacementMap
+            || material.clipShadows || material.wireframe || material.isShaderMaterial) this.changed = true;
+        this.add(material?.id);
+        this.add(material?.visible);
+        this.add(material?.side);
+        this.add(material?.shadowSide);
+    }
+
+    finish(bounds) {
+        this.add(bounds.min.x); this.add(bounds.min.y); this.add(bounds.min.z);
+        this.add(bounds.max.x); this.add(bounds.max.y); this.add(bounds.max.z);
+        if (this.values.length !== this.index) this.changed = true;
+        this.values.length = this.index;
+        return this.changed;
+    }
+}
+
 class Studio {
     constructor(renderer, software) {
         this.surfaces = new Map();
         this.conduits = new Map();
         this.shapes = new Map();
+        this.heldShapes = idleShapes.get(renderer);
+        idleShapes.delete(renderer);
+        this.stepInstances = new Map();
+        this.stepBatches = new StepSurfaceBatches(!software && allowStepColors(renderer));
+        this.steps = new StepRenderPlan();
         this.backdrop = createBackdrop();
         this.environment = createEnvironment(renderer);
         this.group = new THREE.Group();
@@ -361,7 +466,12 @@ class Studio {
         rim.position.set(1, 1.4, 0.8);
         const ground = this.ground = new THREE.Mesh(new THREE.PlaneGeometry(),
             new THREE.ShadowMaterial({ color: 0x1d2b40, opacity: 0.46, depthWrite: false }));
-        this.disposeShadow = setupGroundShadow(ground, key, software);
+        this.groundShadow = setupGroundShadow(ground, key, software);
+        this.shadowInputs = new ShadowInputs();
+        this.canvas = renderer.domElement;
+        // The environment and packed display buffers are context-local.
+        this.onLost = () => disposeStudio(renderer);
+        this.canvas.addEventListener('webglcontextlost', this.onLost);
         ground.receiveShadow = true;
         ground.renderOrder = -90;
         this.group.add(key, key.target, rim, ground);
@@ -375,12 +485,15 @@ class Studio {
             || (source.envMap && (!this.environment || !source.envMap.userData.sharedSpindleReflections))
             || source.metalnessMap || source.wireframe) return source;
         let entry = this.surfaces.get(source);
-        if (!entry || entry.version !== source.version) {
+        const version = finishVersion(source);
+        if (!entry || entry.version !== version) {
             entry?.material.dispose();
             entry?.details?.forEach(material => material.dispose());
-            entry = { version: source.version, material: createSurface(source, robot, imported) };
+            entry = { version, material: createSurface(source, robot, imported) };
+            if (imported && !robot) this.stepBatches.register(entry.material);
             this.surfaces.set(source, entry);
         }
+        if (entry.used) this.stepBatches.shared.add(entry.material);
         entry.used = true;
         // Follow edits, selection and collision feedback without copying a mesh
         // or storing studio materials in the model tree or the undo history.
@@ -439,9 +552,21 @@ class Studio {
     }
 
     shape(source, cadNormals, spindleX, folder, object, materialCount, manifest) {
+        const stepId = cadNormals && object.userData.stepShapeId;
+        if (stepId && this.stepInstances.has(stepId)) return this.stepInstances.get(stepId);
+        if (stepId && source.index.count > this.remainingFaces * 3) {
+            this.stepInstances.set(stepId, source);
+            return source;
+        }
         let entry = this.shapes.get(source);
-        if (entry?.used) return entry.current ?? source;
-        const budget = Math.min(this.remainingFaces, 600_000);
+        if (!entry && this.heldShapes) {
+            entry = this.heldShapes.get(source);
+            if (entry) this.shapes.set(source, entry);
+        }
+        if (!stepId && entry?.used) return entry.current ?? source;
+        // The original per-import face allowance still applies to each STEP
+        // instance. Only the reconstruction and physical buffers are shared.
+        const budget = stepId ? 600_000 : Math.min(this.remainingFaces, 600_000);
         const { position, normal, color } = source.attributes;
         // Recorded models retain the structure, including J3 travel per turn.
         const lead = folder && manifest?.robotType === 'scara' && Number.isFinite(spindleX)
@@ -466,9 +591,11 @@ class Studio {
             entry = { version, current, budget };
             this.shapes.set(source, entry);
         }
-        if (entry.current) this.remainingFaces -= entry.current.index.count / 3;
+        const current = entry.current && entry.current.index.count <= this.remainingFaces * 3 ? entry.current : source;
+        if (current !== source) this.remainingFaces -= current.index.count / 3;
+        if (stepId) this.stepInstances.set(stepId, current);
         entry.used = true;
-        return entry.current ?? source;
+        return current;
     }
 
     aimLights() {
@@ -496,20 +623,29 @@ class Studio {
         };
         const hiddenLights = scene.children.filter(child => child.isLight && child.visible);
         const roots = new Set(models);
+        const combine = renderer.sortObjects && !scene.overrideMaterial
+            && !camera.isArrayCamera && camera.layers.isEnabled(0);
         const changed = [];
         const outlines = [];
         // A model replacement or recording seek can change every geometry
         // at once. Charge only the first occurrence of each visible shape
         // in this pass, even while the previous pass is awaiting disposal.
         this.remainingFaces = 1_600_000;
+        this.shadowInputs.begin(camera);
         bounds.makeEmpty();
         const visit = (object, model, parentShape) => {
             if (!object.visible) return;
             let shape;
-            if (roots.has(object)) model = object;
+            let job;
+            if (roots.has(object)) {
+                model = object;
+                if (combine) {
+                    job = this.steps.begin(model, this, camera, changed, outlines);
+                    if (job === true) return;
+                }
+            }
             if (model && object.userData.outlineSource) {
-                const line = object.material;
-                outlines.push([object, line.opacity, object.geometry]);
+                dimStudioOutline(object, outlines);
                 const parent = object.parent;
                 const entry = parentShape;
                 if (entry?.current && entry.current === parent.geometry) {
@@ -521,7 +657,6 @@ class Studio {
                     }
                     object.geometry = entry.outline;
                 }
-                line.opacity *= line.color.getHex() === 0xfacc15 ? 0.6 : 0.12;
             }
             if (model && object.isMesh && object.geometry?.attributes.position
                 && !object.userData.virtualVisionHelper && !object.userData.simulationSnapFaceOverlay) {
@@ -533,7 +668,9 @@ class Studio {
                     const authored = !model.userData.testModel && ['glb', 'gltf'].includes(model.userData.sourceExtension);
                     const imported = model.userData.uploaded && !model.userData.testModel;
                     const surfaces = materials.map(m => this.surface(m, robot, authored, imported));
-                    changed.push([object, source, object.castShadow, object.receiveShadow, object.geometry]);
+                    const id = object.userData.stepShapeId;
+                    changed.push([object, source, object.castShadow, object.receiveShadow, object.geometry,
+                        Boolean(id && this.stepInstances.has(id))]);
                     const geometry = object.geometry;
                     if (!geometry.boundingBox) geometry.computeBoundingBox();
                     const swivel = robot && object.userData.conduit && object.userData.fitting?.inlet[0] < 0
@@ -563,14 +700,19 @@ class Studio {
                     bounds.union(meshBounds.copy(object.geometry.boundingBox).applyMatrix4(object.matrixWorld));
                 }
             }
+            if (object.castShadow && !object.isLight) this.shadowInputs.caster(object);
             for (const child of object.children) visit(child, model, shape);
+            if (job) this.steps.end(job, this, changed);
         };
         try {
-            scene.updateMatrixWorld();
+            this.steps.updateWorld(scene);
             visit(scene, null);
             this.aimLights();
             hiddenLights.forEach(light => { light.visible = false; });
             scene.add(group);
+            const shadow = this.key.shadow;
+            shadow.autoUpdate = this.shadowInputs.finish(bounds) || !shadow.map || shadow.needsUpdate;
+            if (shadow.autoUpdate) this.groundShadow.invalidate();
             // Keep the same reflections and self-shadowing on a cutout.
             if (capture) this.ground.visible = false;
             else scene.background = this.backdrop;
@@ -579,8 +721,16 @@ class Studio {
             renderer.shadowMap.type = THREE.PCFShadowMap;
             renderer.toneMapping = THREE.ACESFilmicToneMapping;
             renderer.toneMappingExposure = 0.82 * (capture ? original.background?.userData?.exposureScale ?? 1 : 1);
-            if (software) renderer.render(scene, camera);
-            else renderWithContactAO(renderer, scene, camera, models, this.ground);
+            renderWithContactAO(renderer, scene, camera, models, {
+                ground: this.ground, software, studioPlan: this.steps,
+                beforePasses: depthCamera => {
+                    if (combine && this.stepInstances.size) {
+                        this.stepBatches.apply(changed, camera, depthCamera);
+                        this.steps.capture(this, changed, this.stepBatches);
+                    }
+                }
+            });
+            this.shadowInputs.valid = Boolean(shadow.map) && !renderer.getContext().isContextLost();
         } finally {
             group.removeFromParent();
             scene.background = original.background;
@@ -590,6 +740,8 @@ class Studio {
             renderer.toneMapping = original.toneMapping;
             renderer.toneMappingExposure = original.exposure;
             hiddenLights.forEach(light => { light.visible = true; });
+            this.steps.finish(this.shadowInputs.valid, this);
+            this.stepBatches.finish();
             for (const [object, material, cast, receive, geometry] of changed) {
                 object.geometry = geometry;
                 object.material = material;
@@ -600,6 +752,8 @@ class Studio {
                 line.material.opacity = opacity;
                 line.geometry = geometry;
             }
+            this.stepInstances.clear();
+            this.heldShapes = null;
             this.releaseUnused();
         }
     }
@@ -623,10 +777,13 @@ class Studio {
     dispose() {
         this.environment?.dispose();
         this.backdrop.dispose();
-        this.disposeShadow();
+        this.canvas.removeEventListener('webglcontextlost', this.onLost);
+        this.groundShadow.dispose();
         this.key.shadow.dispose();
         this.ground.geometry.dispose();
         this.ground.material.dispose();
+        this.steps.finish(false, this);
+        this.stepBatches.finish(true);
         this.releaseUnused(true);
     }
 }
@@ -640,7 +797,30 @@ export function renderStudio(renderer, scene, camera, models, software, capture 
     studio.draw(renderer, scene, camera, models, software, capture);
 }
 
+// The main view can keep the last frame's expensive CPU refinements without
+// retaining the model or its GPU buffers. Three uploads disposed geometry
+// again on demand. shape() still checks the source versions and face budget.
+export function suspendStudio(renderer) {
+    const studio = studios.get(renderer);
+    if (!studio) return;
+    const shapes = new WeakMap();
+    let remaining = MAX_IDLE_SHAPE_BYTES;
+    for (const [source, entry] of studio.shapes) {
+        if (!entry.current) continue;
+        const geometry = entry.current;
+        let bytes = geometry.index.array.buffer.byteLength
+            + (entry.outline?.attributes.position.array.buffer.byteLength ?? 0);
+        for (const attr of Object.values(geometry.attributes)) bytes += attr.array.buffer.byteLength;
+        if (bytes > remaining) continue;
+        remaining -= bytes;
+        shapes.set(source, entry);
+    }
+    disposeStudio(renderer);
+    idleShapes.set(renderer, shapes);
+}
+
 export function disposeStudio(renderer) {
+    idleShapes.delete(renderer);
     studios.get(renderer)?.dispose();
     studios.delete(renderer);
 }

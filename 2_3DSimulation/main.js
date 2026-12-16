@@ -26,26 +26,30 @@ import { motionPolicy, projectMotionSource, planAdaptiveJoint, planPlaybackJoint
 import { createPositionPointsUi, nextPositionPointMetadata } from './position-points-ui.mjs?v=20261123-live-settings';
 import { normalizeToolLoad, buildToolParamFile, buildWobjParamFile, combineToolLoads } from './tool-data-core.mjs?v=20261102-dat-export-1';
 import { VIEW_PRESET_COUNT } from './view-preset-core.mjs';
-import { createViewRecording } from './view-recording.mjs?v=20261214-motors-1';
-import { renderWithContactAO, disposeContactAO } from './contact-ambient-occlusion.mjs?v=20261212-studio';
-import { createBackdrop, renderStudio, disposeStudio } from './studio-rendering.mjs?v=20261214-motors-1';
+import { createViewRecording } from './view-recording.mjs?v=20261216-quality-1';
+import { renderWithContactAO, disposeContactAO, holdStandardBatches } from './contact-ambient-occlusion.mjs?v=20261216-quality-1';
+import { createBackdrop, renderStudio, suspendStudio, disposeStudio, prepareStepSurfaces } from './studio-rendering.mjs?v=20261216-quality-1';
+import { shareStepGeometry, stepOutlinePositions } from './step-geometry.mjs?v=20261216-large-2';
+import { findOpenStep, openStepKey, rememberOpenStep } from './step-live-import.mjs?v=20261216-large-2';
+import { raycastStepMesh } from './step-picking.mjs?v=1';
 import { registerStudioPart, loadStudioParts, loadR16Motor } from './studio-parts.mjs?v=20261214-motors-1';
+import { loadRobotWorkspace } from './robot-workspace.mjs?v=20261215-2';
 import { usesSoftwareRasterizer, renderPacedSoftwareFrame, RenderFrameLimit } from './software-renderer.mjs?v=frame-limit-1';
 import { ROBOT_MOUNTING_HOLES } from './robot-mounting-holes.mjs?v=20261029-2';
 import { collectTeachingPoints, normalizeTeachingPointSettings } from './teaching-point-core.mjs?v=20261214-point-labels-1';
 import { TeachingPointScene, teachingJointMatrix } from './teaching-point-scene.mjs?v=20261214-point-labels-1';
 import { buildCleanOutlinePositions, buildRobotOutlinePositions } from './outline-geometry-core.mjs?v=20261213-detail-1';
 import { computeSmoothTriangleNormals } from './smooth-triangle-normals-core.mjs';
-import { SCARA_CONDUIT_FITTINGS, createScaraSpanMapping, splitScaraGlandGeometry } from './scara-conduit.mjs?v=20261212-fittings';
+import { SCARA_CONDUIT_FITTINGS, deformScaraConduit, splitScaraGlandGeometry } from './scara-conduit.mjs?v=20261215-record-2';
 import { applyMotorFinish, applyScaraHardwareFinish, attachR16Motors } from './robot-hardware.mjs?v=20261214-motors-1';
 import { polishScaraSpindle } from './scara-spindle-material.mjs?v=20261123-3';
 import { armQuadrant, scaraArmParameters, sixAxisArmParameters } from './arm-parameter-core.mjs';
-import { inverseJointStep, scaraInverse } from './inverse-kinematics.mjs';
+import { inverseJointStep, outsideSixAxisReach, scaraInverse } from './inverse-kinematics.mjs?v=20261216-reach-1';
 import { ROBOT_LOGO_COLOR, ROBOT_LOGO_FACES, ROBOT_LOGO_PROJECTIONS, createRobotLogoIndex } from './robot-logo-material-core.mjs?v=20261031-r35-r50-1';
 import { ROBOT_JOINT_ACCENT_COLOR, applyRobotJointAccent } from './robot-joint-accent.mjs?v=20261213-spline-1';
 import { applyRobotLogoProjection } from './robot-logo-projection.mjs';
 import { buildCadAssemblyTree } from './cad-assembly-tree.mjs';
-import { writeWorkspaceArchive } from './workspace-archive.mjs';
+import { writeWorkspaceArchive } from './workspace-archive.mjs?v=20261215-stream-1';
 import { TEST_MODEL_CATALOG, getTestModelSelection, getTestModelSelectionForRobot, getEducationalModelSelection, getImportedModelColor } from './test-model-catalog.mjs?v=20261118-language-1';
 import { getTestModelTreePreset } from './test-model-tree-presets.mjs';
 import { resizeConveyorContent } from './conveyor-model.mjs';
@@ -517,6 +521,7 @@ const state = {
     suppressNextSceneContextMenu: false,
     orbitControlPointerIds: new Set(),
     models: [], // List of loaded models { group, name, type }
+    robotWorkspaces: new Map(),
     selectedModel: null,
     selectedModelPart: null,
     modelSelection: new Map(),
@@ -1096,7 +1101,7 @@ const state = {
     snapCandidateBuildPromise: null,
     snapCandidatesReady: false,
     snapWorldIndex: null,
-    snapWorldIndexSignature: '',
+    snapCandidateSources: null,
     snapLazyReadyMeshes: new Set(),
     snapLazyBuildPromises: new Map(),
     snapHover: null,
@@ -1144,6 +1149,7 @@ const state = {
     renderFrameLimit: new RenderFrameLimit(),
     renderFpsLimited: false,
     highQuality: true,
+    qualityReleaseTimer: null,
     captureBackground: undefined,
     outlineMode: true,
     tcpAxesVisible: true,
@@ -1440,6 +1446,7 @@ const el = {
     modelPaste: document.getElementById('model-paste'),
     modelHide: document.getElementById('model-hide'),
     modelHideLabel: document.getElementById('model-hide-label'),
+    modelWorkRadius: document.getElementById('model-work-radius'),
     modelInstallTool: document.getElementById('model-install-tool'),
     modelDetachTool: document.getElementById('model-detach-tool'),
     modelArmLoad: document.getElementById('model-arm-load'),
@@ -2444,7 +2451,6 @@ async function init() {
         setupControls();
         setupEventListeners();
         animate();
-        scheduleStepImportWorkerWarmup();
         await populateModelList();
         let preserveWorkspaceStatus = false;
         if (IS_MANUAL_GUIDE_EMBED) renderMotionProgramPanel();
@@ -14789,19 +14795,18 @@ function getSceneModelAtPointer(event, pivotRay = null) {
         || getModelTreeAttachedModels(model).some((attached) => attached.visible !== false)
     ));
     const intersections = state.sceneSelectionRaycaster.intersectObjects(modelRoots, true);
-    return intersections.map(({ object }) => {
+    for (const { object } of intersections) {
         const model = findSceneModelAncestor(object);
-        if (!isSceneModelObjectPickable(object, model)) return null;
+        if (!isSceneModelObjectPickable(object, model)) continue;
         const pickLink = pivotRay && isArticulatedRobotModel(model);
-        if (pickLink && !isOutlineMesh(object)) return null;
-        return {
-            model,
-            robotLink: pickLink ? object : null,
-            // Single-part imports have only a model row in the tree. Picking
-            // their geometry must use that same root and coordinate frame.
-            part: shouldDisplayModelTreeParts(model) ? findSceneModelPartAncestor(object, model) : null
-        };
-    }).find((selection) => selection && (selection.part || getImportedModelParts(selection.model).length <= 1)) || null;
+        if (pickLink && !isOutlineMesh(object)) continue;
+        // Single-part imports are picked in the model's coordinate frame.
+        const multiple = shouldDisplayModelTreeParts(model);
+        const part = multiple ? findSceneModelPartAncestor(object, model) : null;
+        if (multiple && !part) continue;
+        return { model, robotLink: pickLink ? object : null, part };
+    }
+    return null;
 }
 
 function handleSceneModelClick(event) {
@@ -15050,6 +15055,11 @@ function normalizeCollisionMode(value, legacyEnabled = false) {
 
 function setCollisionModeState(value, legacyEnabled = false) {
     const mode = normalizeCollisionMode(value, legacyEnabled);
+    if (mode === COLLISION_MODE.OFF && state.collision.enabled) {
+        state.collision.system?.clear();
+        state.collision.dirtyRoots.clear();
+        state.collision.lastCheckAt = 0;
+    }
     state.collision.mode = mode;
     state.collision.enabled = mode !== COLLISION_MODE.OFF;
     return mode;
@@ -15372,7 +15382,9 @@ function checkSceneCollisions({ force = false } = {}) {
         } else {
             state.scene?.updateMatrixWorld(true);
         }
-        if (force) state.collision.system.prepare(collisionModels);
+        // checkAll constructs exact BVHs on the first overlapping mesh pair.
+        // A forced check must refresh all pairs, including newly visible ones,
+        // but need not triangulate search trees for distant assemblies.
         const rawResult = force || changedRoots.size === 0
             ? state.collision.system.checkAll(collisionModels, { allowWarmHitReuse: false, pairFilter: isSimulationCollisionPair, meshPairFilter: shouldCheckSceneCollisionMeshes })
             : state.collision.system.checkAll(collisionModels, { changedRoots, allowWarmHitReuse: true, pairFilter: isSimulationCollisionPair, meshPairFilter: shouldCheckSceneCollisionMeshes });
@@ -15441,13 +15453,14 @@ function getSimulationSnapModels(scope = 'scene') {
         // Measurement can target robot geometry and every visible scene model.
         // Attached tools/loads are already part of their host robot hierarchy;
         // keeping only top-level roots avoids duplicate snap candidates.
-        return state.models.filter((model) => {
+        const models = new Set(state.models);
+        const visibleAttachments = new Set();
+        for (const model of models) {
             const host = model.userData?.attachmentHost;
-            const attachedVisible = getModelTreeAttachedModels(model)
-                .some((attached) => attached.visible !== false);
-            return (isModelTreeVisible(model) || attachedVisible)
-                && (!host || !state.models.includes(host));
-        });
+            if (host && model.visible !== false) visibleAttachments.add(host);
+        }
+        return state.models.filter(model => (isModelTreeVisible(model) || visibleAttachments.has(model))
+            && !models.has(model.userData?.attachmentHost));
     }
     if (scope === 'interference') return getSimulationSnapModels('scene');
     if (scope === 'scene') {
@@ -15624,18 +15637,29 @@ function isLargeModelSnapPerformanceMode(scope = 'scene') {
     ));
 }
 
-function getAllSimulationSnapMeshes(scope = 'scene', { includeHidden = false } = {}) {
+function getAllSimulationSnapMeshes(scope = 'scene', { includeHidden = false, excludeRobots = false } = {}) {
     const meshes = [];
-    getSimulationSnapModels(scope).forEach((model) => model.traverse((child) => {
-        if ((child.isMesh
-            || child.userData?.sketchFeatureLine
-            || child.userData?.cad2dSnapLine)
-            && !child.userData.simulationSnapFaceOverlay
-            && (includeHidden || isSceneModelObjectPickable(child, findSceneModelAncestor(child)))
-            && child.geometry?.getAttribute('position')) meshes.push(child);
-    }));
-    // An attached Tool can be reached through both its robot and its own root.
-    return [...new Set(meshes)];
+    const models = new Set(state.models);
+    const visited = new Set();
+    // Carry visibility down instead of walking up to the root for every part.
+    // An attached Tool starts its own visibility scope, even on a hidden robot.
+    const visit = (child, eligible) => {
+        if (models.has(child)) {
+            if (visited.has(child)) return;
+            visited.add(child);
+            eligible = (includeHidden || isModelTreeVisible(child))
+                && (!excludeRobots || !isSimulationSnapRobotModel(child));
+        } else if (!includeHidden && child.visible === false) {
+            eligible = false;
+        }
+        if (eligible && (child.isMesh || child.userData?.sketchFeatureLine || child.userData?.cad2dSnapLine)
+            && !child.userData.simulationSnapFaceOverlay && child.geometry?.getAttribute('position')) {
+            meshes.push(child);
+        }
+        for (const item of child.children) visit(item, eligible);
+    };
+    for (const root of getSimulationSnapModels(scope)) visit(root, includeHidden);
+    return meshes;
 }
 
 function isDirectSimulationSnapMesh(mesh) {
@@ -15680,8 +15704,12 @@ function getSimulationSnapMeshes(scope = 'scene') {
         // or a render update is being applied. Membership must be checked
         // without visibility filtering, but the selected-face scope must never
         // expand to unrelated meshes.
-        const loadedMeshes = getAllSimulationSnapMeshes(scope, { includeHidden: true });
-        if (selectedMeshes.every((mesh) => loadedMeshes.includes(mesh))) {
+        const roots = new Set(getSimulationSnapModels(scope));
+        if (selectedMeshes.every(mesh => {
+            if (mesh.userData.simulationSnapFaceOverlay || !mesh.geometry?.getAttribute('position')) return false;
+            for (let node = mesh; node; node = node.parent) if (roots.has(node)) return true;
+            return false;
+        })) {
             return selectedMeshes;
         }
         // An unavailable selected mesh means the current face-selection
@@ -15703,7 +15731,7 @@ function getSimulationSnapMeshes(scope = 'scene') {
         return getAllSimulationSnapMeshes(scope)
             .filter(isDirectSimulationSnapMesh);
     }
-    return getAllSimulationSnapMeshes(scope).filter((mesh) => !isSimulationSnapRobotMesh(mesh));
+    return getAllSimulationSnapMeshes(scope, { excludeRobots: true });
 }
 
 function cloneSimulationSnapFaceSelection(selection) {
@@ -16375,7 +16403,7 @@ async function buildSimulationSnapCandidates(scope = getSimulationSnapScope()) {
     state.snapCandidateBuildSignature = signature;
     state.snapCandidatesReady = false;
     state.snapWorldIndex = null;
-    state.snapWorldIndexSignature = '';
+    state.snapCandidateSources = null;
     state.snapLazyReadyMeshes.clear();
     state.snapLazyBuildPromises.clear();
     const nextCandidates = [];
@@ -16415,6 +16443,7 @@ async function buildSimulationSnapCandidates(scope = getSimulationSnapScope()) {
     };
     const buildPromise = (async () => {
         await yieldToAnimationFrame();
+        let batchStart = performance.now();
         for (let meshIndex = 0; meshIndex < meshes.length; meshIndex += 1) {
             if (state.snapCandidateBuildSignature !== signature || !isSimulationSnapInteractionActive()) return;
             const mesh = meshes[meshIndex];
@@ -16452,7 +16481,10 @@ async function buildSimulationSnapCandidates(scope = getSimulationSnapScope()) {
             } catch (error) {
                 console.warn('Snap candidate generation failed:', mesh.name, error);
             }
-            if (meshIndex + 1 < meshes.length) await yieldToAnimationFrame();
+            if (meshIndex + 1 < meshes.length && performance.now() - batchStart >= 6) {
+                await yieldToAnimationFrame();
+                batchStart = performance.now();
+            }
         }
         if (state.snapCandidateBuildSignature !== signature || !isSimulationSnapInteractionActive()) return;
         try {
@@ -16473,7 +16505,9 @@ async function buildSimulationSnapCandidates(scope = getSimulationSnapScope()) {
         state.snapCandidateModelsSignature = signature;
         state.snapCandidatesReady = true;
         state.snapWorldIndex = null;
-        state.snapWorldIndexSignature = '';
+        state.snapCandidateSources = {
+            scope, faceSignature, robotSpecialSignature, meshes, geometries: meshes.map(mesh => mesh.geometry)
+        };
         try {
             updateSimulationSnapCandidateMarkers();
         } catch (error) {
@@ -16493,17 +16527,21 @@ async function buildSimulationSnapCandidates(scope = getSimulationSnapScope()) {
 }
 
 function getPreparedSimulationSnapMeshes(scope = getSimulationSnapScope()) {
+    const sources = state.snapCandidateSources;
+    if (!state.snapCandidatesReady || sources?.scope !== scope) return [];
     const meshes = scope === 'scene' && state.sketch.active
         ? []
         : getSimulationSnapMeshes(scope);
     const faceSelections = isSimulationSnapFaceSelectionActive(scope)
         ? getSimulationSnapFaceSelections() : [];
     const faceSignature = getSimulationSnapFaceSelectionSignature(faceSelections);
-    const robotSpecialSignature = getSimulationSnapRobotSpecialCandidateSignature(
-        getSimulationSnapRobotSpecialCandidates(scope, faceSelections)
-    );
-    const signature = `${scope}:${meshes.map((mesh) => `${mesh.uuid}:${mesh.geometry.uuid}`).join('|')}:${faceSignature}:robot-special=${robotSpecialSignature}`;
-    if (signature !== state.snapCandidateModelsSignature || !state.snapCandidatesReady) return [];
+    const robotSpecialSignature = getSimulationSnapRobotSpecialCandidateSignature([
+        ...getSimulationSnapRobotSpecialCandidates(scope, faceSelections),
+        ...getSimulationSnapModelOriginCandidates(scope, faceSelections)
+    ]);
+    if (faceSignature !== sources.faceSignature || robotSpecialSignature !== sources.robotSpecialSignature
+        || meshes.length !== sources.meshes.length || meshes.some((mesh, i) =>
+            mesh !== sources.meshes[i] || mesh.geometry !== sources.geometries[i])) return [];
     return meshes;
 }
 
@@ -16517,7 +16555,7 @@ function invalidateSimulationSnapCandidates() {
     state.snapCandidatesReady = false;
     state.snapCandidates = [];
     state.snapWorldIndex = null;
-    state.snapWorldIndexSignature = '';
+    state.snapCandidateSources = null;
     state.snapLazyReadyMeshes.clear();
     state.snapLazyBuildPromises.clear();
     state.tcpSurfaceSnapMeshes = null;
@@ -16902,8 +16940,7 @@ function pickSimulationSnapFaceAtPointer(pointerEvent, scope = getSimulationSnap
     const { camera, domElement } = getSimulationSnapViewport(pointerEvent);
     // Clicking a robot must not enter mesh-face snapping. Robot snapping is
     // limited to the body-center and TCP reference candidates.
-    const meshes = getAllSimulationSnapMeshes(scope)
-        .filter((mesh) => !isSimulationSnapRobotMesh(mesh));
+    const meshes = getAllSimulationSnapMeshes(scope, { excludeRobots: true });
     if (!meshes.length) return null;
     const bounds = domElement.getBoundingClientRect();
     if (bounds.width <= 0 || bounds.height <= 0) return null;
@@ -18642,7 +18679,6 @@ function scheduleLazySimulationSnapBuild(mesh) {
         });
         state.snapLazyReadyMeshes.add(key);
         state.snapWorldIndex = null;
-        state.snapWorldIndexSignature = '';
         const pointerEvent = state.snapLastPointerEvent;
         if (pointerEvent && isSimulationSnapInteractionActive()) {
             requestAnimationFrame(() => {
@@ -18693,17 +18729,6 @@ function isSimulationSnapCandidateVisible(candidate, projected, meshes) {
             2 * candidateDistance * Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5))
         ) / viewportHeight;
     return candidateDistance <= frontHit.distance + Math.max(worldUnitsPerPixel * 2.5, 0.001);
-}
-
-function simulationSnapMatrixSignature(matrix) {
-    return matrix.elements.join(',');
-}
-
-function getSimulationSnapWorldIndexSignature(meshes) {
-    return [
-        state.snapCandidateModelsSignature,
-        ...meshes.map((mesh) => `${mesh.uuid}:${simulationSnapMatrixSignature(mesh.matrixWorld)}`)
-    ].join('|');
 }
 
 function getSimulationSnapWorldIndexMeshes(meshes) {
@@ -18762,12 +18787,20 @@ function buildSimulationSnapWorldOctree(candidates, depth = 0) {
 }
 
 function getSimulationSnapWorldIndex(meshes) {
-    const indexedMeshes = getSimulationSnapWorldIndexMeshes(meshes);
-    indexedMeshes.forEach((mesh) => mesh.updateWorldMatrix?.(true, false));
-    const signature = getSimulationSnapWorldIndexSignature(indexedMeshes);
-    if (state.snapWorldIndex && state.snapWorldIndexSignature === signature) {
-        return state.snapWorldIndex;
+    const previous = state.snapWorldIndex;
+    const sameSources = previous && previous.candidates === state.snapCandidates
+        && previous.count === state.snapCandidates.length && previous.inputs.length === meshes.length
+        && meshes.every((mesh, i) => previous.inputs[i] === mesh);
+    const indexedMeshes = sameSources ? previous.indexedMeshes : getSimulationSnapWorldIndexMeshes(meshes);
+    let unchanged = sameSources;
+    for (let i = 0; i < indexedMeshes.length; ++i) {
+        const mesh = indexedMeshes[i];
+        mesh.updateWorldMatrix?.(true, false);
+        if (unchanged && (mesh.visible !== previous.visibility[i] || !mesh.matrixWorld.equals(previous.matrices[i]))) {
+            unchanged = false;
+        }
     }
+    if (unchanged) return previous;
 
     const candidates = [];
     state.snapCandidates.forEach((candidate) => {
@@ -18779,10 +18812,12 @@ function getSimulationSnapWorldIndex(meshes) {
     });
 
     state.snapWorldIndex = {
-        signature,
+        candidates: state.snapCandidates, count: state.snapCandidates.length,
+        inputs: meshes.slice(), indexedMeshes,
+        matrices: indexedMeshes.map(mesh => mesh.matrixWorld.clone()),
+        visibility: indexedMeshes.map(mesh => mesh.visible),
         root: candidates.length ? buildSimulationSnapWorldOctree(candidates) : null
     };
-    state.snapWorldIndexSignature = signature;
     return state.snapWorldIndex;
 }
 
@@ -18889,9 +18924,6 @@ function findSimulationSnapAtPointer(pointerEvent) {
     if (isCadOriginSnapPicking()) return findCadOriginSnapAtPointer(pointerEvent);
     const scope = getSimulationSnapScope();
     const meshes = getPreparedSimulationSnapMeshes(scope);
-    const visibilityMeshes = isSimulationSnapFaceSelectionActive(scope)
-        ? getAllSimulationSnapMeshes(scope)
-        : meshes;
     camera.updateMatrixWorld(true);
     const bounds = domElement.getBoundingClientRect();
     const pointerX = pointerEvent.clientX - bounds.left;
@@ -18963,7 +18995,7 @@ function findSimulationSnapAtPointer(pointerEvent) {
     const visibleSnap = nearby.find((candidate) => isSimulationSnapCandidateVisible(
         candidate,
         candidate.projected,
-        visibilityMeshes
+        meshes
     ));
     return visibleSnap || tcpSurfaceSnap;
 }
@@ -21930,6 +21962,13 @@ function setupEventListeners() {
     });
     el.toolLoadMassInput?.addEventListener('input', updateToolLoadMass);
 
+    el.modelTree?.addEventListener('contentvisibilityautostatechange', (event) => {
+        // Only defer the initial layout. Removing paint containment on
+        // first display keeps text and checkboxes on the original pixel grid.
+        if (!event.skipped && event.target.classList.contains('model-tree-part-node')) {
+            event.target.style.contentVisibility = 'visible';
+        }
+    }, true);
     el.modelTree?.addEventListener('click', (event) => {
         if (event.target.closest('[data-model-part-visibility]')) return;
         const toggle = event.target.closest('[data-model-tree-toggle]');
@@ -22021,6 +22060,11 @@ function setupEventListeners() {
         deleteSelectedModel({ allowDuringMotion: true });
     });
     el.modelHide?.addEventListener('click', toggleModelContextVisibility);
+    el.modelWorkRadius?.addEventListener('click', () => {
+        const target = getModelContextTarget();
+        closeModelContextMenu();
+        if (target && !target.part) void toggleRobotWorkspace(target.model);
+    });
     el.modelInstallTool?.addEventListener('click', () => {
         const target = getModelContextTarget();
         closeModelContextMenu();
@@ -23488,6 +23532,49 @@ function updateModelTransparencyFromContextMenu(value) {
     scheduleMotionProjectSave();
 }
 
+// These records are read-only snapshots, not references to live matrices or
+// colors. Compare actual values so JOG, scripts and undo need no dirty flags.
+const lastModelHistory = new WeakMap();
+
+function captureModelHistory(model) {
+    const previous = lastModelHistory.get(model);
+    const parts = getImportedModelParts(model);
+    const share = (items, old, capture) => {
+        let result = old?.length === items.length ? old : new Array(items.length);
+        for (let i = 0; i < items.length; i++) {
+            const value = capture(items[i], old?.[i]);
+            if (result[i] === value) continue;
+            if (result === old) result = old.slice();
+            result[i] = value;
+        }
+        return result;
+    };
+    const partTransforms = share(parts, previous?.partTransforms, (part, last) => {
+        const matrixAutoUpdate = part.matrixAutoUpdate !== false;
+        if (matrixAutoUpdate) part.updateMatrix();
+        if (last?.part === part && last.matrixAutoUpdate === matrixAutoUpdate
+            && part.matrix.elements.every((value, i) => value === last.matrix[i])) return last;
+        return { part, matrix: part.matrix.toArray(), matrixAutoUpdate };
+    });
+    const partVisibility = share(parts, previous?.partVisibility, (part, last) => {
+        const visible = part.visible !== false;
+        const surfaceDepthOffset = part.userData.surfaceDepthOffset === true;
+        const transparency = getModelTransparencyPercent(part);
+        if (last?.part === part && last.visible === visible && last.surfaceDepthOffset === surfaceDepthOffset
+            && last.transparency === transparency) return last;
+        return { part, visible, surfaceDepthOffset, transparency };
+    });
+    const name = model.userData.modelTreeName || '';
+    const names = share(parts, previous?.treeNames.parts, part => part.userData.modelTreeName || '');
+    const treeNames = previous?.treeNames.name === name && previous.treeNames.parts === names
+        ? previous.treeNames : { name, parts: names };
+    const materialColors = model.userData.uploaded || isPrimitiveShapeModel(model) || isSketchExtrusionModel(model)
+        ? captureWorkspaceMaterialColors(model, previous?.materialColors) : [];
+    const history = { partTransforms, partVisibility, treeNames, materialColors };
+    lastModelHistory.set(model, history);
+    return history;
+}
+
 function captureSceneSnapshot() {
     const currentModels = new Set(state.models);
     return {
@@ -23496,7 +23583,7 @@ function captureSceneSnapshot() {
         modelTreeOrder: normalizeModelTreeOrder(state.modelTreeOrder),
         models: state.models.map((model) => ({
             model,
-            treeNames: { name: model.userData.modelTreeName || '', parts: getImportedModelParts(model).map(part => part.userData.modelTreeName || '') },
+            ...captureModelHistory(model),
             host: currentModels.has(model.userData.attachmentHost) ? model.userData.attachmentHost : null,
             placement: model.userData.placement || 'scene',
             attachmentFrame: model.userData.attachmentFrame || null,
@@ -23509,9 +23596,6 @@ function captureSceneSnapshot() {
             gripObjectSource: normalizeGripObjectSource(model.userData.gripObjectSource),
             visible: isModelTreeVisible(model),
             transparency: getModelTransparencyPercent(model),
-            materialColors: model.userData.uploaded || isPrimitiveShapeModel(model) || isSketchExtrusionModel(model)
-                ? captureWorkspaceMaterialColors(model)
-                : [],
             primitiveShapeType: isPrimitiveShapeModel(model) ? model.userData.primitiveShapeType : null,
             primitiveShapeDimensions: isPrimitiveShapeModel(model)
                 ? { ...getPrimitiveShapeDimensions(model) }
@@ -23572,21 +23656,7 @@ function captureSceneSnapshot() {
                     matrix: child.matrix.toArray(),
                     matrixAutoUpdate: child.matrixAutoUpdate !== false
                 };
-            }) : [],
-            partTransforms: getImportedModelParts(model).map((part) => {
-                if (part.matrixAutoUpdate !== false) part.updateMatrix();
-                return {
-                    part,
-                    matrix: part.matrix.toArray(),
-                    matrixAutoUpdate: part.matrixAutoUpdate !== false
-                };
-            }),
-            partVisibility: getImportedModelParts(model).map((part) => ({
-                part,
-                visible: part.visible !== false,
-                surfaceDepthOffset: part.userData.surfaceDepthOffset === true,
-                transparency: getModelTransparencyPercent(part)
-            }))
+            }) : []
         })),
         joints: state.models
             .filter((model) => model.userData.joints)
@@ -23630,7 +23700,7 @@ function sceneSnapshotsEqual(a, b) {
         const left = a.models[index];
         const right = b.models[index];
         if (left.model !== right.model || left.host !== right.host
-            || JSON.stringify(left.treeNames) !== JSON.stringify(right.treeNames)
+            || (left.treeNames !== right.treeNames && JSON.stringify(left.treeNames) !== JSON.stringify(right.treeNames))
             || left.placement !== right.placement
             || left.attachmentFrame !== right.attachmentFrame
             || left.attachmentJointIndex !== right.attachmentJointIndex
@@ -23638,7 +23708,7 @@ function sceneSnapshotsEqual(a, b) {
             || JSON.stringify(left.gripObjectSource || null) !== JSON.stringify(right.gripObjectSource || null)
             || Boolean(left.visible) !== Boolean(right.visible)
             || left.transparency !== right.transparency
-            || JSON.stringify(left.materialColors || []) !== JSON.stringify(right.materialColors || [])
+            || (left.materialColors !== right.materialColors && JSON.stringify(left.materialColors || []) !== JSON.stringify(right.materialColors || []))
             || left.primitiveShapeType !== right.primitiveShapeType
             || JSON.stringify(left.primitiveShapeDimensions || null) !== JSON.stringify(right.primitiveShapeDimensions || null)
             || left.primitiveShapeNameIndex !== right.primitiveShapeNameIndex
@@ -23675,14 +23745,16 @@ function sceneSnapshotsEqual(a, b) {
         const leftPartsTransforms = left.partTransforms || [];
         const rightPartsTransforms = right.partTransforms || [];
         if (leftPartsTransforms.length !== rightPartsTransforms.length) return false;
-        for (let partIndex = 0; partIndex < leftPartsTransforms.length; partIndex += 1) {
+        for (let partIndex = 0; leftPartsTransforms !== rightPartsTransforms && partIndex < leftPartsTransforms.length; partIndex += 1) {
+            if (leftPartsTransforms[partIndex] === rightPartsTransforms[partIndex]) continue;
             if (leftPartsTransforms[partIndex].part !== rightPartsTransforms[partIndex].part
                 || !numberArraysEqual(leftPartsTransforms[partIndex].matrix, rightPartsTransforms[partIndex].matrix)) return false;
         }
         const leftParts = left.partVisibility || [];
         const rightParts = right.partVisibility || [];
         if (leftParts.length !== rightParts.length) return false;
-        for (let partIndex = 0; partIndex < leftParts.length; partIndex += 1) {
+        for (let partIndex = 0; leftParts !== rightParts && partIndex < leftParts.length; partIndex += 1) {
+            if (leftParts[partIndex] === rightParts[partIndex]) continue;
             if (leftParts[partIndex].part !== rightParts[partIndex].part
                 || Boolean(leftParts[partIndex].visible) !== Boolean(rightParts[partIndex].visible)
                 || leftParts[partIndex].surfaceDepthOffset !== rightParts[partIndex].surfaceDepthOffset
@@ -23791,15 +23863,18 @@ function applySceneSnapshot(snapshot) {
         ...snapshot.models.map((entry) => entry.model)
     ]);
     const snapshotModels = new Set(snapshot.models.map((entry) => entry.model));
+    const removedModels = [];
     allModels.forEach((model) => {
         if (!snapshotModels.has(model)) {
             disposeCollisionDebugForModel(model);
             disposeModelOutlines(model);
+            removedModels.push(model);
         }
         model.removeFromParent();
     });
 
     state.models = snapshot.models.map((entry) => entry.model);
+    releaseRemovedModelResources(removedModels);
     state.modelGroups = JSON.parse(JSON.stringify(snapshot.modelGroups || []));
     conveyorFeedApp.restore(snapshot.conveyorFeeds);
     state.modelTreeOrder = normalizeModelTreeOrder(snapshot.modelTreeOrder);
@@ -23847,8 +23922,9 @@ function applySceneSnapshot(snapshot) {
                 child.matrixAutoUpdate = true;
             }
         });
+        const currentParts = new Set(getImportedModelParts(entry.model));
         (entry.partTransforms || []).forEach(({ part, matrix, matrixAutoUpdate }) => {
-            if (!part || !getImportedModelParts(entry.model).includes(part)) return;
+            if (!part || !currentParts.has(part)) return;
             part.matrix.fromArray(matrix);
             part.matrix.decompose(part.position, part.quaternion, part.scale);
             if (matrixAutoUpdate === false) {
@@ -25075,17 +25151,8 @@ function modelTreeContainsSelectedDescendant(model) {
 
 function scrollSelectedModelTreeNodeIntoView() {
     if (!el.modelTree || state.modelTreeScrollSuppressed) return;
-    const partId = shouldDisplayModelTreeParts(state.selectedModel)
-        ? state.selectedModelPart?.userData?.modelPartId || null
-        : null;
-    const treeId = state.selectedModel ? ensureModelTreeId(state.selectedModel) : null;
-    let target = partId
-        ? [...el.modelTree.querySelectorAll('[data-model-part-id]')]
-            .find((element) => element.dataset.modelPartId === partId)
-        : treeId
-            ? [...el.modelTree.querySelectorAll('[data-model-tree-id]')]
-                .find((element) => element.dataset.modelTreeId === treeId)
-            : null;
+    const key = shouldDisplayModelTreeParts(state.selectedModel) && state.selectedModelPart || state.selectedModel;
+    let target = el.modelTree.selectionRows?.get(key)?.parentElement;
     if (!target) return;
     for (let parent = target.parentElement; parent && parent !== el.modelTree; parent = parent.parentElement) {
         if (parent.tagName === 'DETAILS' && !parent.open) target = parent.querySelector(':scope > summary') || target;
@@ -25121,6 +25188,7 @@ function markModelTreeGroupSelection(name, details, containsSelection) {
         name.classList.toggle('contains-selection', contained);
         name.title = contained ? '선택한 항목이 이 폴더 안에 있습니다.' : '';
     };
+    name.refreshContainedSelection = update;
     details.addEventListener('toggle', update); update();
 }
 
@@ -25174,17 +25242,17 @@ function localizedGeneratedModelName(model) {
     return legacyMatch ? `${uiText(legacyMatch[1])} ${legacyMatch[2]}` : rawName;
 }
 
-function modelMotionKind(model, part = null) {
-    const ref = equipmentObjectRef(ensureWorkspaceModelId(model), part ? getImportedModelParts(model).indexOf(part) : -1);
-    const kinds = state.equipmentDefinitions.filter(def => def.bodyRef === ref || [...equipmentReferences(def), ...equipmentMotionGroups(def).map(([value]) => value)].some(value => value === ref || !part && value.startsWith(`equipment-model:${ensureWorkspaceModelId(model)}/`))).map(def => EQUIPMENT_LABELS[def.type]);
+function modelMotionKind(model, partIndex = -1) {
+    const ref = equipmentObjectRef(ensureWorkspaceModelId(model), partIndex);
+    const kinds = state.equipmentDefinitions.filter(def => def.bodyRef === ref || [...equipmentReferences(def), ...equipmentMotionGroups(def).map(([value]) => value)].some(value => value === ref || partIndex === -1 && value.startsWith(`equipment-model:${ensureWorkspaceModelId(model)}/`))).map(def => EQUIPMENT_LABELS[def.type]);
     if (getConveyorMotionDefinition(ref)) kinds.push('컨베이어 이송');
     return [...new Set(kinds)].map(uiText).join(', ');
 }
 
-function createModelTreePartNode(model, part) {
+function createModelTreePartNode(model, part, partIndex) {
     const item = document.createElement('li');
     item.className = 'model-tree-part-node';
-    item.dataset.treeOrderKey = `part:${ensureWorkspaceModelId(model)}:${getImportedModelParts(model).indexOf(part)}`;
+    item.dataset.treeOrderKey = `part:${ensureWorkspaceModelId(model)}:${partIndex}`;
     item.setAttribute('role', 'treeitem');
     item.setAttribute('aria-selected', String(state.modelSelection.has(part)));
 
@@ -25223,15 +25291,15 @@ function createModelTreePartNode(model, part) {
     name.textContent = displayNameForModelPart(part);
 
     button.append(icon, name);
-    const motion = modelMotionKind(model, part);
+    const motion = modelMotionKind(model, partIndex);
     if (motion) { const kind = document.createElement('span'); kind.className = 'model-tree-kind'; kind.textContent = motion; button.append(kind); }
     row.append(checkbox, button);
     item.appendChild(row);
     return item;
 }
 
-function createCadAssemblyTreeNode(model, node) {
-    if (node.part) return createModelTreePartNode(model, node.part);
+function createCadAssemblyTreeNode(model, node, partIndexes) {
+    if (node.part) return createModelTreePartNode(model, node.part, partIndexes.get(node.part));
     const item = document.createElement('li'), details = document.createElement('details'), summary = document.createElement('summary');
     item.className = 'model-tree-part-group model-tree-cad-assembly';
     item.dataset.cadAssemblyId = node.id;
@@ -25277,7 +25345,6 @@ function createCadAssemblyTreeNode(model, node) {
             state.selectionBatch = true;
             try { selectSceneModelPart(model, node.members[0]); }
             finally { state.selectionBatch = false; }
-            updateModelSelectionOutlines(); renderModelTree(); requestRender();
         });
         openModelContextMenu(event, model, node.members[0]);
         el.modelContextMenu.dataset.cadAssemblyId = node.id;
@@ -25291,7 +25358,7 @@ function createCadAssemblyTreeNode(model, node) {
         positionModelContextMenu(event);
     });
     const children = document.createElement('ul'); children.className = 'model-tree-children'; children.setAttribute('role', 'group');
-    node.children.forEach(child => children.append(createCadAssemblyTreeNode(model, child)));
+    node.children.forEach(child => children.append(createCadAssemblyTreeNode(model, child, partIndexes)));
     details.append(summary, children); item.append(details); return item;
 }
 
@@ -25394,11 +25461,11 @@ function createModelTreeNode(model, reusableNodes = null) {
         childList.hidden = collapsed;
         children.forEach((child) => childItems.push(createModelTreeNode(child, reusableNodes)));
         const previousParts = reusableNodes && item.modelTreeParts;
-        const reuseParts = previousParts?.parts === parts && parts.every((part, index) => (
-            previousParts.visible[index] === part.visible && previousParts.selected[index] === state.modelSelection.has(part)
-        ));
+        const reuseParts = previousParts?.parts === parts && previousParts.visible.length === parts.length
+            && parts.every((part, index) => previousParts.visible[index] === part.visible);
         if (reuseParts) childItems.push(...previousParts.nodes);
         else if (parts.length > 0) {
+            const partIndexes = new Map(parts.map((part, index) => [part, index]));
             const grouped = new Set();
             for (const group of model.userData.modelPartGroups || []) {
                 const members = [...new Set(group.parts.flatMap(index => {
@@ -25461,15 +25528,17 @@ function createModelTreeNode(model, reusableNodes = null) {
                     });
                 });
                 details.append(summary);
-                const list = document.createElement('ul'); list.className = 'model-tree-children'; members.forEach(part => list.append(createModelTreePartNode(model, part))); details.append(list);
+                const list = document.createElement('ul');
+                list.className = 'model-tree-children';
+                members.forEach(part => list.append(createModelTreePartNode(model, part, partIndexes.get(part))));
+                details.append(list);
                 details.addEventListener('toggle', () => { group.collapsed = !details.open; scheduleMotionProjectSave(); });
                 item.append(details); childItems.push(item);
             }
             buildCadAssemblyTree(parts.filter(part => !grouped.has(part) && !part.userData.modelPartAggregate))
-                .forEach(node => childItems.push(createCadAssemblyTreeNode(model, node)));
+                .forEach(node => childItems.push(createCadAssemblyTreeNode(model, node, partIndexes)));
         }
-        item.modelTreeParts = { parts, visible: parts.map(part => part.visible),
-            selected: parts.map(part => state.modelSelection.has(part)), nodes: childItems.slice(children.length) };
+        item.modelTreeParts = { parts, visible: parts.map(part => part.visible), nodes: childItems.slice(children.length) };
         reconcileModelTreeItems(childList, childItems);
         if (childList.parentElement !== item) item.appendChild(childList);
     } else item.querySelector(':scope > .model-tree-children')?.remove();
@@ -25621,12 +25690,19 @@ function createModelTreeModelGroup(group, members, reusableNodes = null) {
     return item;
 }
 
+function orderModelTreeItems(list, items) {
+    // Indexed access on a live HTMLCollection rescans it after each insertion.
+    let next = list.firstElementChild;
+    for (const item of items) {
+        if (next === item) next = item.nextElementSibling;
+        else list.insertBefore(item, next);
+    }
+}
+
 function reconcileModelTreeItems(list, items) {
     const retained = new Set(items);
     [...list.children].forEach(item => { if (!retained.has(item)) item.remove(); });
-    items.forEach((item, index) => {
-        if (list.children[index] !== item) list.insertBefore(item, list.children[index] || null);
-    });
+    orderModelTreeItems(list, items);
 }
 
 function normalizeModelTreeOrder(value) {
@@ -25637,16 +25713,17 @@ function normalizeModelTreeOrder(value) {
 
 function configureModelTreeOrdering(list, parentKey = 'root') {
     const items = [...list.children];
+    list.classList.toggle('model-tree-long-list', items.length >= 256 && 'oncontentvisibilityautostatechange' in list);
     const saved = state.modelTreeOrder[parentKey] || [];
     const rank = new Map(saved.map((key, index) => [key, index]));
     const pinnedKeys = parentKey === 'root'
         ? new Set(state.models.filter(isArticulatedRobotModel).map(model => `model:${ensureWorkspaceModelId(model)}`))
         : new Set();
-    items.sort((a, b) => Number(pinnedKeys.has(b.dataset.treeOrderKey)) - Number(pinnedKeys.has(a.dataset.treeOrderKey))
-        || (rank.get(a.dataset.treeOrderKey) ?? saved.length) - (rank.get(b.dataset.treeOrderKey) ?? saved.length));
-    items.forEach((item, index) => {
-        if (list.children[index] !== item) list.insertBefore(item, list.children[index] || null);
-    });
+    if (pinnedKeys.size || saved.length) {
+        items.sort((a, b) => Number(pinnedKeys.has(b.dataset.treeOrderKey)) - Number(pinnedKeys.has(a.dataset.treeOrderKey))
+            || (rank.get(a.dataset.treeOrderKey) ?? saved.length) - (rank.get(b.dataset.treeOrderKey) ?? saved.length));
+        orderModelTreeItems(list, items);
+    }
     for (const item of items) {
         const row = item.querySelector(':scope > .model-tree-node-row, :scope > .model-tree-part-row, :scope > details > summary');
         const key = item.dataset.treeOrderKey;
@@ -25711,13 +25788,59 @@ function configureModelTreeOrdering(list, parentKey = 'root') {
     }
 }
 
+function refreshModelTreeSelection() {
+    const tree = el.modelTree;
+    if (!tree) return;
+    if (!tree.selectionRows || tree.modelOwners.size !== state.models.length
+        || state.models.some(model => !tree.modelOwners.has(model)
+            || tree.modelOwners.get(model) !== model.userData.attachmentHost)) {
+        renderModelTree();
+        return;
+    }
+    scheduleSettingsRefresh('scene');
+    renderJogRobotSelection();
+    updatePanelLauncher('measurement-panel');
+    // The structure and drag/drop handlers stay in place. Only the old and
+    // new selections, plus their containing rows, can change appearance.
+    for (const part of new Set([...tree.previousSelection, ...state.modelSelection.keys()])) {
+        const button = tree.selectionRows.get(part);
+        if (!button || part === button.modelTreeSelection.entries[0][1]) continue;
+        const selected = state.modelSelection.has(part);
+        button.classList.toggle('active', selected);
+        button.closest('li').setAttribute('aria-selected', String(selected));
+    }
+    tree.previousSelection = new Set(state.modelSelection.keys());
+    for (const model of state.models) {
+        const button = tree.selectionRows.get(model);
+        if (!button) continue;
+        const selected = isModelTreeModelSelected(model);
+        const contained = isModelTreeNodeCollapsed(model) && modelTreeContainsSelectedDescendant(model);
+        button.classList.toggle('active', selected);
+        button.closest('li').setAttribute('aria-selected', String(selected));
+        if (button.classList.contains('contains-selection') !== contained) {
+            button.classList.toggle('contains-selection', contained);
+            button.title = `${displayNameForModelTree(model)} ${uiText(isModelTreeVisible(model) ? '선택' : '표시')}`;
+            if (contained) button.title += ' · ' + uiText('선택한 항목이 이 모델 안에 있습니다.');
+        }
+    }
+    for (const button of tree.selectionGroups) {
+        const { entries } = button.modelTreeSelection;
+        const selected = entries.length > 0 && entries.every(([key]) => state.modelSelection.has(key));
+        button.classList.toggle('active', selected);
+        button.setAttribute('aria-pressed', String(selected));
+        const item = button.closest('li');
+        if (item.classList.contains('model-tree-model-group')) item.setAttribute('aria-selected', String(selected));
+        button.refreshContainedSelection();
+    }
+}
+
 function renderModelTree({ changedModels = null } = {}) {
     scheduleSettingsRefresh('scene');
     renderJogRobotSelection();
     if (!el.modelTree) return;
     const scrollTop = el.modelTree.scrollTop;
     let reusableNodes = null;
-    if (changedModels) {
+    if (changedModels && state.models.length && el.modelTree.selectionRows) {
         const changedKeys = new Set();
         for (const model of changedModels) {
             for (let root = model; root; root = root.userData?.attachmentHost) {
@@ -25738,6 +25861,10 @@ function renderModelTree({ changedModels = null } = {}) {
     updatePanelLauncher('measurement-panel');
 
     if (state.models.length === 0) {
+        el.modelTree.selectionRows = null;
+        el.modelTree.modelOwners = null;
+        el.modelTree.previousSelection = null;
+        el.modelTree.selectionGroups = null;
         const empty = document.createElement('p');
         empty.className = 'model-tree-empty';
         empty.textContent = uiText('불러온 모델이 없습니다.');
@@ -25770,6 +25897,13 @@ function renderModelTree({ changedModels = null } = {}) {
     reconcileModelTreeItems(list, items);
     configureModelTreeOrdering(list);
     if (list.parentElement !== el.modelTree) el.modelTree.appendChild(list);
+    el.modelTree.modelOwners = new Map(state.models.map(model => [model, model.userData.attachmentHost]));
+    el.modelTree.selectionRows = new Map([...list.querySelectorAll('.model-tree-button, .model-tree-part-button')]
+        .map(button => [button.modelTreeSelection.key, button]));
+    el.modelTree.selectionGroups = list.querySelectorAll('.model-tree-group-name');
+    el.modelTree.previousSelection = new Set([...list.querySelectorAll('.model-tree-part-button.active')]
+        .map(button => button.modelTreeSelection.key));
+    if (reusableNodes) refreshModelTreeSelection();
     el.modelTree.scrollTop = scrollTop;
 }
 
@@ -26135,6 +26269,7 @@ function cloneClipboardObjectTemplate(source) {
     const cloneToSource = new Map();
     sourceRecords.forEach((record, index) => {
         const clonedObject = cloneObjects[index];
+        if (record.object.raycast === raycastStepMesh) clonedObject.raycast = raycastStepMesh;
         sourceToClone.set(record.object, clonedObject);
         cloneToSource.set(clonedObject, record.object);
         if (record.userData.collisionGeometry) {
@@ -26328,7 +26463,6 @@ function beginModelClipboardPasteMutation() {
 
 function finishModelClipboardPaste(rootModel, addedModels, historyBefore) {
     addedModels.forEach((model) => updateModelRenderComplexity(model));
-    if (state.collision.enabled) state.collision.system?.prepare(addedModels);
     markSceneCollisionDirty();
     refreshCollisionDebugOverlays();
     updateUIStatus();
@@ -26568,7 +26702,6 @@ function setModelTreeVisibility(model, visible, recordHistoryChange = true) {
         && !el.baseJogView.classList.contains('hidden')) {
         setBaseJogGizmoEnabled(true);
     }
-    if (nextVisible && state.collision.enabled) state.collision.system?.prepare([model]);
     markSceneCollisionDirty(model);
     refreshCollisionDebugOverlays();
     renderModelTree();
@@ -26780,6 +26913,59 @@ function updateModelContextVisibilityLabel(isVisible) {
     if (el.modelHideLabel) el.modelHideLabel.textContent = uiText(isVisible ? '숨기기' : '표시');
 }
 
+function removeRobotWorkspace(robot) {
+    const { controller, shell } = state.robotWorkspaces.get(robot);
+    state.robotWorkspaces.delete(robot);
+    controller.abort();
+    if (shell) {
+        shell.removeFromParent();
+        disposeObjectResources(shell);
+    }
+}
+
+async function toggleRobotWorkspace(robot) {
+    if (!isArticulatedRobotModel(robot)) return;
+    if (state.robotWorkspaces.has(robot)) {
+        removeRobotWorkspace(robot);
+        requestRender();
+        return;
+    }
+    const entry = { controller: new AbortController(), shell: null };
+    state.robotWorkspaces.set(robot, entry);
+    try {
+        const { motionModelFolder, manifest } = robot.userData;
+        entry.shell = await loadRobotWorkspace(motionModelFolder, manifest.robotType, entry.controller.signal);
+        if (entry.controller.signal.aborted) {
+            disposeObjectResources(entry.shell);
+            return;
+        }
+        // Guides must stay outside the hierarchy used for picking, collisions and export.
+        state.scene.add(entry.shell);
+        requestRender();
+    } catch (error) {
+        if (entry.controller.signal.aborted) return;
+        removeRobotWorkspace(robot);
+        console.warn('Could not load robot workspace', error);
+        setStatus('로봇 작업 영역을 불러오지 못했습니다. 다시 시도하세요.', '#ef4444');
+    }
+}
+
+function updateRobotWorkspaces() {
+    for (const [robot, { shell }] of state.robotWorkspaces) {
+        if (!state.models.includes(robot)) {
+            removeRobotWorkspace(robot);
+            continue;
+        }
+        if (!shell) continue;
+        shell.visible = isModelTreeVisible(robot) && !state.sketch.active;
+        if (!shell.visible) continue;
+        const base = getRobotControllerBaseFrame(robot);
+        base.updateWorldMatrix(true, false);
+        shell.matrix.copy(base.matrixWorld);
+        shell.matrixWorldNeedsUpdate = true;
+    }
+}
+
 function openModelContextMenu(event, model, part = null) {
     const menu = el.modelContextMenu;
     if (!menu || !model || !state.models.includes(model)) return;
@@ -26826,6 +27012,16 @@ function openModelContextMenu(event, model, part = null) {
     });
     const isVisible = part ? part.visible !== false : isModelTreeVisible(model);
     updateModelContextVisibilityLabel(isVisible);
+    if (el.modelWorkRadius) {
+        const radius = !part && isArticulatedRobotModel(model) && model.userData.manifest?.workRadius;
+        const enabled = state.robotWorkspaces.has(model);
+        el.modelWorkRadius.hidden = !(radius > 0);
+        el.modelWorkRadius.dataset.simulationTooltip = radius > 0 ? `R ${Math.round(radius * 10) / 10} mm` : '';
+        el.modelWorkRadius.setAttribute('aria-checked', String(enabled));
+        const icon = el.modelWorkRadius.querySelector('i');
+        icon.classList.toggle('fa-bullseye', !enabled);
+        icon.classList.toggle('fa-check', enabled);
+    }
     const transparency = getModelTransparencyPercent(part || model);
     const displayTransparency = transparency;
     if (el.modelTransparency) el.modelTransparency.value = String(displayTransparency);
@@ -27660,7 +27856,6 @@ function selectSceneEntries(event, entries, key = entries[0]?.[0]) {
         if (active && active[0] !== active[1]) selectSceneModelPart(active[1], active[0]);
         else selectSceneModel(active?.[1] || null);
     } finally { state.selectionBatch = false; }
-    updateModelSelectionOutlines(); renderModelTree(); requestRender();
 }
 
 function toggleSceneSelection(model, part = null) {
@@ -27674,7 +27869,6 @@ function toggleSceneSelection(model, part = null) {
         if (last && last[0] !== last[1]) selectSceneModelPart(last[1], last[0]);
         else selectSceneModel(last?.[1] || null);
     } finally { state.selectionBatch = false; }
-    updateModelSelectionOutlines(); renderModelTree(); requestRender();
 }
 
 function changeModelPartGroups(model, label, change) {
@@ -27715,9 +27909,7 @@ function groupSelectedModelParts() {
 
 function selectSceneModelPart(model, part) {
     if (!model || !part || !getImportedModelParts(model).includes(part)) return;
-    selectSceneModel(model, { preservePart: true });
-    setSelectedModelPart(part);
-    scrollSelectedModelTreeNodeIntoView();
+    selectSceneModel(model, { part });
 }
 
 function selectSceneModel(model, options = {}) {
@@ -27755,13 +27947,16 @@ function selectSceneModel(model, options = {}) {
     const currentPartBelongsToModel = state.selectedModelPart
         && model
         && getImportedModelParts(model).includes(state.selectedModelPart);
-    if (!preservePart || !currentPartBelongsToModel) setSelectedModelPart(null);
+    const nextPart = options.part || (preservePart && currentPartBelongsToModel ? state.selectedModelPart : null);
+    const partChanged = state.selectedModelPart !== nextPart;
+    state.selectedModelPart = nextPart;
     state.selectedModel = model || null;
     if (!state.selectionBatch && !options.preserveSelection) {
         state.modelSelectionAnchor = null;
         state.modelSelection.clear();
-        if (model) state.modelSelection.set(options.preservePart && state.selectedModelPart || model, model);
+        if (model) state.modelSelection.set(nextPart || model, model);
     }
+    if (partChanged) syncActivePlacementTargetToSelection();
     const jogRobot = getJogTargetRobot();
     if (jogRobot && (state.activeArticulatedModel !== jogRobot || jogSelectionChanged)) {
         state.activeArticulatedModel = jogRobot;
@@ -27769,8 +27964,8 @@ function selectSceneModel(model, options = {}) {
     }
     updateModelSelectionOutlines();
     if (model?.userData?.placement === 'arm-load') state.armLoadPanel.selectedModel = model;
-    renderModelTree({ changedModels: options.treeChangedModels });
-    scrollSelectedModelTreeNodeIntoView();
+    if (options.treeChangedModels) renderModelTree({ changedModels: options.treeChangedModels });
+    else refreshModelTreeSelection();
     renderArmLoadPanel();
 
     if (!state.selectedModel) {
@@ -27830,6 +28025,9 @@ function selectSceneModel(model, options = {}) {
     renderPrimitiveShapePanel();
     updatePrimitiveDimensionOverlay();
     updateSimulationSnapButton();
+    // The transform panel changes the available height of the tree. Scroll
+    // once, after the panel opens, including for a row inside a closed group.
+    scrollSelectedModelTreeNodeIntoView();
     if (selectionChanged && isSimulationSnapPicking()) {
         resetSimulationSnapFaceContextAndRebuild(getSimulationSnapScope());
     }
@@ -28611,6 +28809,7 @@ function createRobotManifest(modelDefinition) {
             robotType,
             kinematicVariant,
             structure: [...structure],
+            workRadius: arm1 + arm2,
             j3ScrewLeadMmPerRev,
             j3ControllerLimits: normalizedJ3ControllerLimits,
             secondArmDirection,
@@ -28665,6 +28864,8 @@ function createRobotManifest(modelDefinition) {
         name,
         robotType,
         structure: [...structure],
+        // Nominal reach to the wrist center, independent of flange orientation and tool.
+        workRadius: shoulderOffset + upperArm + Math.hypot(forearm, elbowOffset),
         jointDirection: REVOLUTE_DIRECTION_NEGATIVE,
         cartesianMotion: normalizedCartesianMotion,
         rapidMove: normalizedRapidMove,
@@ -29152,6 +29353,7 @@ function removeToolModelFromState(model) {
     model.removeFromParent();
     const index = state.models.indexOf(model);
     if (index > -1) state.models.splice(index, 1);
+    releaseRemovedModelResources([model]);
     if (state.selectedModel === model) state.selectedModel = null;
     if (state.selectedModelPart) {
         let selectedPartHost = state.selectedModelPart;
@@ -29237,7 +29439,6 @@ function installSceneModelAsTool(sourceModel, sourcePart, robot, { allowDuringMo
         console.error('Tool attachment failed:', error);
         if (sourcePart && toolModel !== sourceModel) {
             removeToolModelFromState(toolModel);
-            disposeClipboardTemplateMaterials(toolModel);
             if (sourcePartWasVisible !== null) sourcePart.visible = sourcePartWasVisible;
         } else if (sourceModel === toolModel) {
             state.scene.attach(sourceModel);
@@ -29341,7 +29542,6 @@ function detachToolModel(model, { allowDuringMotion = false } = {}) {
     if (sourceMatch) {
         restoreToolAttachmentSourcePart(model);
         removeToolModelFromState(model);
-        disposeClipboardTemplateMaterials(model);
     } else {
         state.scene.attach(model);
         delete model.userData.attachmentHost;
@@ -29543,8 +29743,7 @@ function restoreModelTreeSelection(selection, treeChangedModels = null) {
     const selectionChanged = state.selectedModel !== model
         || state.selectedModelPart !== part;
     if (!selectionChanged) return;
-    selectSceneModel(model, { preservePart: Boolean(part), treeChangedModels });
-    if (part) setSelectedModelPart(part);
+    selectSceneModel(model, { part, treeChangedModels });
 }
 
 let equipmentPresentationPending = false;
@@ -29676,7 +29875,6 @@ function attachEquipmentObject(sourceModel, sourcePart = null, robot = getGripOb
         console.error('Grip object use failed:', error);
         if (sourcePart && model !== sourceModel) {
             removeToolModelFromState(model);
-            disposeClipboardTemplateMaterials(model);
             sourcePart.visible = source.sourceVisible;
         } else {
             state.scene.attach(sourceModel);
@@ -29921,6 +30119,9 @@ function openImportDialog(input) {
 
     const oversizedFiles = supportedFiles.filter(isModelImportFileTooLarge);
     const importFiles = supportedFiles.filter((file) => !isModelImportFileTooLarge(file));
+    if (importFiles.some(file => /\.ste?p$/i.test(file.name) && file.size < STEP_XCAF_AUTO_MIN_BYTES)) {
+        warmStepImportWorker();
+    }
     if (oversizedFiles.length) {
         alert(uiFormat(
             '{count}개 파일은 크기 제한({limit})을 초과하여 제외했습니다.',
@@ -30184,37 +30385,45 @@ function scheduleStepImportCacheWrite(record) {
 
 function resetStepImportWorkerSession(session = state.stepImportWorkerSession) {
     if (!session) return;
+    clearTimeout(session.idleTimer);
     if (state.stepImportWorkerSession === session) state.stepImportWorkerSession = null;
     session.worker.terminate();
+}
+
+// OCCT's WASM heap cannot shrink. Keep it across consecutive files, but
+// release the entire worker after the last queued conversion has finished.
+function scheduleStepWorkerRelease(session) {
+    if (session.pending || state.stepImportWorkerSession !== session) return;
+    clearTimeout(session.idleTimer);
+    session.idleTimer = setTimeout(() => {
+        if (!session.pending && state.stepImportWorkerSession === session) resetStepImportWorkerSession(session);
+    }, 5000);
 }
 
 function getStepImportWorkerSession() {
     if (state.stepImportWorkerSession) return state.stepImportWorkerSession;
 
-    const workerUrl = new URL('./step-import-worker.js?v=20261214-merged-face-colors-1', import.meta.url);
+    const workerUrl = new URL('./step-import-worker.js?v=20261216-assembly-1', import.meta.url);
     const worker = new Worker(workerUrl);
-    const session = { worker };
+    const session = { worker, pending: 0, idleTimer: null };
     state.stepImportWorkerSession = session;
-    worker.addEventListener('error', (event) => {
+    const reset = event => {
         event.preventDefault();
         resetStepImportWorkerSession(session);
-    }, { once: true });
+    };
+    worker.addEventListener('error', reset, { once: true });
+    worker.addEventListener('messageerror', reset, { once: true });
     return session;
 }
 
 function warmStepImportWorker() {
+    if (state.stepImportWorkerSession) return;
     try {
-        getStepImportWorkerSession().worker.postMessage({ type: 'init' });
+        const session = getStepImportWorkerSession();
+        scheduleStepWorkerRelease(session);
+        session.worker.postMessage({ type: 'init' });
     } catch (error) {
         console.warn('STEP worker warm-up failed:', error);
-    }
-}
-
-function scheduleStepImportWorkerWarmup() {
-    if ('requestIdleCallback' in window) {
-        window.requestIdleCallback(warmStepImportWorker, { timeout: 2000 });
-    } else {
-        window.setTimeout(warmStepImportWorker, 750);
     }
 }
 
@@ -30267,6 +30476,7 @@ function createStepMeshFromWorker(meshDefinition, index, placement, performanceM
     }
     if (groupEnd && groupEnd !== indices.length) throw new Error('Incomplete STEP surface color ranges.');
     const mesh = new THREE.Mesh(geometry, materials.length > 1 ? materials : material);
+    mesh.raycast = raycastStepMesh;
     mesh.name = meshDefinition.partName || meshDefinition.name || `STEP Surface ${index + 1}`;
     mesh.userData.importColorRole = placement;
     mesh.userData.cadPartKey = meshDefinition.partId || `cad-mesh-${index}`;
@@ -30294,6 +30504,8 @@ function createStepMeshFromWorker(meshDefinition, index, placement, performanceM
 async function parseStepBufferInWorker(fileBuffer, parameters, engine, fileName, onMesh, onProgress) {
     onProgress?.({ phase: 'engine' });
     const session = getStepImportWorkerSession();
+    clearTimeout(session.idleTimer);
+    session.pending++;
 
     return new Promise((resolve, reject) => {
         const { worker } = session;
@@ -30305,22 +30517,22 @@ async function parseStepBufferInWorker(fileBuffer, parameters, engine, fileName,
             settled = true;
             worker.removeEventListener('message', handleMessage);
             worker.removeEventListener('error', handleError);
+            worker.removeEventListener('messageerror', handleError);
+            session.pending--;
+            scheduleStepWorkerRelease(session);
             callback(value);
         };
 
         const handleMessage = (event) => {
             const payload = event.data || {};
             if (payload.requestId !== requestId) return;
-            if (payload.type === 'mesh') {
+            if (payload.type === 'mesh' || payload.type === 'progress') {
                 try {
-                    onMesh(payload.mesh);
+                    if (payload.type === 'mesh') onMesh(payload.mesh);
+                    else onProgress?.(payload);
                 } catch (error) {
                     finish(reject, error);
                 }
-                return;
-            }
-            if (payload.type === 'progress') {
-                onProgress?.(payload);
                 return;
             }
             if (payload.type === 'done') {
@@ -30336,6 +30548,7 @@ async function parseStepBufferInWorker(fileBuffer, parameters, engine, fileName,
         };
         worker.addEventListener('message', handleMessage);
         worker.addEventListener('error', handleError);
+        worker.addEventListener('messageerror', handleError);
 
         try {
             worker.postMessage({
@@ -30392,7 +30605,8 @@ async function readBundledStepMesh(assetPath, file, fileBuffer, parameters) {
     }
 }
 
-async function parseStepFile(file, placement, qualityKey = 'auto', onProgress = null, { savedEngine = null, onPreview = null } = {}) {
+async function parseStepFile(file, placement, qualityKey = 'auto', onProgress = null,
+    { savedEngine = null, onPreview = null, onOpenStep = null } = {}) {
     const group = new THREE.Group();
     group.name = 'STEP Assembly';
     const importStartedAt = performance.now();
@@ -30424,6 +30638,7 @@ async function parseStepFile(file, placement, qualityKey = 'auto', onProgress = 
             fileBuffer = await file.arrayBuffer();
             sourceReadMs = performance.now() - startedAt;
             onProgress?.(18);
+            return fileBuffer;
         };
         if (!cached?.meshes?.length && !requiresXcaf && !useLargeFileEngine && qualityKey === 'auto' && bundledAsset
             && typeof DecompressionStream === 'function' && window.crypto?.subtle) {
@@ -30441,9 +30656,17 @@ async function parseStepFile(file, placement, qualityKey = 'auto', onProgress = 
             cachedKey = xcafCacheKey;
             cached = await readStepImportCache(cachedKey);
         }
+        // Workspaces label both ordinary and large STEP files as "legacy".
+        // Match the reader that would actually run, keeping XCAF separate.
+        let engine = requiresXcaf || tryXcaf ? 'xcaf' : legacyEngine;
+        let openKey = null;
+        if (onOpenStep && !cacheEnabled && engine === 'large') {
+            openKey = await openStepKey(file, qualityKey, parameters, state.models, readSource);
+            if (openKey) cached = findOpenStep(state.models, openKey);
+        }
         if (cached?.meshes?.length) {
             try {
-                const batchProgressStart = bundled ? 18 : 10;
+                const batchProgressStart = bundled || openKey ? 18 : 10;
                 let batchStartedAt = performance.now();
                 for (let index = 0; index < cached.meshes.length; index += 1) {
                     group.add(createStepMeshFromWorker(cached.meshes[index], index, placement, performanceMode));
@@ -30455,8 +30678,10 @@ async function parseStepFile(file, placement, qualityKey = 'auto', onProgress = 
                 }
                 group.name = cached.rootName || group.name;
                 group.userData.stepImportEngine = cached.engine || cachedEngine;
+                if (openKey) onOpenStep({ key: openKey, meshes: cached.meshes });
                 group.userData.importTimings = {
                     cacheHit: true,
+                    openModel: Boolean(openKey),
                     bundled,
                     totalMs: performance.now() - importStartedAt
                 };
@@ -30464,13 +30689,13 @@ async function parseStepFile(file, placement, qualityKey = 'auto', onProgress = 
             } catch (error) {
                 disposeObjectResources(group);
                 group.clear();
-                if (!bundled) await deleteStepImportCache(cachedKey);
+                if (!bundled && cachedKey) await deleteStepImportCache(cachedKey);
                 console.warn('Discarded invalid STEP cache entry:', error);
             }
         }
 
         if (!fileBuffer) await readSource();
-        const cacheMeshes = cacheEnabled ? [] : null;
+        const cacheMeshes = cacheEnabled || openKey ? [] : null;
         let meshBuildMs = 0;
         const convert = (engine) => parseStepBufferInWorker(
             fileBuffer,
@@ -30513,7 +30738,6 @@ async function parseStepFile(file, placement, qualityKey = 'auto', onProgress = 
                 });
             }
         );
-        let engine = requiresXcaf || tryXcaf ? 'xcaf' : legacyEngine;
         let result;
         try {
             result = await convert(engine);
@@ -30535,6 +30759,7 @@ async function parseStepFile(file, placement, qualityKey = 'auto', onProgress = 
         if (group.children.length === 0) {
             throw new Error('The STEP file contains no triangulated mesh.');
         }
+        if (openKey && actualEngine === 'large') onOpenStep({ key: openKey, meshes: cacheMeshes });
         if (cacheEnabled) {
             scheduleStepImportCacheWrite({
                 key: engine === 'xcaf' ? xcafCacheKey : cacheKey,
@@ -30860,15 +31085,14 @@ function createImportedPartTransformPivot(content, meshes, displayName) {
     pivot.userData.modelPartPivot = true;
     pivot.userData.modelPartOrigin = 'geometry-center';
     content.add(pivot);
-    content.updateMatrixWorld(true);
     pivot.position.copy(content.worldToLocal(originWorld));
-    pivot.updateMatrixWorld(true);
+    // attach updates the new parent and child chain, never its siblings.
     meshes.forEach((mesh) => pivot.attach(mesh));
-    pivot.updateMatrixWorld(true);
     return pivot;
 }
 
 function registerImportedModelParts(model, content, performanceMode = false) {
+    content?.updateWorldMatrix(true, true);
     const meshList = [];
     content?.traverse?.((child) => {
         if (child.isMesh) meshList.push(child);
@@ -30964,17 +31188,16 @@ function findImportedModelPart(partId) {
 
 function setSelectedModelPart(part) {
     if (state.selectedModelPart === part) return;
-    setModelPartHighlight(state.selectedModelPart, false);
     state.selectedModelPart = part || null;
     if (!state.selectionBatch) {
         state.modelSelectionAnchor = null;
         state.modelSelection.clear();
         if (state.selectedModel) state.modelSelection.set(part || state.selectedModel, state.selectedModel);
     }
-    setModelPartHighlight(state.selectedModelPart, true);
+    updateModelSelectionOutlines();
     syncActivePlacementTargetToSelection();
     updateSelectedModelTransformInputs();
-    renderModelTree();
+    refreshModelTreeSelection();
     scrollSelectedModelTreeNodeIntoView();
 }
 
@@ -30990,7 +31213,6 @@ function setModelPartsVisibility(model, parts, visible, recordHistoryChange = tr
     if (!changedParts.length) return;
     const historyBefore = recordHistoryChange && !state.historySuspended ? captureSceneSnapshot() : null;
     changedParts.forEach(part => { part.visible = nextVisible; });
-    if (nextVisible && state.collision.enabled) state.collision.system?.prepare([model]);
     markSceneCollisionDirty(model);
     if (!nextVisible && changedParts.includes(state.selectedModelPart)) preserveModelTreeScroll(() => setSelectedModelPart(null));
     invalidateSimulationSnapCandidates();
@@ -31375,6 +31597,8 @@ async function handle3DImport(options = {}) {
     const persistSource = !options.skipAssetPersistence && !IS_MANUAL_GUIDE_EMBED;
     let workspaceSourceFile = file;
     let stagedSource = null;
+    let openStep = null;
+    const stepImport = extension === 'stp' || extension === 'step';
     const preview = placement === 'scene' && !options.workspaceModelId && !options.transform
         ? (content) => {
             if (!content.parent) state.scene.add(content);
@@ -31401,6 +31625,8 @@ async function handle3DImport(options = {}) {
             reportProgress(5 + Math.round((Number(parserProgress) || 0) * 0.65));
         }, {
             savedEngine: options.savedStepEngine, onPreview: preview,
+            onOpenStep: stepImport && !options.testModel && !options.testModelDimensions && !options.conveyorDimensions
+                ? source => { openStep = source; } : null,
             allowSolidWorksReferencePrompt: options.allowSolidWorksReferencePrompt,
             setWorkspaceSource: persistSource ? source => { workspaceSourceFile = source; } : null
         });
@@ -31419,7 +31645,15 @@ async function handle3DImport(options = {}) {
         const meshCount = prepareImportedObject(content, performanceMode);
         reportProgress(78);
         if (meshCount === 0) throw new Error('The file contains no renderable mesh.');
-        const stepImport = extension === 'stp' || extension === 'step';
+        if (stepImport) {
+            const geometries = await shareStepGeometry(content, state.models);
+            if (openStep) {
+                rememberOpenStep(content, openStep);
+                openStep = null;
+            }
+            await prepareStepSurfaces(state.renderer, geometries, state.highQuality, state.outlineMode,
+                (source, edges) => cacheStepOutline(source, edges));
+        }
         // Catalog identification colors are a fallback, not a replacement for an authored Tool finish.
         const keepToolFinish = options.testModel && placement === 'tcp' && stepImport
             && /(?:^|;)\s*#\d+\s*=\s*(?:COLOUR_RGB|DRAUGHTING_PRE_DEFINED_COLOUR)\s*\(/i.test(await file.text());
@@ -31527,7 +31761,6 @@ async function handle3DImport(options = {}) {
         updateModelRenderComplexity(importedModel);
         reportProgress(85);
 
-        if (state.collision.enabled) state.collision.system?.prepare([importedModel]);
         state.models.push(importedModel);
         reportProgress(90);
         markSceneCollisionDirty();
@@ -31578,7 +31811,7 @@ async function handle3DImport(options = {}) {
         }
 
         reportProgress(100);
-        updateUIStatus();
+        updateUIStatus({ changedModels: options.testModel ? null : [importedModel] });
         if (!options.preserveSelection) {
             selectSceneModel(importedModel);
             updateSelectedViewPivot(false, { preserveView: true });
@@ -31617,7 +31850,11 @@ async function handle3DImport(options = {}) {
             });
         }
         importedModel?.removeFromParent();
-        if (importedModel) disposeObjectResources(importedModel);
+        if (importedModel) {
+            state.models = state.models.filter(model => model !== importedModel);
+            disposeModelOutlines(importedModel);
+            releaseRemovedModelResources([importedModel]);
+        }
         if (historyBefore) applySceneSnapshot(historyBefore);
         const errorDetail = getImportErrorDetail(error, extension);
         if (errorDetail) {
@@ -31716,9 +31953,9 @@ function removeExistingTestModels() {
         disposeCollisionDebugForModel(model);
         disposeModelOutlines(model);
         model.removeFromParent();
-        disposeObjectResources(model);
     });
     state.models = state.models.filter((model) => !testModels.includes(model));
+    releaseRemovedModelResources(testModels);
     markSceneCollisionDirty();
     if (removedSelectedModel) {
         state.selectedModel = null;
@@ -32142,48 +32379,13 @@ function updateScaraTube(robot) {
     const { group, fitting } = connector;
     const [j1, j2] = robot.userData.joints;
     const conduit = tube.userData.conduit;
-    const { sourceEnd, anchor, sourceSpan, cableZ, originalPositions, originalNormals } = conduit;
     const socket = j2.group.position.clone().applyQuaternion(j1.group.quaternion).add(j1.group.position);
-    const dx = socket.x - anchor.x;
-    const dy = socket.y - anchor.y;
-    const span = Math.hypot(dx, dy);
-    const [inletX, inletZ] = fitting.inlet;
-    const targetSpan = span + inletX;
-    if (targetSpan <= 0) return;
+    const yaw = deformScaraConduit(tube.geometry, conduit, fitting.inlet, socket.x, socket.y);
+    if (yaw === undefined) return;
 
     // J2 turns the mounting ring. The swivel tracks the conduit in the BASE frame.
     const armYaw = THREE.MathUtils.degToRad(j1.angle * j1.axis.z + j2.angle * j2.axis.z);
-    group.rotation.z = Math.atan2(dy, dx) - armYaw;
-
-    if (Math.abs(socket.x - conduit.lastX) < 1e-6 && Math.abs(socket.y - conduit.lastY) < 1e-6) return;
-    conduit.lastX = socket.x;
-    conduit.lastY = socket.y;
-    const ux = dx / span;
-    const uy = dy / span;
-    const zOffset = anchor.z - sourceEnd.z;
-    const map = createScaraSpanMapping(sourceSpan, targetSpan, inletZ - cableZ - zOffset);
-    const position = tube.geometry.getAttribute('position');
-    const normal = tube.geometry.getAttribute('normal');
-
-    for (let i = 0; i < originalPositions.length; i += 3) {
-        const { distance, scale, height, slope } = map(originalPositions[i] - sourceEnd.x);
-        const lateral = originalPositions[i + 1] - sourceEnd.y;
-        position.array[i] = anchor.x + ux * distance - uy * lateral;
-        position.array[i + 1] = anchor.y + uy * distance + ux * lateral;
-        position.array[i + 2] = originalPositions[i + 2] + zOffset + height;
-
-        const nz = originalNormals[i + 2];
-        const nu = (originalNormals[i] - slope * nz) / scale;
-        const nv = originalNormals[i + 1];
-        const length = Math.hypot(nu, nv, nz) || 1;
-        normal.array[i] = (ux * nu - uy * nv) / length;
-        normal.array[i + 1] = (uy * nu + ux * nv) / length;
-        normal.array[i + 2] = nz / length;
-    }
-    position.needsUpdate = true;
-    normal.needsUpdate = true;
-    tube.geometry.computeBoundingBox();
-    tube.geometry.computeBoundingSphere();
+    group.rotation.z = yaw - armYaw;
 }
 
 function createDefaultTcpProfile() {
@@ -33431,6 +33633,12 @@ function beginBaseJogGizmoDrag() {
     setBaseJogStatus('');
 }
 
+function solveJogHandleTarget(robot, target) {
+    const precision = { positionTolerance: 0.001, rotationTolerance: JOG_ROTATION_TOLERANCE, chainOnly: true };
+    if (outsideSixAxisReach(robot, target, precision.positionTolerance, precision.rotationTolerance)) return false;
+    return solveRobotIK(robot, target, precision).success;
+}
+
 function applyBaseJogGizmoTarget() {
     if (!state.baseJogGizmoDragging || state.baseJogGizmoApplying) return;
     const robot = state.baseJogGizmoRobot;
@@ -33466,27 +33674,33 @@ function applyBaseJogGizmoTarget() {
             setBaseJogStatus('');
             return;
         }
-        if (getJogTargetRobots().length > 1) {
-            applyJogPoseDelta(robot, desired);
-            return;
-        }
-        const previousAngles = robot.userData.joints.map(joint => joint.angle);
-        const result = solveRobotIK(robot, desired, {
-            positionTolerance: 0.001,
-            rotationTolerance: JOG_ROTATION_TOLERANCE
-        });
-        if (!result.success) {
-            previousAngles.forEach((angle, index) => setJointAngle(robot.userData.joints[index], angle, false));
-            robot.userData.baseJogTarget = previous;
-            robot.updateMatrixWorld(true);
-            setBaseJogStatus('Target is outside the reachable range or joint limits.', 'error');
+        const robots = getJogTargetRobots();
+        // Trial poses are synchronous. Publish the home bits and invalidate
+        // collisions only once, after the complete gesture sample succeeds.
+        if (robots.length > 1) {
+            if (!withCollisionPoseProbe(() => applyJogPoseDelta(robot, desired, { handleDrag: true }))) return;
         } else {
+            const joints = robot.userData.joints;
+            const previousAngles = joints.map(joint => joint.angle);
+            if (!withCollisionPoseProbe(() => solveJogHandleTarget(robot, desired))) {
+                if (joints.some((joint, i) => joint.angle !== previousAngles[i])) {
+                    applyPlanningJointAngles(robot, previousAngles);
+                }
+                setBaseJogStatus('Target is outside the reachable range or joint limits.', 'error');
+                return;
+            }
             robot.userData.baseJogTarget = desired;
             queueCollaborationRobotState(robot);
             setBaseJogStatus('');
             clearJogCollisionLock();
+            syncJointControls(robot);
         }
-        syncJointControls(robot);
+        for (const moved of robots) {
+            markSceneCollisionDirty(moved);
+            syncOlpHomeStatus(moved);
+        }
+        syncWorkOriginOutputStates();
+        requestRender();
     } finally {
         state.baseJogGizmoApplying = false;
         // The visual grip and readout follow only the last accepted command.
@@ -33950,7 +34164,7 @@ function applyBaseJogNumericTarget(event) {
         ));
     }
     if (getJogTargetRobots().length > 1) {
-        applyJogPoseDelta(robot, displayTarget, true);
+        applyJogPoseDelta(robot, displayTarget, { useReadout: true });
         return;
     }
     const target = getBasePoseFromCartesianJog(robot, displayTarget);
@@ -34070,7 +34284,7 @@ function stopBaseJogHold(pointerId = null) {
     commitPendingHistory('Base JOG', 'pendingBaseJogHistory');
 }
 
-function applyJogPoseDelta(referenceRobot, desired, useReadout = false) {
+function applyJogPoseDelta(referenceRobot, desired, { useReadout = false, handleDrag = false } = {}) {
     const robots = getJogTargetRobots();
     if (!robots.includes(referenceRobot)) return false;
     const current = referenceRobot.userData.baseJogTarget || getCurrentTcpPoseBase(referenceRobot);
@@ -34094,11 +34308,11 @@ function applyJogPoseDelta(referenceRobot, desired, useReadout = false) {
             quaternion: orientation.clone().invert().multiply(rotation)
                 .multiply(orientation).multiply(base.quaternion).normalize()
         };
-        const result = solveRobotIK(robot, target, {
+        const solved = handleDrag ? solveJogHandleTarget(robot, target) : solveRobotIK(robot, target, {
             positionTolerance: 0.001,
             rotationTolerance: THREE.MathUtils.degToRad(0.001)
-        });
-        if (!result.success) return false;
+        }).success;
+        if (!solved) return false;
         robot.userData.baseJogTarget = target;
         return true;
     });
@@ -34256,6 +34470,7 @@ function solveRobotIK(robot, target, precision = {}) {
     const joints = robot.userData.joints || [];
     if (robot.userData.manifest?.robotType === 'scara') return solveScaraIK(robot, target, precision);
     const tolerance = {
+        chainOnly: precision.chainOnly,
         position: precision.positionTolerance ?? 0.45,
         rotation: precision.rotationTolerance ?? THREE.MathUtils.degToRad(0.2),
         finalPosition: precision.positionTolerance ?? 0.8,
@@ -34335,6 +34550,7 @@ function solveRobotIK(robot, target, precision = {}) {
             bestAngles = joints.map((joint) => joint.angle);
         }
         if (lastResult.success) {
+            if (tolerance.chainOnly) robot.updateMatrixWorld(true);
             lastResult.usedSingularityEscape = attempt > 0;
             return lastResult;
         }
@@ -34375,7 +34591,9 @@ function solveRobotIKAttempt(robot, target, tolerance) {
     let rotationErrorLength = Infinity;
 
     for (let iteration = 0; iteration < IK_MAX_ITERATIONS; iteration += 1) {
-        robot.updateMatrixWorld(true);
+        // getWorldPosition/Quaternion update the TCP's ancestors. A drag
+        // need not traverse every attached CAD part for each trial angle.
+        if (!tolerance.chainOnly) robot.updateMatrixWorld(true);
         const tcpPosition = tcpFrame.getWorldPosition(new THREE.Vector3());
         const tcpQuaternion = tcpFrame.getWorldQuaternion(new THREE.Quaternion());
         const positionError = targetWorldPosition.clone().sub(tcpPosition);
@@ -38065,6 +38283,7 @@ function removeVisionWorkObject(model) {
     disposeModelOutlines(model);
     model.removeFromParent();
     state.models.splice(state.models.indexOf(model), 1);
+    releaseRemovedModelResources([model]);
     if (selected && isPrimitiveShapeModel(model)) disposePrimitiveDimensionOverlay();
     markSceneCollisionDirty();
     updateUIStatus();
@@ -46135,18 +46354,24 @@ function getWorkspaceMaterialColor(material, mesh) {
     return color?.isColor ? color.getHexString() : null;
 }
 
-function captureWorkspaceMaterialColors(model) {
-    const records = [];
+function captureWorkspaceMaterialColors(model, previous = null) {
+    let records = previous || [];
+    let index = 0;
     model?.traverse?.((object) => {
         if (!object.isMesh || object.userData?.collisionDebugMesh || object.userData?.simulationSnapFaceOverlay || object.userData?.virtualVisionHelper) return;
-        const path = getWorkspaceObjectPath(model, object);
+        const old = previous?.[index];
+        const path = old && getWorkspaceObjectAtPath(model, old.path) === object
+            ? old.path : getWorkspaceObjectPath(model, object);
         if (!path) return;
-        records.push({
-            path,
-            colors: getMeshMaterials(object).map((material) => getWorkspaceMaterialColor(material, object))
-        });
+        const materials = getMeshMaterials(object);
+        if (path !== old?.path || materials.length !== old.colors.length
+            || materials.some((material, i) => getWorkspaceMaterialColor(material, object) !== old.colors[i])) {
+            if (records === previous) records = previous.slice();
+            records[index] = { path, colors: materials.map(material => getWorkspaceMaterialColor(material, object)) };
+        }
+        index++;
     });
-    return records;
+    return records.length === index ? records : records.slice(0, index);
 }
 
 function applyWorkspaceMaterialColors(model, records) {
@@ -46784,11 +47009,12 @@ function clearSceneForWorkspaceRestore() {
     state.models.forEach((model) => {
         disposeCollisionDebugForModel(model);
         disposeModelOutlines(model);
-        if (isPrimitiveShapeModel(model) || isSketchFeatureModel(model) || isCad2dModel(model)) disposeObjectResources(model);
         model.removeFromParent();
     });
     disposePrimitiveDimensionOverlay();
+    const removedModels = state.models;
     state.models = [];
+    releaseRemovedModelResources(removedModels);
     state.jogSelectedRobotIds = null;
     state.modelGroups = [];
     state.modelTreeOrder = {};
@@ -48964,6 +49190,7 @@ async function restoreMotionProjectData(input) {
         model.removeFromParent();
     });
     state.models = state.models.filter((model) => !removedModels.has(model));
+    releaseRemovedModelResources([...removedModels]);
     markSceneCollisionDirty();
     state.motionPrograms.clear();
     state.activeArticulatedModel = null;
@@ -51465,13 +51692,29 @@ function isOutlineMesh(mesh) {
         && !mesh.userData?.excludeFromOutline);
 }
 
+const stepOutlines = new WeakMap();
+
+function cacheStepOutline(source, edges) {
+    if (!stepOutlines.has(source)) {
+        const geometry = new THREE.BufferGeometry();
+        geometry.setAttribute('position', new THREE.BufferAttribute(edges, 3));
+        stepOutlines.set(source, { geometry, users: 0 });
+    }
+    return stepOutlines.get(source);
+}
+
 function disposeModelOutlineLine(line) {
     if (!line) return;
     if (line.parent?.userData?.outlineLine === line) {
         delete line.parent.userData.outlineLine;
     }
     line.removeFromParent();
-    line.geometry?.dispose();
+    const source = line.userData.outlineGeometrySource;
+    const shared = stepOutlines.get(source);
+    if (!shared || shared.geometry !== line.geometry || --shared.users === 0) {
+        line.geometry?.dispose();
+        if (shared?.geometry === line.geometry) stepOutlines.delete(source);
+    }
     const materials = Array.isArray(line.material) ? line.material : [line.material];
     materials.forEach((material) => material?.dispose());
 }
@@ -51577,14 +51820,22 @@ function syncModelOutlines() {
                         index % 3 === 0 ? positions.getX(Math.floor(index / 3))
                             : index % 3 === 1 ? positions.getY(Math.floor(index / 3)) : positions.getZ(Math.floor(index / 3))
                     )) : positions.array;
-                const edgeGeometry = new THREE.BufferGeometry();
-                const edges = model.userData.manifest
-                    ? buildRobotOutlinePositions(packedPositions, mesh.geometry, mesh.userData)
-                    : buildCleanOutlinePositions(packedPositions, mesh.geometry.index?.array, {
-                        thresholdAngle: 40,
-                        minimumAspectRatio: model.userData.sourceExtension === 'stl' ? 0.01 : 0
-                    });
-                edgeGeometry.setAttribute('position', new THREE.BufferAttribute(edges, 3));
+                let edgeGeometry;
+                if (mesh.userData.stepShapeId && !model.userData.manifest) {
+                    const shared = stepOutlines.get(mesh.geometry) || cacheStepOutline(mesh.geometry,
+                        stepOutlinePositions(mesh.geometry, packedPositions));
+                    shared.users++;
+                    edgeGeometry = shared.geometry;
+                } else {
+                    edgeGeometry = new THREE.BufferGeometry();
+                    const edges = model.userData.manifest
+                        ? buildRobotOutlinePositions(packedPositions, mesh.geometry, mesh.userData)
+                        : buildCleanOutlinePositions(packedPositions, mesh.geometry.index?.array, {
+                            thresholdAngle: 40,
+                            minimumAspectRatio: model.userData.sourceExtension === 'stl' ? 0.01 : 0
+                        });
+                    edgeGeometry.setAttribute('position', new THREE.BufferAttribute(edges, 3));
+                }
                 const lineMaterial = new THREE.LineBasicMaterial({
                     color: MODEL_DEFAULT_OUTLINE_COLOR,
                     transparent: true,
@@ -51603,7 +51854,9 @@ function syncModelOutlines() {
                 const line = new THREE.LineSegments(edgeGeometry, lineMaterial);
                 line.name = 'Cartoon Outline';
                 line.renderOrder = 30;
-                line.frustumCulled = false;
+                // Static CAD edges have exact geometry bounds. Animated robot
+                // overlays still follow the renderer's replacement geometry.
+                line.frustumCulled = Boolean(mesh.userData.stepShapeId);
                 line.userData.outlineSource = true;
                 line.userData.outlineGeometrySource = mesh.geometry;
                 mesh.add(line);
@@ -51632,6 +51885,26 @@ function setModelOutlineMode(enabled) {
     syncModelOutlines();
     updateOutlineToggleUi();
     scheduleMotionProjectSave();
+}
+
+// Three.js dispose releases the GPU allocation, leaving the CPU data intact
+// for undo. Never release resources still used by another live instance.
+function releaseRemovedModelResources(removed) {
+    if (!removed.length) return;
+    if (!state.highQuality || state.qualityReleaseTimer !== null) releaseInactiveQuality();
+    const live = { geometries: new Set(), materials: new Set(), textures: new Set() };
+    for (const model of state.models) model.traverse(child => {
+        if (child.geometry) live.geometries.add(child.geometry);
+        if (child.userData.collisionGeometry) live.geometries.add(child.userData.collisionGeometry);
+        if (!child.material) return;
+        for (const material of getMeshMaterials(child)) {
+            if (!material || live.materials.has(material)) continue;
+            live.materials.add(material);
+            for (const value of Object.values(material)) if (value?.isTexture) live.textures.add(value);
+        }
+    });
+    for (const model of removed) disposeObjectResources(model, live);
+    if (!state.collision.enabled) state.collision.system?.clear();
 }
 
 function disposeObjectResources(object, disposed = null) {
@@ -51785,6 +52058,7 @@ function removeRobotForReplacement(robot) {
     robot.removeFromParent();
     const index = state.models.indexOf(robot);
     if (index > -1) state.models.splice(index, 1);
+    releaseRemovedModelResources([robot]);
     if (state.selectedModel === robot) state.selectedModel = null;
     markSceneCollisionDirty();
     return true;
@@ -51844,11 +52118,11 @@ function cleanupScene() {
         }
         disposeCollisionDebugForModel(model);
         disposeModelOutlines(model);
-        if (isPrimitiveShapeModel(model) || isSketchFeatureModel(model)) disposeObjectResources(model);
         model.removeFromParent();
     });
     disposePrimitiveDimensionOverlay();
     state.models = preservedImportedModels;
+    releaseRemovedModelResources(models.filter(model => !model.userData.uploaded));
     markSceneCollisionDirty();
     state.selectedModel = preservedImportedModels.includes(state.selectedModel) ? state.selectedModel : null;
     state.activeArticulatedModel = null;
@@ -51904,9 +52178,6 @@ function deleteSelectedModel({ allowDuringMotion = false } = {}) {
         }
         disposeCollisionDebugForModel(item);
         disposeModelOutlines(item);
-        if (item.userData?.toolAttachmentSource?.mode === 'part-copy') {
-            disposeClipboardTemplateMaterials(item);
-        }
         item.removeFromParent();
         if (isCad2dModel(item)) {
             state.cad2d.documents.delete(item.userData.cadDocumentId);
@@ -51915,11 +52186,11 @@ function deleteSelectedModel({ allowDuringMotion = false } = {}) {
                 state.cad2d.selectedEntityIds.clear();
                 state.cad2d.hoveredEntityId = null;
             }
-            disposeObjectResources(item);
         }
         const index = state.models.indexOf(item);
         if (index > -1) state.models.splice(index, 1);
     });
+    releaseRemovedModelResources([...modelsToDelete]);
     if (isPrimitiveShapeModel(model)) disposePrimitiveDimensionOverlay();
     markSceneCollisionDirty();
 
@@ -52549,7 +52820,7 @@ function installSimulationManualGuide() {
 }
 
 function requiresContinuousRendering() {
-    return state.viewRecording?.active || Boolean(state.viewTransition && state.viewTransition.session?.status !== 'paused')
+    return Boolean(state.viewTransition && state.viewTransition.session?.status !== 'paused')
         || equipmentApp.active(state.ioFunctionMappings)
         || activeConveyorMappings().length > 0
         || conveyorDisplay.pending
@@ -52575,12 +52846,20 @@ function getRenderWindow() {
 }
 
 function requestRender() {
+    scheduleFrame(false);
+}
+
+function scheduleFrame(recordOnly) {
     if (!state.renderer) return;
     const renderWindow = getRenderWindow();
     const previous = state.renderFrameRequest;
-    if (state.renderFramePending && previous?.owner === renderWindow) return;
+    if (state.renderFramePending && previous?.owner === renderWindow) {
+        // Input or motion always upgrades a pending recording tick to a full frame.
+        if (!recordOnly) previous.recordOnly = false;
+        return;
+    }
     if (previous) previous.owner.cancelAnimationFrame(previous.id);
-    const frame = { owner: renderWindow, id: null };
+    const frame = { owner: renderWindow, id: null, recordOnly };
     state.renderFrameRequest = frame;
     state.renderFramePending = true;
     // When the fixed-view panel is detached, the opener can be backgrounded by
@@ -52594,6 +52873,13 @@ function requestRender() {
         if (state.renderFrameRequest !== frame) return;
         state.renderFrameRequest = null;
         const paintTime = frameTimestamp + (renderWindow.performance.timeOrigin - performance.timeOrigin);
+        if (frame.recordOnly && !requiresContinuousRendering()) {
+            // Extend the recording without collision checks, UI updates or a studio render.
+            state.renderFramePending = false;
+            state.viewRecording.sample(paintTime, true);
+            if (state.viewRecording.active) scheduleFrame(true);
+            return;
+        }
         animate(performance.now(), paintTime);
     });
 }
@@ -52609,15 +52895,36 @@ function updateMainPixelRatio() {
     if (state.renderer.getPixelRatio() !== ratio) state.renderer.setPixelRatio(ratio);
 }
 
-function setHighQuality(enabled) {
+function forEachViewRenderer(callback) {
+    callback(state.renderer);
+    state.viewWindow?.cells.forEach(cell => callback(cell.renderer));
+}
+
+function releaseInactiveQuality(keepShapes = false) {
+    clearTimeout(state.qualityReleaseTimer);
+    state.qualityReleaseTimer = null;
+    if (state.highQuality) forEachViewRenderer(renderer => holdStandardBatches(renderer, false));
+    else {
+        if (keepShapes) suspendStudio(state.renderer);
+        else disposeStudio(state.renderer);
+        state.viewWindow?.cells.forEach(cell => disposeStudio(cell.renderer));
+    }
+}
+
+function setHighQuality(enabled, { failed = false } = {}) {
     state.highQuality = enabled;
     updateMainPixelRatio();
     el.btnHighQuality.classList.toggle('active', enabled);
     el.btnHighQuality.setAttribute('aria-pressed', String(enabled));
-    if (!enabled) {
-        disposeStudio(state.renderer);
-        state.viewWindow?.cells.forEach(cell => disposeStudio(cell.renderer));
-    } else {
+    // Comparing finishes should not rebuild the same curves, outlines and STEP
+    // buffers on every click. Only retain the other mode for a short round trip.
+    clearTimeout(state.qualityReleaseTimer);
+    if (failed || !state.models.length) releaseInactiveQuality();
+    else {
+        if (enabled) forEachViewRenderer(renderer => holdStandardBatches(renderer, true));
+        state.qualityReleaseTimer = setTimeout(() => releaseInactiveQuality(true), 10_000);
+    }
+    if (enabled) {
         for (const model of state.models) {
             if (model.userData.manifest) loadStudioParts(model).then(() => requestRender());
         }
@@ -52822,6 +53129,11 @@ function withCaptureBackground(renderer, background, draw) {
 function drawSimulationFrame(renderer, camera, software, background) {
     // undefined keeps the viewer backdrop, null exports an alpha channel.
     const capture = background !== undefined;
+    if (!capture) {
+        for (const { shell } of state.robotWorkspaces.values()) {
+            if (shell?.visible) shell.prepareView?.(renderer, camera);
+        }
+    }
     function draw() {
         if (state.highQuality && !state.sketch.active) {
             try {
@@ -52829,11 +53141,10 @@ function drawSimulationFrame(renderer, camera, software, background) {
                 return;
             } catch (error) {
                 console.warn('Could not render high quality view', error);
-                setHighQuality(false);
+                setHighQuality(false, { failed: true });
             }
         }
-        if (software) renderer.render(state.scene, camera);
-        else renderWithContactAO(renderer, state.scene, camera, state.models);
+        renderWithContactAO(renderer, state.scene, camera, state.models, { software });
     }
     if (capture) withCaptureBackground(renderer, background, draw);
     else draw();
@@ -52904,6 +53215,7 @@ function animate(timestamp = performance.now(), paintTime = timestamp) {
             state.controls.update();
             updateCameraScaledTcpAxes();
             updateCameraScaledWorkObjectAxes();
+            updateRobotWorkspaces();
             updateSimulationSnapMarkerCameraScale();
             updateSimulationSnapCandidateMarkers();
             state.viewRecording?.sample(paintTime);
@@ -52916,6 +53228,7 @@ function animate(timestamp = performance.now(), paintTime = timestamp) {
     if (!draw) requestRender();
     updateZeroPointCurrentMarker();
     if (requiresContinuousRendering()) requestRender();
+    else if (state.viewRecording?.active) scheduleFrame(true);
 }
 
 function onResize() {
@@ -52981,6 +53294,10 @@ function fitCamera() {
     if (state.models.length === 0) return;
     const box = new THREE.Box3();
     state.models.forEach(m => box.expandByObject(m));
+    updateRobotWorkspaces();
+    for (const { shell } of state.robotWorkspaces.values()) {
+        if (shell?.visible) box.expandByObject(shell);
+    }
     fitCameraToBounds(box);
 }
 

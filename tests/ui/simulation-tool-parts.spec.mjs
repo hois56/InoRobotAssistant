@@ -139,7 +139,9 @@ test('한 좌표 노드로 묶인 STEP Tool의 세부 부품과 기존 프로젝
     await page.locator('#input-import-3d').setInputFiles({ name: 'CompoundTool.step', mimeType: 'application/octet-stream', buffer: Buffer.from('mock STEP assembly') });
     await page.locator('#import-placement').selectOption('tcp');
     await page.locator('#btn-confirm-import').click();
-    await page.waitForFunction(() => window.__compoundTool.state.models.some(model => model.userData.uploaded));
+    // The model is visible before its source is available for workspace restore.
+    await page.waitForFunction(() => window.__compoundTool.state.models
+        .some(model => model.userData.uploaded && model.userData.workspaceAssetId));
     const result = await page.evaluate(async () => {
         const a = window.__compoundTool, tool = a.state.models.find(model => model.userData.uploaded);
         const id = a.ensureWorkspaceModelId(tool), parts = a.getImportedModelParts(tool);

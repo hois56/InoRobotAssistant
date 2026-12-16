@@ -1,4 +1,8 @@
 import * as THREE from 'three';
+import { StepOutlineBatches } from './step-outline-batches.mjs?v=20261216-large-2';
+import { allowStepColors, configurePaint, stepPaintKey } from './step-surface-palette.mjs?v=20261216-large-2';
+import { StepSurfaceBatches } from './step-surface-batches.mjs?v=20261216-large-2';
+import { StepRenderPlan } from './step-render-plan.mjs?v=20261216-large-2';
 
 // AO affects lit, opaque model surfaces only. Helpers, logos' original shader
 // hooks, transparency and the renderer's existing tone mapping stay intact.
@@ -22,6 +26,7 @@ function attachMaterial(material) {
     const cacheKey = material.customProgramCacheKey();
     const hook = function (shader, renderer) {
         previous.call(this, shader, renderer);
+        configurePaint(material, shader);
         Object.assign(shader.uniforms, uniforms);
         shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>
 uniform sampler2D contactAoMap;
@@ -47,7 +52,7 @@ if (contactAoEnabled > 0.5) {
 #include <opaque_fragment>`);
     };
     material.onBeforeCompile = hook;
-    material.customProgramCacheKey = () => `${cacheKey}|contact-ao-v1`;
+    material.customProgramCacheKey = () => `${cacheKey}|contact-ao-v1${stepPaintKey(material)}`;
     hooks.set(material, { hook, previous });
     material.needsUpdate = true;
 }
@@ -160,7 +165,7 @@ void main() {
         this.passCamera = new THREE.Camera();
     }
 
-    prepare(scene, camera, models, ground) {
+    prepare(scene, camera, ground, hidden, collect) {
         const { renderer } = this;
         if (!this.depthCamera || this.depthCamera.type !== camera.type) this.depthCamera = camera.clone(false);
         else this.depthCamera.copy(camera, false);
@@ -178,20 +183,12 @@ void main() {
         if (this.normal.width !== width || this.normal.height !== height) {
             for (const target of [this.normal, this.raw, this.blurred]) target.setSize(width, height);
         }
-        const meshes = new Set();
-        for (const root of models) root.traverse(object => {
-            if (!object.isMesh) return;
-            const materials = Array.isArray(object.material) ? object.material : [object.material];
-            if (!materials.length || !materials.every(isOpaqueLitMaterial)) return;
-            meshes.add(object);
-            materials.forEach(attachMaterial);
-        });
+        const meshes = collect(this.depthCamera);
         if (!meshes.size) return false;
         if (ground?.visible && camera.position.z > ground.position.z) {
             meshes.add(ground);
             attachMaterial(ground.material);
         }
-        const hidden = [];
         const original = {
             target: renderer.getRenderTarget(), clear: renderer.getClearColor(new THREE.Color()),
             alpha: renderer.getClearAlpha(), autoClear: renderer.autoClear,
@@ -243,15 +240,114 @@ void main() {
     }
 }
 
-export function renderWithContactAO(renderer, scene, camera, models, ground = null) {
-    uniforms.contactAoEnabled.value = 0;
-    if (models.length && (renderer.capabilities.isWebGL2 || renderer.extensions.has('WEBGL_depth_texture'))) {
-        let pipeline = pipelines.get(renderer);
-        if (!pipeline) { pipeline = new ContactAmbientOcclusion(renderer); pipelines.set(renderer, pipeline); }
-        uniforms.contactAoEnabled.value = pipeline.prepare(scene, camera, models, ground) ? 1 : 0;
+// Non-studio and CPU-rendered views also benefit from fewer CAD draws.
+// Keep contact lighting optional. A software view never allocates AO targets.
+class ModelPass {
+    constructor(renderer, software) {
+        this.outlines = new StepOutlineBatches();
+        this.surfaces = new StepSurfaceBatches(!software && allowStepColors(renderer));
+        this.steps = new StepRenderPlan();
+        this.canvas = renderer.domElement;
+        this.onLost = () => disposeContactAO(renderer);
+        this.canvas.addEventListener('webglcontextlost', this.onLost);
     }
-    try { renderer.render(scene, camera); }
-    finally { uniforms.contactAoEnabled.value = 0; }
+
+    collect(renderer, scene, camera, models, depthCamera, contact, beforePasses) {
+        const meshes = new Set(), parts = [], materials = new Set();
+        const combine = !beforePasses && renderer.sortObjects && !scene.overrideMaterial
+            && !camera.isArrayCamera && camera.layers.isEnabled(0)
+            && models.some(root => ['step', 'stp'].includes(root.userData.sourceExtension));
+        if (combine && scene.matrixWorldAutoUpdate) this.steps.updateWorld(scene);
+        for (const root of models) {
+            const job = combine && this.steps.begin(root, null, camera, parts);
+            if (job === true) {
+                for (const mesh of this.steps.items.get(root).display) meshes.add(mesh);
+                continue;
+            }
+            root.traverseVisible(object => {
+                if (!object.isMesh || meshes.has(object)) return;
+                const source = object.material;
+                const list = Array.isArray(source) ? source : [source];
+                if (!list.length || !list.every(isOpaqueLitMaterial)) return;
+                if (combine && object.userData.stepShapeId && !list.some(m => m.isMeshPhysicalMaterial)) {
+                    for (const m of list) {
+                        if (materials.has(m)) this.surfaces.shared.add(m);
+                        materials.add(m);
+                        if (!this.surfaces.plain.has(m)) this.surfaces.register(m, materialShaderBeforeAO(m));
+                    }
+                    parts.push([object]);
+                }
+                if (contact) list.forEach(attachMaterial);
+                meshes.add(object);
+            });
+            this.steps.end(job, null, parts);
+        }
+        beforePasses?.(depthCamera);
+        if (parts.length) {
+            this.surfaces.apply(parts, camera, depthCamera);
+            this.steps.capture(null, parts, this.surfaces);
+        }
+        return meshes;
+    }
+
+    clearStandardBatches() {
+        this.holdStandard = false;
+        this.steps.finish(false);
+        this.surfaces.finish(true);
+    }
+
+    dispose() {
+        this.contact?.dispose();
+        this.canvas.removeEventListener('webglcontextlost', this.onLost);
+        this.outlines.dispose();
+        this.clearStandardBatches();
+    }
+}
+
+// The AO targets and outline batches are shared by both modes. Only the
+// standard STEP pass is idle while Studio supplies its own plan and surfaces.
+export function holdStandardBatches(renderer, hold) {
+    const pipeline = pipelines.get(renderer);
+    if (!pipeline) return;
+    if (hold) pipeline.holdStandard = true;
+    else pipeline.clearStandardBatches();
+}
+
+export function renderWithContactAO(renderer, scene, camera, models,
+    { ground = null, beforePasses, studioPlan, software = false } = {}) {
+    uniforms.contactAoEnabled.value = 0;
+    const hidden = [];
+    let pipeline = pipelines.get(renderer);
+    let complete = false;
+    try {
+        if (models.length) {
+            if (!pipeline) {
+                pipeline = new ModelPass(renderer, software);
+                pipelines.set(renderer, pipeline);
+            }
+            if (!software && (renderer.capabilities.isWebGL2 || renderer.extensions.has('WEBGL_depth_texture'))) {
+                pipeline.contact ??= new ContactAmbientOcclusion(renderer);
+                const collect = depth => pipeline.collect(renderer, scene, camera, models, depth, true, beforePasses);
+                if (pipeline.contact.prepare(scene, camera, ground, hidden, collect)) uniforms.contactAoEnabled.value = 1;
+            } else {
+                if (beforePasses) beforePasses(camera);
+                else pipeline.collect(renderer, scene, camera, models, camera, false);
+                scene.traverseVisible(o => { if (o.renderOrder === 30) hidden.push(o); });
+            }
+        }
+        if (pipeline) pipeline.outlines.render(renderer, scene, camera, hidden, studioPlan || pipeline.steps);
+        else renderer.render(scene, camera);
+        complete = true;
+    } finally {
+        uniforms.contactAoEnabled.value = 0;
+        // A studio pass has not touched the standard meshes. Leave the last
+        // validated plan alone until a standard frame can check it for edits.
+        if (pipeline && (!beforePasses || !complete || !pipeline.holdStandard)) {
+            pipeline.holdStandard = false;
+            pipeline.steps.finish(complete);
+            pipeline.surfaces.finish();
+        }
+    }
 }
 
 export function disposeContactAO(renderer) {

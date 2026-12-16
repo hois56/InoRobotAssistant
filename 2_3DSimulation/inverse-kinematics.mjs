@@ -1,5 +1,27 @@
 import { engine, numbers } from './wasm/engine.mjs';
 
+// A six-axis wrist pivots at J5. Its distance from J2 cannot exceed the
+// combined link lengths, regardless of the IK seed or wrist configuration.
+export function outsideSixAxisReach(robot, target, positionTolerance, rotationTolerance) {
+    const { manifest, joints, flangeFrame, tcpFrame } = robot.userData;
+    if (manifest?.robotType !== 'six-axis' || joints?.length !== 6 || !flangeFrame || !tcpFrame) return false;
+    // The J5-to-J6 displacement lies on J6's rotation axis. Express it in
+    // flange coordinates before adding the active tool, then undo the whole
+    // offset at the requested orientation (not the current one).
+    const flangeRotation = target.quaternion.clone().multiply(tcpFrame.quaternion.clone().invert()).normalize();
+    const offset = joints[5].basePosition.clone().add(flangeFrame.position)
+        .applyQuaternion(flangeFrame.quaternion.clone().invert()).add(tcpFrame.position);
+    const margin = positionTolerance + offset.length() * rotationTolerance + 1e-8;
+    const wrist = target.position.clone().sub(offset.applyQuaternion(flangeRotation));
+    // J2 sweeps a circle around J1. Use the actual pivots, including the
+    // model-specific wrist height, and keep borderline targets for normal IK.
+    const shoulder = joints[1].basePosition;
+    const radial = Math.hypot(wrist.x, wrist.y) - Math.hypot(shoulder.x, shoulder.y);
+    const upper = joints[2].basePosition.length();
+    const forearm = joints[3].basePosition.clone().add(joints[4].basePosition).length();
+    return Math.hypot(radial, wrist.z - shoulder.z) > upper + forearm + margin;
+}
+
 const scaraErrors = [
     '', 'XY target radius is not finite', 'XY target is outside the SCARA arm reach',
     'target orientation contains unsupported tilt', 'Z target is below the SCARA lower limit',

@@ -57,9 +57,10 @@ test('CAD 매니페스트의 모델과 파일이 실제로 존재한다', () => 
   for (const [modelId, entry] of Object.entries(manifest)) {
     assert.ok(productIds.has(modelId), `매니페스트에 없는 모델: ${modelId}`);
     assert.equal(typeof entry.threeD, 'string', `${modelId}의 3D CAD 경로가 없습니다.`);
+    assert.ok(entry.threeD.startsWith('/6_Document/Robot_CAD/'), entry.threeD);
     assert.ok(!entry.threeD.split(/[\\/]/).includes('..'), `${modelId}의 경로가 저장소 밖을 가리킵니다.`);
     assert.ok(
-      fs.existsSync(path.join(repoRoot, '1_RobotModelSelect', entry.threeD)),
+      fs.existsSync(path.join(repoRoot, entry.threeD)),
       `${modelId}의 CAD 파일을 찾을 수 없습니다: ${entry.threeD}`
     );
   }
@@ -156,9 +157,12 @@ test('디버깅 도구 카드는 최신 Windows x64 실행 파일을 ZIP으로 �
       entries.set(name, record);
       record += 46 + nameLength + zip.readUInt16LE(record + 30) + zip.readUInt16LE(record + 32);
     }
-    const exeRecord = entries.get(path.basename(file, '.zip') + '.exe');
-    assert.notEqual(exeRecord, undefined, href);
-    if (key === 'trace') assert.ok(entries.has('IMC100API.dll'), href);
+    const base = path.basename(file, '.zip');
+    const folders = ['', `${base}/`].filter(folder => entries.has(`${folder}${base}.exe`));
+    assert.equal(folders.length, 1, `${href}에서 ${base}.exe가 정확히 한 곳에 있어야 합니다.`);
+    const [folder] = folders;
+    const exeRecord = entries.get(`${folder}${base}.exe`);
+    if (key === 'trace') assert.ok(entries.has(`${folder}IMC100API.dll`), href);
     const local = zip.readUInt32LE(exeRecord + 42);
     assert.equal(zip.readUInt32LE(local), 0x04034b50, href);
     const dataOffset = local + 30 + zip.readUInt16LE(local + 26) + zip.readUInt16LE(local + 28);

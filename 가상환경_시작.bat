@@ -32,7 +32,7 @@ if not defined INOROBOT_VIRTUAL_BUS_TOKEN (
 set "INOROBOT_EXIT_WHEN_PAGES_CLOSED=1"
 set "COLLAB_PID="
 for /f "delims=" %%P in ('powershell -NoProfile -Command "(Start-Process -FilePath node -ArgumentList 'tools\collaboration-server.cjs','8787' -WindowStyle Hidden -PassThru).Id"') do set "COLLAB_PID=%%P"
-start "" "http://127.0.0.1:8765/2_3DSimulation/"
+start "" "http://127.0.0.1:8765/"
 node tools\serve-local.cjs 8765
 set "SERVER_EXIT=%ERRORLEVEL%"
 

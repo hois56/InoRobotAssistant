@@ -804,7 +804,7 @@ assert.ok(
     importedModelAssetSource.includes('if (options.workspaceAssetId) importedModel.userData.workspaceAssetId = options.workspaceAssetId;')
         && importedModelAssetSource.includes('let assetPersistenceFailed = false;')
         && importedModelAssetSource.includes('assetPersistenceFailed = true;')
-        && /updateUIStatus\(\);[\s\S]*?if \(assetPersistenceFailed\) \{[\s\S]*?원본 파일을 작업 복구 저장소에 저장하지 못했습니다/.test(importedModelAssetSource),
+        && /if \(assetId\) importedModel\.userData\.workspaceAssetId = assetId;[\s\S]*?updateUIStatus\(\{ changedModels: options\.testModel \? null : \[importedModel\] \}\);[\s\S]*?if \(assetPersistenceFailed\) \{[\s\S]*?원본 파일을 작업 복구 저장소에 저장하지 못했습니다/.test(importedModelAssetSource),
     'A model may finish importing only after retaining its asset reference, and a source-save failure must remain the final visible status.'
 );
 assert.ok(

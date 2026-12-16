@@ -93,7 +93,7 @@
     </script>
     <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/Language/runtime/i18n.css?v=20261121-header-font">
-    <script src="/Language/runtime/locales-data.js?v=74aff65ac3e3" defer></script>
+    <script src="/Language/runtime/locales-data.js?v=d9e0b1dce860" defer></script>
     <script src="/Language/runtime/i18n.js?v=1326063f01c2" defer></script>
     <script src="/Language/runtime/icon-fallback.js" defer></script>
 <script src="/analytics-config.js"></script>
@@ -114,6 +114,7 @@
     <link rel="stylesheet" href="/shared/astryx-theme.css?v=20261120-headings">
     <link rel="stylesheet" href="/shared/brand-colors.css?v=20261120-blue">
     <link rel="stylesheet" href="/shared/tool-colors.css?v=20261120-blue">
+    <link rel="stylesheet" href="./wrist-chart.css?v=20261215-5">
 </head>
 <body data-design-page="tool">
 <div class="ambient-glow"></div>
@@ -136,8 +137,9 @@
   <div class="card" id="robot-card">
     <h2>로봇 모델 선택</h2>
     <div class="row"><label>모델</label><select id="robot"></select><span></span></div>
-    <div class="row" id="j5off-row"><label><span class="label-with-info">J5 → 끝단 플랜지 거리 <span class="info-wrap"><span class="info-icon">i</span><span class="info-tip"><img src="j5_flange_ref.png" alt="J5 to flange"><p>J5 회전축 중심에서 끝단 플랜지(User Interface Flange)까지의 거리. 도면의 빨간 박스 구간(예: 78mm)에 해당하며, 모델별로 기본값이 자동 입력됩니다.</p></span></span></span></label><input type="number" id="j5off" value="325" step="1"><span class="unit">mm</span></div>
+    <div class="row" id="j5off-row"><label><span class="label-with-info">J5 → 끝단 플랜지 거리 <span class="info-wrap"><span class="info-icon">i</span><span class="info-tip"><img src="j5_flange_ref.png" alt="J5 to flange"><p>J5 회전축 중심에서 끝단 플랜지(User Interface Flange)까지의 거리. 도면의 빨간 박스 구간(예: 78mm)에 해당하며, 모델별로 기본값이 자동 입력됩니다.</p></span></span></span></label><input type="number" id="j5off" value="123" step="0.1"><span class="unit">mm</span></div>
     <div id="spec" class="hint"></div>
+    <button id="wrist-manual-button" type="button" class="wrist-link" hidden>매뉴얼 부하 곡선 보기</button>
   </div>
 
   <div class="tabs">
@@ -327,8 +329,9 @@
       <h2>CAD 계산 결과로 로봇 선정</h2>
       <p class="cad-robot-description">CAD 계산 결과를 선택한 로봇의 허용값과 비교합니다.</p>
       <div class="row"><label for="cad-robot">모델</label><select id="cad-robot" aria-label="로봇 모델 선택"></select><span></span></div>
-      <div class="row" id="cad-j5off-row"><label for="cad-j5off">J5 → 끝단 플랜지 거리</label><input type="number" id="cad-j5off" step="1"><span class="unit">mm</span></div>
+      <div class="row" id="cad-j5off-row"><label for="cad-j5off">J5 → 끝단 플랜지 거리</label><input type="number" id="cad-j5off" step="0.1"><span class="unit">mm</span></div>
       <div id="cad-robot-spec" class="hint"></div>
+      <button id="cad-wrist-manual-button" type="button" class="wrist-link" hidden>매뉴얼 부하 곡선 보기</button>
       <button id="cad-robot-calculate" class="btn cad-robot-calculate" type="button" disabled>로봇 적합성 판정</button>
 
       <div id="cad-robot-result" class="cad-robot-result" hidden>
@@ -340,8 +343,9 @@
           <tbody id="cad-robot-table"></tbody>
         </table>
         </div>
-        <div id="cad-robot-overall" class="overall"></div>
+        <div id="cad-robot-overall" class="overall" aria-live="polite" role="status"></div>
       </div>
+      <section id="cad-wrist-chart" class="wrist-chart" data-i18n-skip hidden></section>
     </div>
   </div>
 
@@ -358,11 +362,23 @@
     </div>
     <div id="overall" class="overall" aria-live="polite" role="status"></div>
   </div>
+  <section id="wrist-chart" class="card wrist-chart" data-i18n-skip hidden></section>
 </div>
 
-    <script src="/shared/site-engine.js"></script>
+<dialog id="wrist-manual" aria-labelledby="wrist-manual-title">
+  <form method="dialog" class="wrist-header">
+    <h2 id="wrist-manual-title"></h2>
+    <button class="btn" autofocus>닫기</button>
+  </form>
+  <img alt="">
+  <a class="wrist-link" target="_blank" rel="noopener">매뉴얼 원문 열기</a>
+</dialog>
+
+<script src="/shared/site-engine.js"></script>
+<script src="./wrist-load.js?v=20261215-4"></script>
+<script src="./wrist-chart.js?v=20261215-6"></script>
 <script>
-const ROBOTS=[{type:"cobot",name:"R4",load:4,t5:8.86,t6:4.9,i5:.20,i6:.067,j5:70},{type:"cobot",name:"R4H",load:4,t5:8.86,t6:4.9,i5:.20,i6:.067,j5:75},{type:"cobot",name:"R7H",load:7,t5:16.9,t6:9.4,i5:.49,i6:.150,j5:78},{type:"cobot",name:"R10-110",load:10,t5:18.59,t6:9.8,i5:.60,i6:.200,j5:80},{type:"cobot",name:"R10-140",load:10,t5:22.0,t6:9.8,i5:.63,i6:.200,j5:107.7},{type:"cobot",name:"R10H",load:10,t5:18.59,t6:9.8,i5:.60,i6:.200,j5:78},{type:"cobot",name:"R11",load:11,t5:20.45,t6:10.8,i5:.60,i6:.200,j5:80},{type:"cobot",name:"R15H",load:15,t5:26.5,t6:12.0,i5:.90,i6:.300,j5:86},{type:"cobot",name:"R16",load:16,t5:25.0,t6:12.0,i5:.78,i6:.300,j5:123},{type:"cobot",name:"R20H",load:20,t5:35.0,t6:20.0,i5:1.0,i6:.400,j5:86},{type:"cobot",name:"R25",load:25,t5:50.0,t6:30.0,i5:2.20,i6:1.500,j5:123},{type:"scara",name:"S4",load:4,rated:2,i4r:.005,i4:.05},{type:"scara",name:"S7",load:7,rated:3,i4r:.01,i4:.12},{type:"scara",name:"S10",load:10,rated:5,i4r:.02,i4:.30},{type:"scara",name:"S25",load:25,rated:10,i4r:.5,i4:1.2},{type:"scara",name:"S35",load:35,rated:20,i4r:.6,i4:1.2},{type:"scara",name:"S60",load:60,rated:30,i4r:1.2,i4:2.45},{type:"scara",name:"TS4",load:4,rated:2,i4r:.005,i4:.01},{type:"scara",name:"TS5",load:5,rated:2,i4r:.05,i4:.12}];
+const ROBOTS = ToolWrist.models;
 window.ToolSelectorRobotModels=ROBOTS;
 const uiText=value=>window.InoRobotI18n?window.InoRobotI18n.translate(String(value)):String(value);
 const LOCALIZED_HELP_IMAGES={
@@ -377,7 +393,7 @@ function refreshLocalizedHelpImages(locale){
     if(nextSource&&image.getAttribute('src')!==nextSource)image.setAttribute('src',nextSource);
   });
 }
-document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));t.classList.add('active');const m=t.dataset.mode;document.getElementById('mode-direct').classList.toggle('hide',m!=='direct');document.getElementById('mode-calc').classList.toggle('hide',m!=='calc');document.getElementById('mode-shape').classList.toggle('hide',m!=='shape');document.getElementById('mode-cad').classList.toggle('hide',m!=='cad');document.getElementById('robot-card').classList.toggle('hide',m==='shape'||m==='cad');document.getElementById('main-calculate').classList.toggle('hide',m==='cad');document.getElementById('result').classList.add('hide');if(m==='cad')window.ToolModeD?.activate();});
+document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));t.classList.add('active');const m=t.dataset.mode;document.getElementById('mode-direct').classList.toggle('hide',m!=='direct');document.getElementById('mode-calc').classList.toggle('hide',m!=='calc');document.getElementById('mode-shape').classList.toggle('hide',m!=='shape');document.getElementById('mode-cad').classList.toggle('hide',m!=='cad');document.getElementById('robot-card').classList.toggle('hide',m==='shape'||m==='cad');document.getElementById('main-calculate').classList.toggle('hide',m==='cad');invalidateResult();if(m==='cad')window.ToolModeD?.activate();});
 if (new URL(location.href).searchParams.get('mode') === 'cad') {
     document.addEventListener('DOMContentLoaded', () => document.querySelector('.tab[data-mode="cad"]')?.click(), {once:true});
 }
@@ -387,8 +403,42 @@ const gScara=document.createElement('optgroup');gScara.label='SCARA';
 ROBOTS.forEach((r,i)=>{const o=document.createElement('option');o.value=i;o.textContent=r.name;(r.type==='scara'?gScara:gCobot).appendChild(o);});
 sel.appendChild(gCobot);sel.appendChild(gScara);
 sel.value=ROBOTS.findIndex(r=>r.name==='R25');
-sel.onchange=()=>showSpec();
-function showSpec(preserveOffset=false){const r=ROBOTS[sel.value];const isScara=r.type==='scara';document.body.classList.toggle('scara',isScara);document.getElementById('j5off-row').classList.toggle('is-disabled',isScara);document.getElementById('j5off').disabled=isScara;document.getElementById('d_izz_label').textContent=uiText(isScara?'부하 무게중심 기준 J4 관성모멘트':'부하 무게중심 기준 관성모멘트 Izz');if(!isScara){if(!preserveOffset)document.getElementById('j5off').value=r.j5;document.getElementById('spec').innerHTML=`${uiText('허용 질량')} ${r.load} kg · ${uiText('J5 허용 토크')} ${r.t5} N·m · ${uiText('J6 허용 토크')} ${r.t6} N·m · ${uiText('J5 허용 관성모멘트')} ${r.i5} kgm² · ${uiText('J6 허용 관성모멘트')} ${r.i6} kgm²`;}else{document.getElementById('spec').innerHTML=`${uiText('형식 SCARA')} · ${uiText('정격 부하')} ${r.rated} kg · ${uiText('최대 부하')} ${r.load} kg · ${uiText('J4 정격 관성모멘트')} ${r.i4r} kgm² · ${uiText('J4 허용 관성모멘트')} ${r.i4} kgm²`;}}
+const resultView = {
+  summary: document.getElementById('summary'),
+  table: document.getElementById('restable'),
+  overall: document.getElementById('overall'),
+  chart: document.getElementById('wrist-chart')
+};
+function invalidateResult() {
+  document.getElementById('result').classList.add('hide');
+  updateToolOutput({ preview: true });
+}
+for (const area of document.querySelectorAll('#robot-card, #mode-direct, #mode-calc, #mode-shape')) {
+  area.addEventListener('input', event => {
+    if (event.target !== sel) invalidateResult();
+  });
+  area.addEventListener('click', event => {
+    if (event.target.closest('.delbtn, .btn.sec')) invalidateResult();
+  });
+}
+sel.onchange = () => { showSpec(); invalidateResult(); };
+function robotSpecText(r) {
+  return r.type === 'scara'
+    ? `${uiText('형식 SCARA')} · ${uiText('정격 부하')} ${r.rated} kg · ${uiText('최대 부하')} ${r.load} kg · ${uiText('J4 정격 관성모멘트')} ${r.i4r} kgm² · ${uiText('J4 허용 관성모멘트')} ${r.i4} kgm²`
+    : `${uiText('허용 질량')} ${r.load} kg · ${uiText('J5 허용 토크')} ${r.t5} N·m · ${uiText('J6 허용 토크')} ${r.t6} N·m · ${uiText('J5 허용 관성모멘트')} ${r.i5} kgm² · ${uiText('J6 허용 관성모멘트')} ${r.i6} kgm²`;
+}
+function showSpec(preserveOffset = false) {
+  const robot = ROBOTS[sel.value];
+  const scara = robot.type === 'scara';
+  const offset = document.getElementById('j5off');
+  setWristManualButton(document.getElementById('wrist-manual-button'), robot);
+  document.body.classList.toggle('scara', scara);
+  document.getElementById('j5off-row').classList.toggle('is-disabled', scara);
+  offset.disabled = scara;
+  if (!scara && !preserveOffset) offset.value = robot.j5;
+  document.getElementById('d_izz_label').textContent = uiText(scara ? '부하 무게중심 기준 J4 관성모멘트' : '부하 무게중심 기준 관성모멘트 Izz');
+  document.getElementById('spec').textContent = robotSpecText(robot);
+}
 showSpec();
 const MATERIALS={al:{name:"알루미늄 합금",rho:2.7},steel:{name:"강철",rho:7.87},sus:{name:"스테인리스",rho:7.93},brass:{name:"황동",rho:8.5}};
 const DEF_BLOCKS=[{mat:"al",x:0,y:0,z:0,cx:0,cy:0,cz:0}];
@@ -399,7 +449,7 @@ renderBlocks();
 function readBlocks(){document.querySelectorAll('#blocks input, #blocks select, #coms input').forEach(inp=>{const v=inp.tagName==='SELECT'?inp.value:(parseFloat(inp.value)||0);DEF_BLOCKS[inp.dataset.i][inp.dataset.k]=v;});}
 function fromBlocks() {
   readBlocks();
-  return InoSite.blockAssembly(DEF_BLOCKS, MATERIALS);
+  return ToolWrist.blockLoad(DEF_BLOCKS, MATERIALS);
 }
 const SBLOCKS=[{m:0,x:0,y:0,z:0}];
 function renderSBlocks(){const c=document.getElementById('sblocks');c.innerHTML='';SBLOCKS.forEach((bl,i)=>{c.innerHTML+=`<div class="grid3" style="grid-template-columns:60px 1fr 1fr 1fr 1fr 40px"><span style="text-align:center;color:var(--tool-muted)">#${i+1}</span><input type="number" data-sk="m" data-si="${i}" value="${bl.m}" step="0.01"><input type="number" data-sk="x" data-si="${i}" value="${bl.x}" step="1"><input type="number" data-sk="y" data-si="${i}" value="${bl.y}" step="1"><input type="number" data-sk="z" data-si="${i}" value="${bl.z}" step="1"><button class="delbtn" onclick="delSBlock(${i})">×</button></div>`;});}
@@ -427,7 +477,7 @@ function renderToolLimits(table, rows, translateLabel = value => value) {
     const margin = marginsAndVerdicts[i * 2];
     const verdict = marginsAndVerdicts[i * 2 + 1];
     const cells = rendered[i].cells;
-    const values = [translateLabel(label), `${value.toFixed(3)} ${unit}`, `${limit.toFixed(2)} ${unit}`,
+    const values = [translateLabel(label), `${value.toFixed(3)} ${unit}`, `${limit.toFixed(unit === 'kgm²' ? 3 : 2)} ${unit}`,
       `${margin.toFixed(1)}%`, statuses[verdict]];
     values.forEach((text, j) => {
       if (cells[j].textContent !== text) cells[j].textContent = text;
@@ -437,77 +487,115 @@ function renderToolLimits(table, rows, translateLabel = value => value) {
   if (table.firstElementChild !== rendered[0]) table.replaceChildren(...rendered);
   return worst;
 }
-function calculate(){const mode=document.querySelector('.tab.active').dataset.mode;if(mode==='shape'){readSBlocks();const tbody=document.getElementById('restable');let html=`<tr><th style="text-align:left">${uiText('블록')}</th><th>${uiText('무게(kg)')}</th><th>Ixx</th><th>Iyy</th><th>Izz</th></tr>`;const values=InoSite.shapeInertias(SBLOCKS);
+const read = id => document.getElementById(id).valueAsNumber;
+function toolInputError(mode, robot) {
+  const coordinateError = () => uiText('무게중심 좌표에 숫자를 입력하세요.');
+  if (mode === 'direct') {
+    if (!(read('d_m') > 0)) return uiText('부하 질량은 0보다 커야 합니다.');
+    for (const axis of ['Lx', 'Ly', 'Lz']) {
+      if (!Number.isFinite(read('d_' + axis.toLowerCase()))) return axis + ' · ' + coordinateError();
+    }
+    const axes = robot.type === 'scara' ? ['Izz'] : ['Ixx', 'Iyy', 'Izz'];
+    for (const axis of axes) {
+      if (!(read('d_' + axis.toLowerCase()) >= 0)) return axis + ' · ' + uiText('관성모멘트는 0 이상이어야 합니다.');
+    }
+  }
+  if (robot && robot.type !== 'scara' && !(read('j5off') > 0)) return uiText('J5 거리는 0보다 커야 합니다.');
+  if (mode === 'calc' || mode === 'shape') {
+    const selector = mode === 'calc' ? '#blocks input, #coms input' : '#sblocks input';
+    for (const input of document.querySelectorAll(selector)) {
+      const key = input.dataset.k ?? input.dataset.sk;
+      const value = input.valueAsNumber;
+      const block = '#' + (Number(input.dataset.i ?? input.dataset.si) + 1) + ' · ';
+      if (key.startsWith('c')) {
+        if (!Number.isFinite(value)) return block + 'D' + key[1] + ' · ' + coordinateError();
+      } else if (!(value > 0)) {
+        return block + (key === 'm' ? uiText('블록 질량은 0보다 커야 합니다.')
+          : key.toUpperCase() + ' · ' + uiText('블록 치수는 0보다 커야 합니다.'));
+      }
+    }
+  }
+  return '';
+}
+
+function renderShapeResult() {
+  readSBlocks();const tbody=document.getElementById('restable');let html=`<tr><th style="text-align:left">${uiText('블록')}</th><th>${uiText('무게(kg)')}</th><th>Ixx</th><th>Iyy</th><th>Izz</th></tr>`;const values=InoSite.shapeInertias(SBLOCKS);
 const [totM,totIxx,totIyy,totIzz]=values.subarray(-4);
-SBLOCKS.forEach((b,i)=>{const [,Ixx,Iyy,Izz]=values.subarray(i*4,i*4+4);html+=`<tr><td>#${i+1}</td><td>${b.m.toFixed(3)}</td><td>${Ixx.toFixed(3)}</td><td>${Iyy.toFixed(3)}</td><td>${Izz.toFixed(3)}</td></tr>`;});html+=`<tr style="background:rgba(37,99,235,.1);font-weight:700"><td>${uiText('합계')}</td><td>${totM.toFixed(3)}</td><td>${totIxx.toFixed(3)}</td><td>${totIyy.toFixed(3)}</td><td>${totIzz.toFixed(3)}</td></tr>`;tbody.innerHTML=html;document.getElementById('reshead').classList.add('hide');document.getElementById('summary').innerHTML=`<div>${uiText('블록 수')}<b>${SBLOCKS.length} ${uiText('개')}</b></div><div>${uiText('총 질량')}<b>${totM.toFixed(3)} kg</b></div><div>${uiText('기준')}<b>${uiText('자체 무게중심')}</b></div>`;const ov=document.getElementById('overall');ov.className='overall ok';ov.textContent=`✅ ${uiText('블록 별 관성모멘트 산출 완료')}`;document.getElementById('result').classList.remove('hide');document.getElementById('result').scrollIntoView({behavior:'smooth'});return;}
-const r=ROBOTS[sel.value];const isScara=r.type==='scara';const j5raw=parseFloat(document.getElementById('j5off').value);const j5off=isScara ? 0 : (isNaN(j5raw) ? r.j5 : j5raw);
-const f=mode==='calc' ? fromBlocks() : null;
-const M=f ? f.M : parseFloat(d_m.value);
-const [rJ5,rJ6,tJ5,tJ6,iJ5,iJ6]=f
-  ? InoSite.wristLoad(M,f.Cx,f.Cy,f.Cz,j5off,f.Iyy,f.Izz)
-  : InoSite.wristLoad(M,parseFloat(d_lx.value),parseFloat(d_ly.value),parseFloat(d_lz.value),j5off,
-      isScara ? 0 : parseFloat(d_iyy.value),parseFloat(d_izz.value));
-const Izz=iJ6;
-const rows=isScara?[['최대 부하',M,r.load,'kg'],['J4 허용 관성모멘트',Izz,r.i4,'kgm²']]:[['허용 질량',M,r.load,'kg'],['J5 허용 토크',tJ5,r.t5,'N·m'],['J6 허용 토크',tJ6,r.t6,'N·m'],['J5 허용 관성모멘트',iJ5,r.i5,'kgm²'],['J6 허용 관성모멘트',iJ6,r.i6,'kgm²']];
-document.getElementById('reshead').classList.remove('hide');
-const worst = renderToolLimits(document.getElementById('restable'), rows, uiText);
-let summaryHtml=isScara?`<div>${uiText('총 질량')}<b>${M.toFixed(3)} kg</b></div><div>${uiText('CoG 반경 (XY)')}<b>${(rJ6*1000).toFixed(1)} mm</b></div><div>${uiText('J4 관성')}<b>${Izz.toFixed(3)} kgm²</b></div>`:`<div>${uiText('총 질량')}<b>${M.toFixed(3)} kg</b></div><div>${uiText('J5→CoG')}<b>${(rJ5*1000).toFixed(1)} mm</b></div><div>${uiText('J6→CoG')}<b>${(rJ6*1000).toFixed(1)} mm</b></div>`;if(mode==='calc'&&f){summaryHtml+=`<div style="grid-column: span 3; font-size:12px; font-weight:700; color:#94a3b8; border-top:1px dashed rgba(255,255,255,0.1); padding-top:14px; margin-top:8px">${uiText('부하 무게중심 기준 관성모멘트 산출값')}</div><div>Ixx<b>${f.Ixx.toFixed(3)} kgm²</b></div><div>Iyy<b>${f.Iyy.toFixed(3)} kgm²</b></div><div>Izz<b>${f.Izz.toFixed(3)} kgm²</b></div>`;}
-document.getElementById('summary').innerHTML=summaryHtml;
-const ov=document.getElementById('overall');if(worst===2){ov.className='overall ng';ov.textContent=`❌ ${uiText('부적합 — 상위 모델 또는 Tool 재설계 필요')}`;}else if(worst===1){ov.className='overall ng';ov.style.background='rgba(245,158,11,.1)';ov.style.borderColor='rgba(245,158,11,.3)';ov.style.color='#fbbf24';ov.textContent=`⚠️ ${uiText('적합하나 마진 부족')}`;}else{ov.className='overall ok';ov.textContent=`✅ ${uiText('적합 — 설치 가능')}`;}
-document.getElementById('result').classList.remove('hide');document.getElementById('result').scrollIntoView({behavior:'smooth'});}
-function refreshDynamicLanguage(event){refreshLocalizedHelpImages(event?.detail?.locale);gCobot.label=uiText('다관절로봇');showSpec(true);readBlocks();renderBlocks();readSBlocks();renderSBlocks();if(!document.getElementById('result').classList.contains('hide'))calculate();}
+SBLOCKS.forEach((b,i)=>{const [,Ixx,Iyy,Izz]=values.subarray(i*4,i*4+4);html+=`<tr><td>#${i+1}</td><td>${b.m.toFixed(3)}</td><td>${Ixx.toFixed(3)}</td><td>${Iyy.toFixed(3)}</td><td>${Izz.toFixed(3)}</td></tr>`;});html+=`<tr style="background:rgba(37,99,235,.1);font-weight:700"><td>${uiText('합계')}</td><td>${totM.toFixed(3)}</td><td>${totIxx.toFixed(3)}</td><td>${totIyy.toFixed(3)}</td><td>${totIzz.toFixed(3)}</td></tr>`;tbody.innerHTML=html;document.getElementById('reshead').classList.add('hide');document.getElementById('summary').innerHTML=`<div>${uiText('블록 수')}<b>${SBLOCKS.length} ${uiText('개')}</b></div><div>${uiText('총 질량')}<b>${totM.toFixed(3)} kg</b></div><div>${uiText('기준')}<b>${uiText('자체 무게중심')}</b></div>`;const ov=document.getElementById('overall');ov.className='overall ok';ov.textContent=`✅ ${uiText('블록 별 관성모멘트 산출 완료')}`;
+}
+
+function renderLoadResult(mode, robot, preview) {
+  const scara = robot.type === 'scara';
+  const load = mode === 'calc' ? fromBlocks() : {
+    direct: true, M: read('d_m'), Cx: read('d_lx'), Cy: read('d_ly'), Cz: read('d_lz'),
+    Ixx: scara ? 0 : read('d_ixx'), Iyy: scara ? 0 : read('d_iyy'), Izz: read('d_izz')
+  };
+  const offset = read('j5off');
+  if (preview) {
+    const { chart } = ToolWrist.evaluate(robot, offset, load);
+    renderWristChart(resultView.chart, robot, chart);
+    return;
+  }
+  const extra = mode === 'calc'
+    ? `<div class="block-inertia">${uiText('부하 무게중심 기준 관성모멘트 산출값')}</div>`
+      + ['Ixx', 'Iyy', 'Izz'].map(key => `<div>${key}<b>${load[key].toFixed(3)} kgm²</b></div>`).join('')
+    : '';
+  document.getElementById('reshead').classList.remove('hide');
+  renderToolSelection(resultView, robot, offset, load, extra);
+}
+
+function updateToolOutput({ preview }) {
+  const mode = document.querySelector('.tab.active').dataset.mode;
+  const robot = mode === 'direct' || mode === 'calc' ? ROBOTS[sel.value] : null;
+  if (mode === 'cad' || (preview && !ToolWrist.profiles[robot?.name])) {
+    clearWristChart(resultView.chart);
+    return;
+  }
+
+  let error = toolInputError(mode, robot);
+  if (!error) {
+    try {
+      if (mode === 'shape') renderShapeResult();
+      else renderLoadResult(mode, robot, preview);
+    } catch (cause) {
+      console.error('Tool calculation failed', cause);
+      error = uiText('계산할 수 없습니다.');
+    }
+  }
+  if (error) {
+    renderWristChart(resultView.chart, robot);
+    if (preview) return;
+    resultView.summary.replaceChildren();
+    resultView.table.replaceChildren();
+    document.getElementById('reshead').classList.add('hide');
+    resultView.overall.className = 'overall ng';
+    resultView.overall.textContent = '❌ ' + error;
+  }
+  if (preview) return;
+  document.getElementById('result').classList.remove('hide');
+  return !error;
+}
+
+function calculate() {
+  if (updateToolOutput({ preview: false })) {
+    document.getElementById('result').scrollIntoView({ behavior: 'smooth' });
+  }
+}
+
+function refreshDynamicLanguage(event) {
+  refreshLocalizedHelpImages(event?.detail?.locale);
+  gCobot.label = uiText('다관절로봇');
+  showSpec(true);
+  for (const option of document.querySelectorAll('#blocks option')) {
+    option.textContent = uiText(MATERIALS[option.value].name);
+  }
+  updateToolOutput({ preview: document.getElementById('result').classList.contains('hide') });
+}
 document.addEventListener('inorobot:i18nready',refreshDynamicLanguage);
 document.addEventListener('inorobot:languagechange',refreshDynamicLanguage);
-</script>
-<script>
+updateToolOutput({ preview: true });
+
 (() => {
-  const originalCalculate = window.calculate;
-  const valueChecks = {
-    direct: [['d_m', 'mass', 'positive'], ['d_lx', 'distance', 'nonnegative'], ['d_ly', 'distance', 'nonnegative'], ['d_lz', 'distance', 'nonnegative'], ['d_ixx', 'inertia', 'nonnegative'], ['d_iyy', 'inertia', 'nonnegative'], ['d_izz', 'inertia', 'nonnegative'], ['j5off', 'J5 flange distance', 'positive']],
-    calc: [['j5off', 'J5 flange distance', 'positive']],
-    shape: []
-  };
-  const fail = (message) => {
-    const result = document.getElementById('result');
-    const overall = document.getElementById('overall');
-    overall.className = 'overall ng';
-    overall.textContent = `❌ ${uiText(message)}`;
-    result.classList.remove('hide');
-    return false;
-  };
-  const validateValue = (rawValue, label, rule) => {
-    const raw = String(rawValue ?? '').trim();
-    const value = Number(raw);
-    if (!raw || !Number.isFinite(value)) return `${label} must be a finite number.`;
-    if (rule === 'positive' && value <= 0) return `${label} must be greater than 0.`;
-    if (rule === 'nonnegative' && value < 0) return `${label} cannot be negative.`;
-    return '';
-  };
-  const validateInput = (id, label, rule) => {
-    const input = document.getElementById(id);
-    return input?.disabled ? '' : validateValue(input?.value, label, rule);
-  };
-  window.calculate = function guardedCalculate() {
-    const mode = document.querySelector('.tab.active')?.dataset.mode || 'direct';
-    for (const [id, label, rule] of (valueChecks[mode] || [])) {
-      const error = validateInput(id, label, rule);
-      if (error) return fail(error);
-    }
-    if (mode === 'calc') {
-      for (const input of document.querySelectorAll('#blocks input, #coms input')) {
-        const rule = ['x', 'y', 'z'].includes(input.dataset.k) ? 'positive' : 'finite';
-        const error = validateValue(input.value, input.dataset.k || 'block value', rule);
-        if (error) return fail(error);
-      }
-    }
-    if (mode === 'shape') {
-      for (const input of document.querySelectorAll('#sblocks input')) {
-        const error = validateValue(input.value, input.dataset.sk || 'shape value', 'positive');
-        if (error) return fail(error);
-      }
-    }
-    try { return originalCalculate(); } catch (error) { return fail(error.message || 'Calculation failed.'); }
-  };
   document.querySelectorAll('.tab').forEach((tab) => {
     const activate = () => {
       document.querySelectorAll('.tab').forEach((candidate) => candidate.setAttribute('aria-selected', String(candidate === tab)));
@@ -521,7 +609,7 @@ document.addEventListener('inorobot:languagechange',refreshDynamicLanguage);
   });
 })();
 </script>
-        <script type="module" src="./mode-d.js?v=20261119-rust&amp;palette=20261120-blue&amp;edges=20261122-1"></script>
+        <script type="module" src="./mode-d.js?v=20261119-rust&amp;palette=20261120-blue&amp;edges=20261122-1&amp;wrist=20261215-4"></script>
   <script src="/0_Home/tool-guide-embed.js?v=20261120-blue"></script>
 </body>
 </html>

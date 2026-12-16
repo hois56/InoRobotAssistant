@@ -47,7 +47,9 @@ assert.match(worker, /toTypedArray\(mesh\?\.index\?\.array, Uint32Array\)/);
 assert.match(worker, /self\.postMessage\(\{ type: 'complete', result: compactResult \}, transferables\)/);
 const occtVersion = largeWorker.match(/occt-wasm@(\d+\.\d+\.\d+)\/dist\/index\.js/)?.[1];
 assert.ok(occtVersion && largeWorker.includes(`occt-wasm@${occtVersion}/dist/occt-wasm.wasm`));
-assert.match(largeWorker, /async function parseLargeStepFile\(message, requestId\)/);
+assert.match(largeWorker, /async function parseLargeStepFile\(message, requestId, preparedStep = null\)/);
+assert.match(largeWorker, /await parseLargeStepFile\(message, requestId\);/,
+  'The shared worker must still accept Tool Mode D requests without a preprocessed STEP.');
 assert.match(largeWorker, /kernel\.importXCAFFromSTEP\(sourceBuffer\)/);
 assert.match(largeWorker, /function collectXcafParts\(document[,)]/);
 assert.match(largeWorker, /document\.getRoots\(\)/);
