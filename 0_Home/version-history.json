@@ -1531,6 +1531,12 @@
             "title": "Debugging Tool",
             "versions": [
               {
+                "title": "Ver 26.12.20",
+                "items": [
+                  "`[개선]` 로그 분석기 V2.2.1에 연쇄 알람 검색과 자동 업데이트를 추가하고 중복 기록과 반복 알람 집계를 바로잡았습니다."
+                ]
+              },
+              {
                 "title": "Ver 26.12.02",
                 "items": [
                   "`[개선]` 로그 분석기 V2.2는 코드 검색에서 로봇·서보 경고와 알람을 구분하고 분류 근거를 보여줍니다."
@@ -2020,6 +2026,14 @@
           {
             "title": "logAnalyzer",
             "versions": [
+              {
+                "title": "Ver 2.2.1 (2026.12.20)",
+                "items": [
+                  "`[개선]` 연쇄 안의 알람을 코드·내용·시각으로 찾아 원문과 관련 로그를 확인할 수 있습니다.",
+                  "`[수정]` 중복 실행기록을 줄이고 반복 알람과 PLC 오류 재발 횟수, 축 번호 표시를 바로잡았습니다.",
+                  "`[추가]` 새 정식판을 자동으로 내려받고 앱을 정상 종료하면 업데이트합니다."
+                ]
+              },
               {
                 "title": "Ver 2.2 (2026.12.02)",
                 "items": [
@@ -3601,6 +3615,12 @@
             "title": "Debugging Tool",
             "versions": [
               {
+                "title": "Ver 26.12.20",
+                "items": [
+                  "`[Improved]` Log Analyzer V2.2.1 adds alarm search within chains and automatic updates, removes duplicate records and corrects repeat counts."
+                ]
+              },
+              {
                 "title": "Ver 26.12.02",
                 "items": [
                   "`[Improved]` In Log Analyzer V2.2, code search distinguishes robot and servo warnings from alarms and explains the classification."
@@ -4090,6 +4110,13 @@
           {
             "title": "logAnalyzer",
             "versions": [
+              {
+                "title": "Ver 2.2.1 (2026.12.20)",
+                "items": [
+                  "`[Improved]` Log Analyzer V2.2.1 adds alarm search within chains and automatic updates, removes duplicate records and corrects repeat counts.",
+                  "The app downloads new stable versions automatically and installs them on normal exit."
+                ]
+              },
               {
                 "title": "Ver 2.2 (2026.12.02)",
                 "items": [
@@ -5671,6 +5698,12 @@
             "title": "Debugging Tool",
             "versions": [
               {
+                "title": "Ver 26.12.20",
+                "items": [
+                  "`[改进]` 日志分析器 V2.2.1 新增报警链内搜索和自动更新，修复了重复记录和报警次数统计问题。"
+                ]
+              },
+              {
                 "title": "Ver 26.12.02",
                 "items": [
                   "`[改进]` 日志分析器 V2.2 的代码搜索可区分机器人和伺服的警告与报警，并显示分类依据。"
@@ -6160,6 +6193,13 @@
           {
             "title": "logAnalyzer",
             "versions": [
+              {
+                "title": "Ver 2.2.1 (2026.12.20)",
+                "items": [
+                  "`[改进]` 日志分析器 V2.2.1 新增报警链内搜索和自动更新，修复了重复记录和报警次数统计问题。",
+                  "自动下载新正式版，并在正常退出应用时安装。"
+                ]
+              },
               {
                 "title": "Ver 2.2 (2026.12.02)",
                 "items": [
@@ -7741,6 +7781,12 @@
             "title": "Debugging Tool",
             "versions": [
               {
+                "title": "Ver 26.12.20",
+                "items": [
+                  "`[Cải Log Analyzer V2.2.1 hỗ trợ tìm trong chuỗi cảnh báo và tự động cập nhật, loại bỏ bản ghi trùng và sửa số lần cảnh báo lặp lại."
+                ]
+              },
+              {
                 "title": "Ver 26.12.02",
                 "items": [
                   "`[Cải tiến]` Tìm kiếm mã trong Log Analyzer V2.2 phân biệt cảnh báo với báo động của robot và servo, đồng thời hiển thị căn cứ phân loại."
@@ -8230,6 +8276,13 @@
           {
             "title": "logAnalyzer",
             "versions": [
+              {
+                "title": "Ver 2.2.1 (2026.12.20)",
+                "items": [
+                  "`[Cải Log Analyzer V2.2.1 hỗ trợ tìm trong chuỗi cảnh báo và tự động cập nhật, loại bỏ bản ghi trùng và sửa số lần cảnh báo lặp lại.",
+                  "Ứng dụng tự tải bản chính thức mới và cài đặt khi thoát bình thường."
+                ]
+              },
               {
                 "title": "Ver 2.2 (2026.12.02)",
                 "items": [
@@ -9811,6 +9864,12 @@
             "title": "Debugging Tool",
             "versions": [
               {
+                "title": "Ver 26.12.20",
+                "items": [
+                  "`[İyileştirildi]` Log Analyzer V2.2.1, alarm zincirlerinde arama ve otomatik güncelleme sunar. Yinelenen kayıtlar ve alarm sayıları düzeltildi."
+                ]
+              },
+              {
                 "title": "Ver 26.12.02",
                 "items": [
                   "`[İyileştirildi]` Log Analyzer V2.2, kod aramasında robot ve servo uyarılarını alarmlardan ayırır ve sınıflandırma nedenini gösterir."
@@ -10300,6 +10359,13 @@
           {
             "title": "logAnalyzer",
             "versions": [
+              {
+                "title": "Ver 2.2.1 (2026.12.20)",
+                "items": [
+                  "`[İyileştirildi]` Log Analyzer V2.2.1, alarm zincirlerinde arama ve otomatik güncelleme sunar. Yinelenen kayıtlar ve alarm sayıları düzeltildi.",
+                  "Uygulama yeni kararlı sürümü otomatik indirir ve normal çıkışta kurar."
+                ]
+              },
               {
                 "title": "Ver 2.2 (2026.12.02)",
                 "items": [
@@ -11881,6 +11947,12 @@
             "title": "Debugging Tool",
             "versions": [
               {
+                "title": "Ver 26.12.20",
+                "items": [
+                  "`[Улучшено]` В Log Analyzer V2.2.1 добавлены поиск по цепочкам аварий и автоматическое обновление. Устранены дубликаты и исправлен подсчёт повторов."
+                ]
+              },
+              {
                 "title": "Ver 26.12.02",
                 "items": [
                   "`[Улучшено]` В Log Analyzer V2.2 поиск кодов различает предупреждения и аварийные сигналы робота и сервопривода и показывает основание классификации."
@@ -12370,6 +12442,13 @@
           {
             "title": "logAnalyzer",
             "versions": [
+              {
+                "title": "Ver 2.2.1 (2026.12.20)",
+                "items": [
+                  "`[Улучшено]` В Log Analyzer V2.2.1 добавлены поиск по цепочкам аварий и автоматическое обновление. Устранены дубликаты и исправлен подсчёт повторов.",
+                  "Приложение автоматически загружает новую стабильную версию и устанавливает её при штатном выходе."
+                ]
+              },
               {
                 "title": "Ver 2.2 (2026.12.02)",
                 "items": [
