@@ -2031,7 +2031,7 @@
                 "items": [
                   "`[개선]` 연쇄 안의 알람을 코드·내용·시각으로 찾아 원문과 관련 로그를 확인할 수 있습니다.",
                   "`[수정]` 중복 실행기록을 줄이고 반복 알람과 PLC 오류 재발 횟수, 축 번호 표시를 바로잡았습니다.",
-                  "`[추가]` 새 정식판을 자동으로 내려받고 앱을 정상 종료하면 업데이트합니다."
+                  "`[추가]` 앱 시작 약 3초 뒤 새 정식판을 한 번만 확인해 내려받고 정상 종료 시 설치합니다."
                 ]
               },
               {
@@ -4114,7 +4114,7 @@
                 "title": "Ver 2.2.1 (2026.12.20)",
                 "items": [
                   "`[Improved]` Log Analyzer V2.2.1 adds alarm search within chains and automatic updates, removes duplicate records and corrects repeat counts.",
-                  "The app downloads new stable versions automatically and installs them on normal exit."
+                  "The app checks once about 3 seconds after startup, downloads any new stable version and installs it on normal exit."
                 ]
               },
               {
@@ -6197,7 +6197,7 @@
                 "title": "Ver 2.2.1 (2026.12.20)",
                 "items": [
                   "`[改进]` 日志分析器 V2.2.1 新增报警链内搜索和自动更新，修复了重复记录和报警次数统计问题。",
-                  "自动下载新正式版，并在正常退出应用时安装。"
+                  "启动约 3 秒后仅检查一次更新，自动下载新正式版并在正常退出时安装。"
                 ]
               },
               {
@@ -8280,7 +8280,7 @@
                 "title": "Ver 2.2.1 (2026.12.20)",
                 "items": [
                   "`[Cải Log Analyzer V2.2.1 hỗ trợ tìm trong chuỗi cảnh báo và tự động cập nhật, loại bỏ bản ghi trùng và sửa số lần cảnh báo lặp lại.",
-                  "Ứng dụng tự tải bản chính thức mới và cài đặt khi thoát bình thường."
+                  "Ứng dụng chỉ kiểm tra một lần sau khi mở khoảng 3 giây, tự tải bản chính thức mới và cài đặt khi thoát bình thường."
                 ]
               },
               {
@@ -10363,7 +10363,7 @@
                 "title": "Ver 2.2.1 (2026.12.20)",
                 "items": [
                   "`[İyileştirildi]` Log Analyzer V2.2.1, alarm zincirlerinde arama ve otomatik güncelleme sunar. Yinelenen kayıtlar ve alarm sayıları düzeltildi.",
-                  "Uygulama yeni kararlı sürümü otomatik indirir ve normal çıkışta kurar."
+                  "Uygulama açıldıktan yaklaşık 3 saniye sonra yalnızca bir kez kontrol eder, yeni kararlı sürümü indirir ve normal çıkışta kurar."
                 ]
               },
               {
@@ -12446,7 +12446,7 @@
                 "title": "Ver 2.2.1 (2026.12.20)",
                 "items": [
                   "`[Улучшено]` В Log Analyzer V2.2.1 добавлены поиск по цепочкам аварий и автоматическое обновление. Устранены дубликаты и исправлен подсчёт повторов.",
-                  "Приложение автоматически загружает новую стабильную версию и устанавливает её при штатном выходе."
+                  "Примерно через 3 секунды после запуска приложение один раз проверяет обновления, загружает новую стабильную версию и устанавливает её при штатном выходе."
                 ]
               },
               {
