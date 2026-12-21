@@ -1531,6 +1531,12 @@
             "title": "Debugging Tool",
             "versions": [
               {
+                "title": "Ver 26.12.21",
+                "items": [
+                  "`[개선]` 로그 분석기 V2.2.2에서 날짜별 부팅 시각과 알람·경고를 확인하고 발생 위치와 원문으로 바로 이동할 수 있습니다."
+                ]
+              },
+              {
                 "title": "Ver 26.12.20",
                 "items": [
                   "`[개선]` 로그 분석기 V2.2.1에 연쇄 알람 검색과 자동 업데이트를 추가하고 중복 기록과 반복 알람 집계를 바로잡았습니다."
@@ -2026,6 +2032,13 @@
           {
             "title": "logAnalyzer",
             "versions": [
+              {
+                "title": "Ver 2.2.2 (2026.12.21)",
+                "items": [
+                  "`[개선]` 날짜별로 부팅 시각과 알람·경고를 보고, 발생 건을 선택해 축·태스크·프로그램 위치와 원문을 확인할 수 있습니다.",
+                  "`[수정]` 자정을 넘긴 기록은 날짜별로 나누고, 시계가 초기화되면 세션별로 구분합니다. 짧은 간격의 재부팅도 시각이 계속 앞으로 가면 같은 날에 표시합니다."
+                ]
+              },
               {
                 "title": "Ver 2.2.1 (2026.12.20)",
                 "items": [
@@ -3615,6 +3628,12 @@
             "title": "Debugging Tool",
             "versions": [
               {
+                "title": "Ver 26.12.21",
+                "items": [
+                  "`[Improved]` Log Analyzer V2.2.2 shows daily boot times, alarms and warnings with links to event locations and original records."
+                ]
+              },
+              {
                 "title": "Ver 26.12.20",
                 "items": [
                   "`[Improved]` Log Analyzer V2.2.1 adds alarm search within chains and automatic updates, removes duplicate records and corrects repeat counts."
@@ -4111,10 +4130,17 @@
             "title": "logAnalyzer",
             "versions": [
               {
+                "title": "Ver 2.2.2 (2026.12.21)",
+                "items": [
+                  "`[Improved]` Review boot times, alarms and warnings by date. Select an event to see the axis, task, program location and original log entry.",
+                  "`[Fixed]` Records that cross midnight are split by date. Clock resets separate sessions, while quick restarts on the same day stay together if the clock moves forward."
+                ]
+              },
+              {
                 "title": "Ver 2.2.1 (2026.12.20)",
                 "items": [
                   "`[Improved]` Log Analyzer V2.2.1 adds alarm search within chains and automatic updates, removes duplicate records and corrects repeat counts.",
-                  "The app checks once about 3 seconds after startup, downloads any new stable version and installs it on normal exit."
+                  "`[Added]` The app checks once about 3 seconds after startup, downloads any new stable version and installs it on normal exit."
                 ]
               },
               {
@@ -5698,6 +5724,12 @@
             "title": "Debugging Tool",
             "versions": [
               {
+                "title": "Ver 26.12.21",
+                "items": [
+                  "`[改进]` 日志分析器 V2.2.2 按日期显示启动时间、报警和警告，可直接查看事件位置和原始记录。"
+                ]
+              },
+              {
                 "title": "Ver 26.12.20",
                 "items": [
                   "`[改进]` 日志分析器 V2.2.1 新增报警链内搜索和自动更新，修复了重复记录和报警次数统计问题。"
@@ -6194,10 +6226,17 @@
             "title": "logAnalyzer",
             "versions": [
               {
+                "title": "Ver 2.2.2 (2026.12.21)",
+                "items": [
+                  "`[改进]` 按日期查看启动时间、报警和警告。选择事件可查看轴、任务、程序位置和原始日志。",
+                  "`[修复]` 跨午夜的记录按日期拆分，时钟重置后按会话区分。短时间内多次重启且时钟正常前进时，记录仍按同一天显示。"
+                ]
+              },
+              {
                 "title": "Ver 2.2.1 (2026.12.20)",
                 "items": [
                   "`[改进]` 日志分析器 V2.2.1 新增报警链内搜索和自动更新，修复了重复记录和报警次数统计问题。",
-                  "启动约 3 秒后仅检查一次更新，自动下载新正式版并在正常退出时安装。"
+                  "`[新增]` 启动约 3 秒后仅检查一次更新，自动下载新正式版并在正常退出时安装。"
                 ]
               },
               {
@@ -7781,9 +7820,15 @@
             "title": "Debugging Tool",
             "versions": [
               {
+                "title": "Ver 26.12.21",
+                "items": [
+                  "`[Cải tiến]` Log Analyzer V2.2.2 hiển thị giờ khởi động, báo động và cảnh báo theo ngày, kèm liên kết đến vị trí xảy ra và bản ghi gốc."
+                ]
+              },
+              {
                 "title": "Ver 26.12.20",
                 "items": [
-                  "`[Cải Log Analyzer V2.2.1 hỗ trợ tìm trong chuỗi cảnh báo và tự động cập nhật, loại bỏ bản ghi trùng và sửa số lần cảnh báo lặp lại."
+                  "`[Cải tiến]` Log Analyzer V2.2.1 hỗ trợ tìm trong chuỗi cảnh báo và tự động cập nhật, loại bỏ bản ghi trùng và sửa số lần cảnh báo lặp lại."
                 ]
               },
               {
@@ -8277,10 +8322,17 @@
             "title": "logAnalyzer",
             "versions": [
               {
+                "title": "Ver 2.2.2 (2026.12.21)",
+                "items": [
+                  "`[Cải tiến]` Xem giờ khởi động, báo động và cảnh báo theo ngày. Chọn sự kiện để xem trục, tác vụ, vị trí trong chương trình và nhật ký gốc.",
+                  "`[Sửa lỗi]` Bản ghi qua nửa đêm được chia theo ngày. Khi đồng hồ đặt lại, các phiên được tách riêng. Các lần khởi động lại liên tiếp trong ngày vẫn được nhóm chung nếu thời gian tăng."
+                ]
+              },
+              {
                 "title": "Ver 2.2.1 (2026.12.20)",
                 "items": [
-                  "`[Cải Log Analyzer V2.2.1 hỗ trợ tìm trong chuỗi cảnh báo và tự động cập nhật, loại bỏ bản ghi trùng và sửa số lần cảnh báo lặp lại.",
-                  "Ứng dụng chỉ kiểm tra một lần sau khi mở khoảng 3 giây, tự tải bản chính thức mới và cài đặt khi thoát bình thường."
+                  "`[Cải tiến]` Log Analyzer V2.2.1 hỗ trợ tìm trong chuỗi cảnh báo và tự động cập nhật, loại bỏ bản ghi trùng và sửa số lần cảnh báo lặp lại.",
+                  "`[Thêm]` Ứng dụng chỉ kiểm tra một lần sau khi mở khoảng 3 giây, tự tải bản chính thức mới và cài đặt khi thoát bình thường."
                 ]
               },
               {
@@ -9864,6 +9916,12 @@
             "title": "Debugging Tool",
             "versions": [
               {
+                "title": "Ver 26.12.21",
+                "items": [
+                  "`[İyileştirme]` Log Analyzer V2.2.2, açılış saatlerini, alarmları ve uyarıları tarihe göre gösterir. Olay konumlarına ve özgün kayıtlara doğrudan ulaşabilirsiniz."
+                ]
+              },
+              {
                 "title": "Ver 26.12.20",
                 "items": [
                   "`[İyileştirildi]` Log Analyzer V2.2.1, alarm zincirlerinde arama ve otomatik güncelleme sunar. Yinelenen kayıtlar ve alarm sayıları düzeltildi."
@@ -10360,10 +10418,17 @@
             "title": "logAnalyzer",
             "versions": [
               {
+                "title": "Ver 2.2.2 (2026.12.21)",
+                "items": [
+                  "`[İyileştirme]` Açılış saatlerini, alarmları ve uyarıları tarihe göre inceleyin. Ekseni, görevi, programdaki konumu ve özgün günlük kaydını görmek için bir olay seçin.",
+                  "`[Düzeltildi]` Gece yarısını geçen kayıtlar tarihe göre ayrılır. Saat sıfırlandığında oturumlar ayrı gösterilir. Saat ilerliyorsa aynı gün içindeki hızlı yeniden başlatmalar birlikte gösterilir."
+                ]
+              },
+              {
                 "title": "Ver 2.2.1 (2026.12.20)",
                 "items": [
                   "`[İyileştirildi]` Log Analyzer V2.2.1, alarm zincirlerinde arama ve otomatik güncelleme sunar. Yinelenen kayıtlar ve alarm sayıları düzeltildi.",
-                  "Uygulama açıldıktan yaklaşık 3 saniye sonra yalnızca bir kez kontrol eder, yeni kararlı sürümü indirir ve normal çıkışta kurar."
+                  "`[Eklendi]` Uygulama açıldıktan yaklaşık 3 saniye sonra yalnızca bir kez kontrol eder, yeni kararlı sürümü indirir ve normal çıkışta kurar."
                 ]
               },
               {
@@ -11947,6 +12012,12 @@
             "title": "Debugging Tool",
             "versions": [
               {
+                "title": "Ver 26.12.21",
+                "items": [
+                  "`[Улучшено]` В Log Analyzer V2.2.2 время запуска, аварии и предупреждения сгруппированы по датам. Из события можно перейти к месту возникновения и исходной записи."
+                ]
+              },
+              {
                 "title": "Ver 26.12.20",
                 "items": [
                   "`[Улучшено]` В Log Analyzer V2.2.1 добавлены поиск по цепочкам аварий и автоматическое обновление. Устранены дубликаты и исправлен подсчёт повторов."
@@ -12443,10 +12514,17 @@
             "title": "logAnalyzer",
             "versions": [
               {
+                "title": "Ver 2.2.2 (2026.12.21)",
+                "items": [
+                  "`[Улучшено]` Время запуска, аварии и предупреждения сгруппированы по датам. Выберите событие, чтобы увидеть ось, задачу, место в программе и исходную запись.",
+                  "`[Исправлено]` Записи разделяются по датам в полночь. При сбросе часов сеансы показаны отдельно. Частые перезапуски за день остаются в одной группе, если время идёт вперёд."
+                ]
+              },
+              {
                 "title": "Ver 2.2.1 (2026.12.20)",
                 "items": [
                   "`[Улучшено]` В Log Analyzer V2.2.1 добавлены поиск по цепочкам аварий и автоматическое обновление. Устранены дубликаты и исправлен подсчёт повторов.",
-                  "Примерно через 3 секунды после запуска приложение один раз проверяет обновления, загружает новую стабильную версию и устанавливает её при штатном выходе."
+                  "`[Добавлено]` Примерно через 3 секунды после запуска приложение один раз проверяет обновления, загружает новую стабильную версию и устанавливает её при штатном выходе."
                 ]
               },
               {

@@ -7,6 +7,6 @@ window.SITE_CARD_VERSIONS = {
     projectGenerator: '26.11.21',
     software: '26.12.16',
     manual: '26.12.10',
-    debuggingTool: '26.12.20',
+    debuggingTool: '26.12.21',
     videoGuides: '26.12.10'
 };
