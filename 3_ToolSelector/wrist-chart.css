@@ -89,10 +89,23 @@
 .wrist-legend .wrist-solid::before { border-top: 3px solid var(--wrist-blue); height: 8px; background: var(--tool-selected); }
 .wrist-coordinates { color: var(--tool-ink); white-space: pre-wrap; }
 .wrist-legend .wrist-coordinates::before { width: 11px; height: 11px; border: 0; border-radius: 50%; background: var(--wrist-marker); }
+.wrist-legend .wrist-coordinates.off-plot::before { content: none; }
+.wrist-caption { margin-top: 8px; font-size: 13px; color: var(--tool-muted); }
 .wrist-alert { margin-top: 8px; font-size: 14px; color: var(--tool-warning); }
 .is-over .wrist-alert { color: var(--tool-danger); font-weight: 600; }
 .overall.warn { border: 1px solid #e5bd76; border-radius: 8px; background: #fff6e6; }
 #result, #cad-robot-result { scroll-margin-top: 86px; }
+.summary > div { min-width: 0; overflow-wrap: anywhere; }
+.summary > div small {
+  display: block;
+  margin-top: 5px;
+  font-size: 12px;
+  line-height: 1.45;
+  text-transform: none;
+  letter-spacing: normal;
+  color: var(--tool-muted);
+}
+.summary > div small span { display: inline-block; max-width: 100%; }
 .summary .block-inertia { grid-column: 1 / -1; }
 @media (max-width: 720px) {
   .wrist-header { gap: 7px 12px; }

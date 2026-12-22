@@ -5,7 +5,7 @@ const WORD_START = 32;
 const WORD_COUNT = 128;
 const BIT_START = 512;
 const BIT_COUNT = WORD_COUNT * 16;
-export const OLP_RUNTIME_BUILD = 'R34';
+export const OLP_RUNTIME_BUILD = 'R35';
 
 export function createOlpGlobalMemory() {
     return {variables:new Map(),variableTypes:new Map(),arrayDeclarations:new Map(),positionVariables:new Map(),
@@ -19,8 +19,8 @@ const arrayBase=symbol=>String(symbol).match(/^([A-Za-z_]\w*)\s*\[/)?.[1]??null;
 // ── Per-move time log ──────────────────────────────────────────────────────
 // Times use a simulation clock: the planned duration of each motion plus Delay
 // and Wait time. Pauses, the playback speed override and the browser frame rate
-// do not change it, so one program gives the same per-move times on every run.
-// TimeStart/TimeOut keep measuring wall time; for this log they only mark cycles.
+// do not change planned motion time. TimeStart/TimeOut use this same clock
+// for the program value; the browser clock is retained only for diagnostics.
 const TACT_MAX_MOVES = 5000;
 const TACT_MAX_CYCLES = 1000;
 
@@ -107,7 +107,13 @@ function advanceOlpTactClock(log, start, seconds) {
 }
 
 function startOlpTactCycle(log, timer) {
-    if (log.openCycle) return null;
+    if (log.openCycle) {
+        if (log.openCycle.timer !== timer) return null;
+        // Rearming discards the unfinished measurement, not the recorded moves.
+        for (const move of log.moves) {
+            if (move.cycle === log.openCycle.index) move.cycle = null;
+        }
+    }
     log.openCycle = { index: (log.cycles.at(-1)?.index ?? 0) + 1, timer, start: log.clock };
     log.version += 1;
     return log.openCycle;
@@ -445,8 +451,11 @@ export class OlpRuntime {
         this.pulseTimers = new Set();
         this.pendingMotions = new Set();
         this.stopMoveQueue = null;
+        // A Stop/Start creates an interpreter, not a project. Keep the modal override in
+        // the existing robot/project memory bank; isolated cyclic tasks do not own it.
+        this.isMainMotionTask = !adapter.isBackgroundTask && Number(adapter.taskId || 0) === 0;
         this.motionSettings = {
-            acceleration: null,
+            acceleration: this.isMainMotionTask ? (this.globalMemory.setAccOverride ?? null) : null,
             accelerationRamp: null,
             rapidMove: null,
             slvsMode: 'OFF',
@@ -1092,6 +1101,11 @@ export class OlpRuntime {
         };
     }
 
+    effectiveMotionAcceleration(options = {}) {
+        const [acc, dec] = this.motionSettings.acceleration || [];
+        return {acceleration: acc ?? options.acceleration, deceleration: dec ?? options.deceleration};
+    }
+
     peekNextMotion() {
         const lines = this.programLines.get(this.currentFilePath) || [];
         // currentLineNumber is one-based, so it is also the next line's array index.
@@ -1100,7 +1114,9 @@ export class OlpRuntime {
             if (!rawLine || rawLine.startsWith('//')) continue;
             const line = stripComments(rawLine).trim();
             if (!line) continue;
-            return this.parseMotion(line);
+            const next = this.parseMotion(line);
+            if (next) Object.assign(next.options, this.effectiveMotionAcceleration(next.options));
+            return next;
         }
         return null;
     }
@@ -1610,22 +1626,20 @@ export class OlpRuntime {
         const queuedStop = this.isStopMoveQueueCommand(command);
         if (this.stopMoveQueue && !this.canContinueStopMoveQueue(command)) await this.drainStopMoveQueue();
         if (!options.nwait && (!queuedStop || !this.stopMoveQueue)) await this.awaitPendingMotions();
-        const [globalAcceleration, globalDeceleration] = this.motionSettings.acceleration || [];
         if(options.tool!==null&&options.tool!==undefined)this.motionSettings.tool=options.tool;
         if(options.wobj!==null&&options.wobj!==undefined)this.motionSettings.wobj=options.wobj;
         const effectiveOptions = {
             ...options,
             tool: options.tool ?? this.motionSettings.tool,
             wobj: options.wobj ?? this.motionSettings.wobj,
-            acceleration: globalAcceleration > 0 ? globalAcceleration : options.acceleration,
-            deceleration: globalDeceleration > 0 ? globalDeceleration : options.deceleration,
+            ...this.effectiveMotionAcceleration(options),
             accelerationRamp: this.motionSettings.accelerationRamp,
             rapidMove: this.motionSettings.rapidMove,
             slvsMode: this.motionSettings.slvsMode,
             gripLoad: this.motionSettings.gripLoad
         };
         // The adapter reports the planned duration through handleMotionProgress(options).
-        effectiveOptions.tactRecord = createOlpTactRecord(this, command);
+        effectiveOptions.tactRecord = createOlpTactRecord(this, {...command, options: effectiveOptions});
         if (queuedStop) {
             await this.enqueueStopMove(command, effectiveOptions);
             return;
@@ -1818,6 +1832,7 @@ export class OlpRuntime {
                     for(const key of ['variables','variableTypes','arrayDeclarations','positionVariables'])bank[key]?.clear();
                 this.ioGroups.clear();this.pallets.clear();this.stopwatches.clear();
                 Object.assign(this.motionSettings,{acceleration:null,accelerationRamp:null,rapidMove:null,slvsMode:'OFF',gripLoad:null});
+                if (this.isMainMotionTask) this.globalMemory.setAccOverride = null;
                 this.velocitySet=null;return;
             }
             const port=args[0]?.match(/^Port\s*\[(.+)\]$/i);
@@ -1867,6 +1882,25 @@ export class OlpRuntime {
             this.pulseTimers.add(timer);
             return;
         }
+        // Match the simulator's spaced spelling before ordinary Set I/O; do not consume SetAccRamp.
+        const setAcc = value.match(/^Set\s*Acc\s*(?:\((.*)\)|\s+(OFF))\s*;?$/i);
+        if (setAcc) {
+            // Instructions Guide section 6.13: main task only, until OFF or project initialization.
+            if (!this.isMainMotionTask) return;
+            const args = (setAcc[1] ?? setAcc[2]).trim();
+            if (/^OFF$/i.test(args)) {
+                this.motionSettings.acceleration = this.globalMemory.setAccOverride = null;
+                return;
+            }
+            const parameters = splitArguments(args);
+            const percents = parameters.map(argument => /^(?:ON|OFF|TRUE|FALSE)$/i.test(argument)
+                ? NaN : Number(parseLiteral(argument, this)));
+            if (args.endsWith(',') || percents.length !== 2 || !percents.every(n => Number.isFinite(n) && n >= 1 && n <= 120)) {
+                throw this.runtimeError('SetAcc requires acceleration and deceleration in 1..120%, or OFF.');
+            }
+            this.motionSettings.acceleration = this.globalMemory.setAccOverride = percents;
+            return;
+        }
         const set = value.match(/^(Set|Reset)\s+(.+?)\s*;?$/i);
         if (set) {
             const reset = /^Reset$/i.test(set[1]);
@@ -1886,11 +1920,6 @@ export class OlpRuntime {
         if (setAccRamp) {
             const argumentsList = splitArguments(setAccRamp[1]);
             this.motionSettings.accelerationRamp = argumentsList.map((argument) => Number(parseLiteral(argument, this)) || 0);
-            return;
-        }
-        const setAcc = value.match(/^SetAcc\s*(?:\((.*)\)|\s+(OFF))\s*;?$/i);
-        if (setAcc) {
-            this.motionSettings.acceleration = setAcc[2] ? null : splitArguments(setAcc[1]).map((argument) => Number(parseLiteral(argument, this)) || 0);
             return;
         }
         const rapid = value.match(/^RapidMove\s*\((.*)\)\s*;?$/i);
@@ -1933,7 +1962,7 @@ export class OlpRuntime {
         const timeStart = value.match(/^TimeStart\s*\(\s*([^\)]+)\)\s*;?$/i);
         if (timeStart) {
             const index = Math.trunc(Number(parseLiteral(timeStart[1], this)) || 0);
-            this.stopwatches.set(index, performance.now());
+            this.stopwatches.set(index, { simulation: this.tactLog.clock, wall: performance.now() });
             // The timer also opens a cycle in the per-move log (simulation clock).
             if (startOlpTactCycle(this.tactLog, index)) this.adapter.tactChanged?.(this);
             return;
@@ -1941,10 +1970,12 @@ export class OlpRuntime {
         const timeOut = value.match(/^TimeOut\s*\(\s*([^,]+)\s*,\s*([^\)]+)\)\s*;?$/i);
         if (timeOut) {
             const index = Math.trunc(Number(parseLiteral(timeOut[1], this)) || 0);
-            const elapsed = this.stopwatches.has(index) ? (performance.now() - this.stopwatches.get(index)) / 1000 : 0;
+            const start = this.stopwatches.get(index);
+            // TimeOut reads a slot without resetting it; only TimeStart rearms it.
+            const elapsed = start ? Math.max(0, this.tactLog.clock - start.simulation) : 0;
+            const wallSeconds = start ? Math.max(0, (performance.now() - start.wall) / 1000) : 0;
             this.writeSymbol(timeOut[2], elapsed);
-            this.stopwatches.delete(index);
-            if (endOlpTactCycle(this.tactLog, index, elapsed)) this.adapter.tactChanged?.(this);
+            if (endOlpTactCycle(this.tactLog, index, wallSeconds)) this.adapter.tactChanged?.(this);
             return;
         }
         const alarm = value.match(/^Alarm\s*\[\s*([^\]]+)\s*\]\s*(?:,\s*(EasyGo))?\s*;?$/i);

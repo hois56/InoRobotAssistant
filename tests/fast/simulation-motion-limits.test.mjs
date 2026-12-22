@@ -1,8 +1,6 @@
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import vm from 'node:vm';
 import test from 'node:test';
-import { calculateMovjDuration, createRapidMoveState } from '../../2_3DSimulation/motion-program-core.mjs';
+import { calculateMovjDuration, calculateMovlDuration, createRapidMoveState } from '../../2_3DSimulation/motion-program-core.mjs';
 import { auditSimulationMotion } from '../../tools/audit-simulation-motion.mjs';
 
 const joints = [{ definition: { maxSpeed: 80, maxAcceleration: 100, maxDeceleration: 100 } }];
@@ -19,13 +17,16 @@ test('normal MOVJ duration observes acceleration and deceleration percentages in
         calculateMovjDuration([0], [10000], joints, 100));
 });
 
-test('OLP conservative scaling respects the smaller Acc/Dec rather than their average', () => {
-    const source = fs.readFileSync(new URL('../../2_3DSimulation/main.js', import.meta.url), 'utf8');
-    const context = vm.createContext({});
-    vm.runInContext(source.match(/function getOlpAccelerationScale\([^]*?\n\}/)[0], context);
-    assert.ok(Math.abs(context.getOlpAccelerationScale({ acceleration: 100, deceleration: 10 }) - Math.sqrt(.1)) < 1e-10);
-    assert.equal(context.getOlpAccelerationScale({ acceleration: 120, deceleration: 120 }), 1);
-    assert.ok(Math.abs(context.getOlpAccelerationScale({ deceleration: .5 }) - Math.sqrt(.005)) < 1e-10);
+test('Cartesian and joint fallback planners honor separate SetAcc ratios, including 120%, without changing cruise speed', () => {
+    const cart={maxSpeed:2000,maxAcceleration:100,stopDeceleration:100,maxRotationSpeed:100,maxRotationAcceleration:50,rotationStopDeceleration:50};
+    for (const duration of [opts=>calculateMovlDuration(10,0,500,cart,opts),opts=>calculateMovlDuration(0,10,500,cart,opts),opts=>calculateMovjDuration([0],[10],joints,100,opts)]) {
+        const full=duration({acceleration:100,deceleration:100});
+        for (const low of [{acceleration:10,deceleration:100},{acceleration:100,deceleration:10}]) {
+            assert.ok(Math.abs(duration(low)/full-Math.sqrt(10))<1e-8);
+        }
+        assert.ok(Math.abs(duration({acceleration:120,deceleration:120})/full-Math.sqrt(100/120))<1e-8);
+    }
+    assert.equal(calculateMovlDuration(2000,0,20,cart,{acceleration:10,deceleration:10}),calculateMovlDuration(2000,0,20,cart));
 });
 
 test('Rapid Move without an exact source respects catalog acceleration and instruction percentages', () => {

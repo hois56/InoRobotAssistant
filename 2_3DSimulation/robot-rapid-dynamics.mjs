@@ -30,9 +30,9 @@ function vector(value,length,name) {
     if(!Array.isArray(value)||value.length!==length)throw new TypeError(`${name} must contain ${length} numbers`);
     return value.map((v,i)=>finite(v,`${name}[${i}]`));
 }
-function percent(value,name) {
+function percent(value,name,maximum=100) {
     const number=value===0||value==null?100:value;
-    if(!(finite(number,name)>0&&number<=100))throw new RangeError(`${name} must be in (0,100]`);
+    if(!(finite(number,name)>0&&number<=maximum))throw new RangeError(`${name} must be in (0,${maximum}]`);
     return number/100;
 }
 
@@ -132,8 +132,8 @@ function buildUncachedRobotRapidMoveLimits(options={}) {
     const q0=jointsToNativeRadians(options.startJoints,model),q1=jointsToNativeRadians(options.endJoints,model);
     const u=q1.map((v,i)=>v-q0[i]),length=Math.hypot(...u);
     const speedScale=percent(options.speedPercent,'speedPercent');
-    const accScale=percent(options.accelerationPercent,'accelerationPercent');
-    const decScale=percent(options.decelerationPercent,'decelerationPercent');
+    const accScale=percent(options.accelerationPercent,'accelerationPercent',120);
+    const decScale=percent(options.decelerationPercent,'decelerationPercent',120);
     const vAxes=model.velocityDegPerSec.map(v=>v*DEG),aAxes=model.accelerationDegPerSec2.map(v=>v*DEG);
     const cap=limits=>Math.min(...u.map((v,i)=>Math.abs(v)>1e-12?limits[i]/Math.abs(v):Infinity));
     const base={sourceModel:selected.sourceModel,sourceSha256:model.sourceSha256,
@@ -178,7 +178,8 @@ function buildUncachedRobotRapidMoveLimits(options={}) {
         startTimeMs:model.ramp.startMs,stopTimeMs:model.ramp.stopMs});
     const startJerkTiming=timing.start,stopJerkTiming=timing.stop;
     const limitAtSpeed=v=>{
-        let a=cap(aAxes),d=cap(aAxes);
+        const nominal=cap(aAxes);
+        let a=nominal*Math.max(1,accScale),d=nominal*Math.max(1,decScale);
         for(const sample of samples)for(let i=0;i<axes;i++){
             const [lo,hi]=biasRange(sample,i,v,u,links),k=sample.massAlongPath[i],t=torqueLimits[i];
             if(Math.abs(k)<1e-15)continue;
@@ -187,7 +188,8 @@ function buildUncachedRobotRapidMoveLimits(options={}) {
         }
         // Same explicit engineering percentage policy as the validated S7
         // estimator. Native dynamic-acceleration percentage precedence varies.
-        a*=accScale;d*=decScale;
+        // Percentages over 100 raise nominal acceleration, never the feasible torque envelope.
+        a*=Math.min(1,accScale);d*=Math.min(1,decScale);
         return {vMax:v,aMax:a,dMax:d,jAccel:a*1000/startJerkTiming.transitionTimeMilliseconds,
             jDecel:d*1000/stopJerkTiming.transitionTimeMilliseconds};
     };

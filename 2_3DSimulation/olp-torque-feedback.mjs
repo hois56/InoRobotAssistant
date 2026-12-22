@@ -1,4 +1,4 @@
-import {evaluateRobotDynamics,resolveRapidDynamicsModel,jointsToNativeRadians} from './robot-rapid-dynamics.mjs?v=20261214-int-1';
+import {evaluateRobotDynamics,resolveRapidDynamicsModel,jointsToNativeRadians} from './robot-rapid-dynamics.mjs?v=20261218-setacc-1';
 
 /** Offline motor-current percentage estimate. The language reads drive feedback
  * in 0.1% increments; this estimator does not represent measured servo current.

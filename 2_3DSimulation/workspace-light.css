@@ -47,18 +47,7 @@
     transform: none;
 }
 #topbar .ui-btn.active { background: var(--selected-fill); border-color: var(--focus-line); }
-#topbar #model-select {
-    border-radius: 7px;
-    background: var(--tool-action);
-    border-color: var(--tool-action);
-    color: white;
-    font-size: .9rem;
-}
-#topbar .select-icon { color: var(--tool-selected); }
-#topbar .arrow-icon { color: white; }
-#topbar #model-select:hover { background: var(--tool-action-hover); }
-#topbar #model-select:focus-visible { outline-offset: 2px; }
-body :is(select option, select optgroup), #topbar #model-select option {
+body :is(select option, select optgroup) {
     color: var(--text-1);
     background: var(--surface);
 }
@@ -180,33 +169,29 @@ button.primary:not(:disabled), .shape-primary-button:not(:disabled), .import-pri
     border-radius: 0;
     box-shadow: none;
 }
-@media (max-width: 768px) {
-    #topbar .logo { width: 90px; }
-    #topbar .topbar-right { --topbar-control-height: 28px; gap: 3px; }
+@media (max-width: 900px) {
+    #topbar { --topbar-control-height: 32px; gap: 5px; padding-inline: 8px; }
+    #topbar .logo { width: 80px; }
+    #topbar .app-title { padding-left: 8px; }
+    #topbar .topbar-right { gap: 3px; }
     #topbar .topbar-right > button {
         width: 32px;
         min-width: 32px;
         padding: 0;
         flex: 0 0 32px;
     }
-    #topbar .viewer-language-row { flex: 0 0 auto; order: -1; }
+}
+@media (max-width: 768px) {
+    #topbar .viewer-language-row { order: -1; }
     #canvas-container > .model-browser-panel:not(.panel-edge-resized) {
         top: 8px;
         height: auto;
         min-height: 0;
         max-height: 44%;
     }
-    #topbar #model-select { font-size: .78rem; }
 }
 @media (max-width: 520px) {
-    :root { --topbar-h: 90px; }
-    #topbar {
-        --topbar-control-height: 28px;
-        grid-template-columns: auto minmax(0, 1fr);
-        grid-template-rows: 36px 36px;
-    }
-    #topbar .topbar-center { grid-column: 2; grid-row: 1; }
-    #topbar .topbar-right { grid-row: 2; }
+    #topbar { --topbar-control-height: 28px; }
     #topbar .inorobot-language-switcher { padding-block: 1px; }
     #topbar .workspace-list-btn, #topbar .simulation-reset-btn { width: 32px; padding: 0; }
     #topbar .workspace-list-btn span { display: none; }

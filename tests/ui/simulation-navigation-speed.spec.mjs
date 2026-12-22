@@ -75,6 +75,46 @@ test('뷰 초기화는 가까운 거리에서 남은 휠·팬 속도 기준도 �
   expect(moves[0]).toBeCloseTo(moves[1], 5);
 });
 
+for (const selectedPivot of [false, true]) test(`근접 작업 후 .inosim을 열면 첫 휠부터 저장 뷰에 맞춘다 (선택 중심 ${selectedPivot ? '켬' : '끔'})`, async ({ page }) => {
+  await setup(page);
+  await page.waitForFunction(() => window.__navigationSpeed.state.workspaceRecovery.ready);
+  // Capture the real save output in memory instead of invoking an OS file picker.
+  await page.evaluate(() => {
+    const { state } = window.__navigationSpeed;
+    state.camera.position.set(0, -1000, 0); state.controls.target.set(0, 0, 0); state.controls.update();
+    window.showSaveFilePicker = undefined;
+    window.saveAs = blob => { window.__savedNavigationProject = blob; };
+    document.getElementById('btn-workspace-save').click();
+  });
+  await page.waitForFunction(() => window.__savedNavigationProject instanceof Blob);
+  const project = Buffer.from(await page.evaluate(async () =>
+    Array.from(new Uint8Array(await window.__savedNavigationProject.arrayBuffer()))));
+  await page.evaluate(enabled => {
+    const a = window.__navigationSpeed, { state } = a;
+    a.setSelectedViewPivotEnabled(enabled);
+    state.camera.position.set(0, -10, 0); state.controls.target.set(0, 0, 0);
+    a.recreateMainOrbitControls(); state.controls.update();
+  }, selectedPivot);
+  const scroll = async deltaY => {
+    const { x, y, start } = await page.evaluate(() => {
+      const { state } = window.__navigationSpeed;
+      const r = state.renderer.domElement.getBoundingClientRect();
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2, start: state.camera.position.y };
+    });
+    await page.mouse.move(x, y); await page.mouse.wheel(0, deltaY);
+    await page.waitForFunction(y => window.__navigationSpeed.state.camera.position.y !== y, start);
+    return (await page.evaluate(() => window.__navigationSpeed.state.camera.position.y)) - start;
+  };
+  expect(await scroll(100)).toBeCloseTo(-0.6, 6);
+  page.once('dialog', dialog => dialog.accept());
+  await page.locator('#input-workspace-load').setInputFiles({
+    name: 'wide-workspace.inosim', mimeType: 'application/zip', buffer: project
+  });
+  await page.waitForFunction(() => Math.abs(window.__navigationSpeed.state.camera.position.y + 1000) < 1e-8);
+  expect(await scroll(-100)).toBeCloseTo(60, 6);
+  expect(await scroll(100)).toBeCloseTo(-60, 6);
+});
+
 test('고정 뷰에서는 휠만 빨라지고 다른 뷰와 드래그 감도는 유지된다', async ({ page }) => {
   await setup(page);
   const result = await page.evaluate(() => {

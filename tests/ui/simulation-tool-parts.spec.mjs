@@ -72,6 +72,32 @@ for (const robotModel of ['IR-R10H-120', 'IR-S7-60Z20']) for (const placement of
     while (await closedAssemblies.count()) await closedAssemblies.first().click();
     const rod = page.locator(`button[data-model-part-id="${ids.parts[10]}"]`);
     await expect(rod).toBeVisible();
+    // Projects may save the mounted tool before its host in the model array.
+    await page.evaluate(() => {
+        const { state } = window.__toolParts;
+        const tool = state.models.find(model => model.userData.uploaded);
+        state.models.splice(state.models.indexOf(tool), 1);
+        state.models.unshift(tool);
+    });
+    const outlineColors = () => page.evaluate(() => {
+        const a = window.__toolParts, tool = a.state.models.find(model => model.userData.uploaded);
+        const parts = a.getImportedModelParts(tool);
+        return [10, 11].map(index => {
+            const colors = [];
+            parts[index].traverseVisible(mesh => {
+                const line = mesh.userData.outlineLine;
+                if (line?.visible && line.geometry.getAttribute('position').count > 0) {
+                    colors.push(line.material.color.getHex());
+                }
+            });
+            return [...new Set(colors)];
+        });
+    });
+    await rod.click();
+    await expect.poll(outlineColors).toEqual([[0xfacc15], [0x5c626b]]);
+    const neighbor = page.locator(`button[data-model-part-id="${ids.parts[11]}"]`);
+    await neighbor.click();
+    await expect.poll(outlineColors).toEqual([[0x5c626b], [0xfacc15]]);
     await rod.click({ button: 'right' });
     await page.locator('#model-motion-settings').click();
     await expect(page.locator('#equipment-dialog')).toBeVisible();

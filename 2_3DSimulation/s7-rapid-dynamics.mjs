@@ -51,10 +51,10 @@ function normalizeLoad(value,name) {
   if (mass<0 || inertia.some(v=>v<0)) throw new RangeError(`${name} mass and principal inertia must be nonnegative`);
   return {mass,cog,inertia};
 }
-function percent(value,fallback,name) {
+function percent(value,fallback,name,maximum=100) {
   const number=value===0?fallback:(value??fallback);
   finite(number,name);
-  if (number<=0 || number>100) throw new RangeError(`${name} must be in (0,100]`);
+  if (number<=0 || number>maximum) throw new RangeError(`${name} must be in (0,${maximum}]`);
   return number/100;
 }
 export function s7JointsToInternalRadians(joints) {
@@ -180,8 +180,8 @@ export function buildS7RapidMoveLimits(options={}) {
   const u=q1.map((v,i)=>v-q0[i]),length=Math.hypot(...u);
   const diagnostics=[...(options.loadDiagnostics??[])],loads=prepareLoads(options,diagnostics);
   const speedScale=percent(options.speedPercent,100,'speedPercent');
-  const accScale=percent(options.accelerationPercent,100,'accelerationPercent');
-  const decScale=percent(options.decelerationPercent,100,'decelerationPercent');
+  const accScale=percent(options.accelerationPercent,100,'accelerationPercent',120);
+  const decScale=percent(options.decelerationPercent,100,'decelerationPercent',120);
   const startRampPercent=options.jerkPercent||S7_RAPID_NATIVE_MODEL.defaultModalRampPercent;
   const stopRampPercent=options.stopJerkPercent||startRampPercent;
   const vAxes=S7_RAPID_NATIVE_MODEL.rapidVelocityDegreesPerSecond.map(v=>v*DEG);
@@ -226,7 +226,8 @@ export function buildS7RapidMoveLimits(options={}) {
   const stopJerkTiming=getS7RapidMoveJerkTiming({naturalPeriodSeconds,payloadMassKg,
     rampPercent:stopRampPercent,defaultTimeMilliseconds:S7_RAPID_NATIVE_MODEL.defaultJerkTimeMilliseconds});
   const limitAtSpeed=v=>{
-    let a=axisCap(aAxes),d=axisCap(aAxes);
+    const nominal=axisCap(aAxes);
+    let a=nominal*Math.max(1,accScale),d=nominal*Math.max(1,decScale);
     for(const sample of samples) for(let i=0;i<4;i++) {
       const [lo,hi]=biasRange(sample,i,v,u,gravity),k=sample.massAlongPath[i],t=torqueLimits[i];
       if(Math.abs(k)<1e-15) continue;
@@ -236,7 +237,8 @@ export function buildS7RapidMoveLimits(options={}) {
     // Engineering control policy: scale the final torque/axis envelope so
     // commanded Acc/Dec also affect torque-limited moves. The native firmware
     // mapping of command percentages onto dynamic acceleration is unverified.
-    a*=accScale;d*=decScale;
+    // Percentages over 100 raise nominal acceleration, never the feasible torque envelope.
+    a*=Math.min(1,accScale);d*=Math.min(1,decScale);
     return {vMax:v,aMax:a,dMax:d,jAccel:a*1000/startJerkTiming.transitionTimeMilliseconds,jDecel:d*1000/stopJerkTiming.transitionTimeMilliseconds};
   };
   const nativeLimits=limits=>({distance:length,vMax:limits.vMax*length/1e3,

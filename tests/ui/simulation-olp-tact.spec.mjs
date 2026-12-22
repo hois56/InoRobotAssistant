@@ -88,6 +88,7 @@ test('a generated simulation project records every move per cycle and shows them
     expect(result.moves.find(move => move.cycle === 2)).toMatchObject({process: 'P1_pos', functionName: 'Return_move', target: 'P2_Pre_work'});
 
     // activateOlpProject opened the OLP workspace; the table follows the selected robot's last run.
+    await page.locator('[data-olp-view="time"]').click();
     await expect(page.locator('#olp-tact-panel')).toBeVisible();
     const rows = page.locator('#olp-tact-body tr');
     await expect(rows).toHaveCount(result.cycles[1].moveCount);

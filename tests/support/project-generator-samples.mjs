@@ -12,7 +12,7 @@ function normalizeGeneratedText(value) {
     .replace(/(\bTime\s*=\s*")[^"]*(")/g, '$1<TIMESTAMP>$2');
 }
 
-export function generateProjectSamples() {
+export function generateProjectSamples(robotName = 'IR-R10-140S5-D1NH-INT_01741041') {
   const sandbox = vm.createContext({ console, Date });
   const assets = fs.readFileSync(path.join(repoRoot, '4_ProjectGenerator', 'assets.js'), 'utf8');
   const generator = fs.readFileSync(path.join(repoRoot, '4_ProjectGenerator', 'generator.js'), 'utf8');
@@ -26,7 +26,7 @@ export function generateProjectSamples() {
     { id: 'vision-check', No: 3, WorkType: 'Vision', WorkMethod: 'Check', ToolType: 'Vision (Socket)', VisionUse: 'Use - Socket', ExtraWaitCount: 0 }
   ];
   const options = {
-    RobotName: 'IR-R10-140S5-D1NH-INT_01741041',
+    RobotName: robotName,
     EnableMultiRecipe: true,
     RecipeCount: 2,
     EnableTcpSpeed: true,

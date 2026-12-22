@@ -1,8 +1,8 @@
 import { normalizeToolLoad } from './tool-data-core.mjs';
 import { planFirmwareSCurve } from './firmware-scurve.mjs?v=20261102-scurve160-1';
-import { buildS7RapidMoveLimits } from './s7-rapid-dynamics.mjs?v=20261102-s7-native-2';
-import { buildRobotRapidMoveLimits, resolveRapidDynamicsModel } from './robot-rapid-dynamics.mjs?v=20261214-int-1';
-import { planAdaptiveJoint } from './spc25-motion.mjs?v=20261214-zone-2';
+import { buildS7RapidMoveLimits } from './s7-rapid-dynamics.mjs?v=20261218-setacc-1';
+import { buildRobotRapidMoveLimits, resolveRapidDynamicsModel } from './robot-rapid-dynamics.mjs?v=20261218-setacc-1';
+import { planAdaptiveJoint } from './spc25-motion.mjs?v=20261218-setacc-1';
 import { normalizeWorkObjects } from './workobject-core.mjs?v=20261031-tool-wobj-1';
 import { VIEW_PRESET_COUNT } from './view-preset-core.mjs';
 import { engine } from './wasm/engine.mjs';
@@ -102,7 +102,7 @@ export function slerpQuaternion(start, target, progress) {
 
 function instructionAccelerationScale(value) {
     const number = Number(value);
-    return Number.isFinite(number) && number > 0 ? Math.min(number, 100) / 100 : 1;
+    return Number.isFinite(number) && number > 0 ? Math.min(number, 120) / 100 : 1;
 }
 
 export function calculateMovjDuration(startAngles, targetAngles, joints, speedPercent, options = {}) {
@@ -433,8 +433,11 @@ export function calculateMovlDuration(
     distanceMillimeters,
     rotationDegrees,
     speedMillimetersPerSecond,
-    cartesianMotion = {}
+    cartesianMotion = {},
+    options = {}
 ) {
+    const acc = instructionAccelerationScale(options.accelerationPercent ?? options.acceleration);
+    const dec = instructionAccelerationScale(options.decelerationPercent ?? options.deceleration);
     const configuredMaxSpeed = Number(cartesianMotion.maxSpeed);
     const maximumSpeed = Number.isFinite(configuredMaxSpeed) && configuredMaxSpeed > 0
         ? Math.min(configuredMaxSpeed, MAX_MOVL_SPEED)
@@ -443,8 +446,8 @@ export function calculateMovlDuration(
     const distance = Math.max(0, Number(distanceMillimeters) || 0);
     const rotation = Math.max(0, Number(rotationDegrees) || 0);
     const linearAccelerationLimit = [
-        Number(cartesianMotion.maxAcceleration),
-        Number(cartesianMotion.stopDeceleration)
+        Number(cartesianMotion.maxAcceleration) * acc,
+        Number(cartesianMotion.stopDeceleration) * dec
     ].filter((value) => Number.isFinite(value) && value > 0)
         .reduce((minimum, value) => Math.min(minimum, value), Infinity);
     const configuredRotationSpeed = Number(cartesianMotion.maxRotationSpeed);
@@ -452,8 +455,8 @@ export function calculateMovlDuration(
         ? configuredRotationSpeed
         : MOVL_ROTATION_RATE;
     const rotationAccelerationLimit = [
-        Number(cartesianMotion.maxRotationAcceleration),
-        Number(cartesianMotion.rotationStopDeceleration)
+        Number(cartesianMotion.maxRotationAcceleration) * acc,
+        Number(cartesianMotion.rotationStopDeceleration) * dec
     ].filter((value) => Number.isFinite(value) && value > 0)
         .reduce((minimum, value) => Math.min(minimum, value), Infinity);
     return Math.max(

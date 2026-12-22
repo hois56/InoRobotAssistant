@@ -386,6 +386,21 @@
             "title": "3D Simulation",
             "versions": [
               {
+                "title": "Ver 26.12.22",
+                "items": [
+                  "`[추가]` 회전축과 각도를 설정해 로터리 실린더를 시뮬레이션할 수 있습니다.",
+                  "`[추가]` 오브젝트를 잡을 때 원본은 제자리에 두고 복사본만 옮길 수 있습니다.",
+                  "`[개선]` OLP에서 편집기와 로그 창의 높이를 조절할 수 있고 로봇을 전환해도 편집 위치와 미저장 상태가 유지됩니다.",
+                  "`[개선]` 작은 창에서도 상하단 도구 모음이 한 줄씩 표시되며, 모델 선택 창에서 사진과 형번으로 로봇을 찾아 불러올 수 있습니다.",
+                  "`[수정]` 저품질에서도 로봇의 커넥터와 포트 구성이 고품질과 동일하게 표시됩니다.",
+                  "`[수정]` 작업공간을 다시 열어도 마우스 휠 확대·축소가 느려지지 않도록 수정했습니다.",
+                  "`[수정]` OLP에서 SetAcc 가속·감속 설정을 실제 모션과 사이클 타임에 반영하고 OFF에서 이동 명령의 설정으로 복원합니다.",
+                  "`[수정]` OLP에서 TimeOut과 사이클 타임 패널이 브라우저 경과 시간이 아닌 같은 시뮬레이션 시간을 표시합니다.",
+                  "`[수정]` 손상되거나 불완전한 STEP 변환 기록 때문에 불러오기가 멈추면 원본 파일에서 다시 변환하도록 수정했습니다.",
+                  "`[개선]` 대형 STEP 모델은 형상을 먼저 표시하고 질량과 관성모멘트 계산이 완료될 때까지 진행 상태를 안내합니다."
+                ]
+              },
+              {
                 "title": "Ver 26.12.16",
                 "items": [
                   "`[개선]` STEP 모델의 툴 부하와 암 로드를 실제 닫힌 솔리드 형상 기준으로 계산하고, 부피가 없는 표면 형상은 재질 입력과 계산에서 제외합니다.",
@@ -940,6 +955,15 @@
             "title": "Robot Tool Selector",
             "versions": [
               {
+                "title": "Ver 26.12.22",
+                "items": [
+                  "`[개선]` CAD 모드에서 전에 불러온 동일한 STEP 파일을 다시 열 때, 검증된 형상과 물성 데이터를 재사용해 대기 시간을 줄였습니다.",
+                  "`[개선]` 지원되는 대형 STEP 모델은 경량 미리보기로 전체 형상을 더 빨리 열고, 계산과 내보내기는 원본 물성 검증 후 이용할 수 있습니다.",
+                  "`[추가]` 툴 선정의 핵심 수치와 다관절 모델의 손목 부하 곡선을 한 장짜리 PDF 보고서로 저장할 수 있습니다.",
+                  "`[수정]` 음수 무게중심 좌표는 부하 계산에 그대로 반영하고, 매뉴얼 곡선의 표시 범위와 J5·J6 축 기준 거리를 구분해 안내합니다."
+                ]
+              },
+              {
                 "title": "Ver 26.12.16",
                 "items": [
                   "`[개선]` CAD 모드에서 32MB 이상이거나 내부 빈 공간·표면이 포함된 STEP 파일을 대용량 변환 방식으로 자동 불러오고, 기본 변환에 실패한 파일도 이어서 읽습니다.",
@@ -1048,6 +1072,12 @@
           {
             "title": "Project Generator",
             "versions": [
+              {
+                "title": "Ver 26.12.22",
+                "items": [
+                  "`[수정]` 토크 모니터링에 IMC100R SPC25 기본 설정의 축별 전류 환산 계수를 적용하고 S60과 GS60을 구분해 선택할 수 있도록 수정했습니다."
+                ]
+              },
               {
                 "title": "Ver 26.11.21",
                 "items": [
@@ -2531,6 +2561,21 @@
             "title": "3D Simulation",
             "versions": [
               {
+                "title": "Ver 26.12.22",
+                "items": [
+                  "`[Added]` Simulate rotary cylinders by setting the rotation axis and angle.",
+                  "`[Added]` Pick up and move a copy while leaving the original object in place.",
+                  "`[Improved]` Resize the OLP editor and log panes and keep each robot’s editing position and unsaved status when switching robots.",
+                  "`[Improved]` Each toolbar stays on one line in narrow windows. Find and load robots by image or model number in the model picker.",
+                  "`[Fixed]` Low quality now shows the same robot connectors and ports as high quality.",
+                  "`[Fixed]` Mouse-wheel zoom no longer slows down after reopening a workspace.",
+                  "`[Fixed]` OLP now applies SetAcc acceleration and deceleration to motion and cycle time, and restores the move command’s settings when turned OFF.",
+                  "`[Fixed]` OLP TimeOut and the cycle-time panel now report the same simulated time rather than browser elapsed time.",
+                  "`[Fixed]` STEP import now recovers from damaged or incomplete cached data by converting the original file again.",
+                  "`[Improved]` Large STEP models appear before mass and inertia calculations finish, with status shown while calculations continue."
+                ]
+              },
+              {
                 "title": "Ver 26.12.16",
                 "items": [
                   "`[Improved]` Tool and arm load calculations for STEP models now use actual closed solid geometry, excluding zero-volume surface shapes from material inputs and mass calculations.",
@@ -3085,6 +3130,15 @@
             "title": "Robot Tool Selector",
             "versions": [
               {
+                "title": "Ver 26.12.22",
+                "items": [
+                  "`[Improved]` CAD mode reuses verified geometry and mass properties when reopening the same STEP file, reducing wait time.",
+                  "`[Improved]` Supported large STEP files show the full model faster in a lightweight preview, with calculation and export available after the original mass properties are verified.",
+                  "`[Added]` Save key Tool Selector results and wrist load curves for articulated robots in a one-page PDF report.",
+                  "`[Fixed]` Negative center-of-gravity coordinates are kept in the load calculation, with the manual chart range and the distances from the J5 and J6 axes explained separately."
+                ]
+              },
+              {
                 "title": "Ver 26.12.16",
                 "items": [
                   "`[Improved]` CAD mode now automatically uses the large-model converter for STEP files of 32 MB or larger and files with internal cavities or surfaces, and retries with it if standard conversion fails.",
@@ -3193,6 +3247,12 @@
           {
             "title": "Project Generator",
             "versions": [
+              {
+                "title": "Ver 26.12.22",
+                "items": [
+                  "`[Fixed]` Torque monitoring now uses per-axis current conversion factors for the default IMC100R SPC25 settings. S60 and GS60 are listed separately."
+                ]
+              },
               {
                 "title": "Ver 26.11.21",
                 "items": [
@@ -4675,6 +4735,21 @@
             "title": "3D Simulation",
             "versions": [
               {
+                "title": "Ver 26.12.22",
+                "items": [
+                  "`[新增]` 可通过设置旋转轴和角度模拟摆动气缸。",
+                  "`[新增]` 拾取时可仅移动副本，并将原件保留在原位。",
+                  "`[改进]` 在 OLP 中可调整编辑器和日志窗格的高度，切换机器人时会保留各自的编辑位置和未保存状态。",
+                  "`[改进]` 在窄窗口中，顶部和底部工具栏各占一行，可在型号选择窗口中按图片和型号查找并加载机器人。",
+                  "`[修复]` 低画质模式下显示的机器人连接器和端口布局现已与高画质模式一致。",
+                  "`[修复]` 修复了重新打开工作区后鼠标滚轮缩放变慢的问题。",
+                  "`[修复]` OLP 现将 SetAcc 的加速和减速设置应用于运动和节拍，关闭后恢复移动指令的设置。",
+                  "`[修复]` OLP 的 TimeOut 与周期时间面板现在显示同一仿真时间，不再以浏览器经过时间为准。",
+                  "`[修复]` 修复了 STEP 转换缓存损坏或不完整导致导入停滞的问题，系统会从原文件重新转换。",
+                  "`[改进]` 导入大型 STEP 模型时会先显示几何模型，并在质量和惯量计算完成前显示当前状态。"
+                ]
+              },
+              {
                 "title": "Ver 26.12.16",
                 "items": [
                   "`[改进]` STEP 模型的工具负载和臂负载改为按实际封闭实体几何计算，无体积的表面几何将从材料输入和质量计算中排除。",
@@ -5229,6 +5304,15 @@
             "title": "Robot Tool Selector",
             "versions": [
               {
+                "title": "Ver 26.12.22",
+                "items": [
+                  "`[改进]` 在 CAD 模式下重新打开同一个 STEP 文件时，会复用已验证的几何和物性数据，缩短等待时间。",
+                  "`[改进]` 支持的大型 STEP 文件可通过轻量预览更快显示完整模型，验证原始文件的质量属性后即可计算和导出。",
+                  "`[新增]` 可将工具选型结果中的主要数值和关节机器人的腕部负载曲线保存为单页 PDF 报告。",
+                  "`[修复]` 负载计算保留重心坐标的负值，并分别说明手册曲线的显示范围和重心到 J5、J6 轴的距离。"
+                ]
+              },
+              {
                 "title": "Ver 26.12.16",
                 "items": [
                   "`[改进]` CAD 模式下对 32 MB 及以上或包含内部空腔、表面的 STEP 文件自动切换为大模型转换方式加载，常规转换失败时也会自动重试加载。",
@@ -5337,6 +5421,12 @@
           {
             "title": "Project Generator",
             "versions": [
+              {
+                "title": "Ver 26.12.22",
+                "items": [
+                  "`[修复]` 扭矩监控现采用 IMC100R SPC25 默认设置下各轴的电流换算系数，并可分别选择 S60 和 GS60。"
+                ]
+              },
               {
                 "title": "Ver 26.11.21",
                 "items": [
@@ -6819,6 +6909,21 @@
             "title": "3D Simulation",
             "versions": [
               {
+                "title": "Ver 26.12.22",
+                "items": [
+                  "`[Bổ sung]` Có thể mô phỏng xi lanh quay bằng cách đặt trục và góc quay.",
+                  "`[Bổ sung]` Có thể gắp và di chuyển bản sao trong khi giữ nguyên vị trí của vật gốc.",
+                  "`[Cải tiến]` Trong OLP, bạn có thể điều chỉnh chiều cao khung soạn thảo và nhật ký, đồng thời giữ vị trí chỉnh sửa và trạng thái chưa lưu của từng robot khi chuyển đổi.",
+                  "`[Cải tiến]` Trong cửa sổ hẹp, mỗi thanh công cụ chỉ chiếm một dòng. Bạn có thể tìm và tải robot theo hình ảnh hoặc mã mẫu trong cửa sổ chọn mẫu.",
+                  "`[Sửa lỗi]` Chế độ chất lượng thấp hiện hiển thị các đầu nối và cổng của robot giống như chế độ chất lượng cao.",
+                  "`[Sửa lỗi]` Thu phóng bằng con lăn chuột không còn bị chậm sau khi mở lại không gian làm việc.",
+                  "`[Sửa lỗi]` OLP áp dụng thiết lập tăng và giảm tốc SetAcc cho chuyển động và thời gian chu kỳ; khi tắt, hệ thống dùng lại thiết lập của lệnh di chuyển.",
+                  "`[Sửa lỗi]` TimeOut và bảng thời gian chu kỳ trong OLP nay hiển thị cùng thời gian mô phỏng thay vì thời gian thực của trình duyệt.",
+                  "`[Sửa lỗi]` Đã khắc phục tình trạng nhập STEP bị treo do dữ liệu lưu đệm bị lỗi hoặc không đầy đủ bằng cách chuyển đổi lại tệp gốc.",
+                  "`[Cải tiến]` Mô hình STEP lớn được hiển thị trước và trạng thái tính toán được cập nhật cho đến khi hoàn tất tính khối lượng và mômen quán tính."
+                ]
+              },
+              {
                 "title": "Ver 26.12.16",
                 "items": [
                   "`[Cải tiến]` Tính toán tải dụng cụ và tải cánh tay cho mô hình STEP hiện dựa trên hình khối đặc kín thực tế, đồng thời loại bỏ các bề mặt không có thể tích khỏi phần nhập vật liệu và tính khối lượng.",
@@ -7373,6 +7478,15 @@
             "title": "Robot Tool Selector",
             "versions": [
               {
+                "title": "Ver 26.12.22",
+                "items": [
+                  "`[Cải tiến]` Khi mở lại cùng một tệp STEP trong chế độ CAD, chương trình sử dụng lại dữ liệu hình học và đặc tính khối lượng đã xác minh để giảm thời gian chờ.",
+                  "`[Cải tiến]` Các tệp STEP lớn được hỗ trợ hiển thị toàn bộ mô hình nhanh hơn bằng bản xem trước nhẹ; chỉ có thể tính toán và xuất tệp sau khi xác minh đặc tính khối lượng của tệp gốc.",
+                  "`[Bổ sung]` Có thể lưu các số liệu chính và đường cong tải cổ tay của robot khớp nối trong báo cáo PDF một trang.",
+                  "`[Sửa lỗi]` Phép tính tải giữ nguyên tọa độ trọng tâm âm và giải thích riêng phạm vi biểu đồ trong tài liệu và khoảng cách đến các trục J5, J6."
+                ]
+              },
+              {
                 "title": "Ver 26.12.16",
                 "items": [
                   "`[Cải tiến]` Trong chế độ CAD, các tệp STEP từ 32 MB trở lên hoặc có khoang rỗng, bề mặt được tự động tải bằng trình chuyển đổi mô hình lớn, và tự động thử lại nếu chuyển đổi thông thường thất bại.",
@@ -7481,6 +7595,12 @@
           {
             "title": "Project Generator",
             "versions": [
+              {
+                "title": "Ver 26.12.22",
+                "items": [
+                  "`[Sửa lỗi]` Giám sát mô-men xoắn sử dụng hệ số quy đổi dòng điện từng trục theo cài đặt mặc định của IMC100R SPC25 và cho phép chọn riêng S60 và GS60."
+                ]
+              },
               {
                 "title": "Ver 26.11.21",
                 "items": [
@@ -8963,6 +9083,21 @@
             "title": "3D Simulation",
             "versions": [
               {
+                "title": "Ver 26.12.22",
+                "items": [
+                  "`[Eklendi]` Dönüş ekseni ve açısı ayarlanarak döner silindirler simüle edilebilir.",
+                  "`[Eklendi]` Asıl nesneyi yerinde bırakıp kopyasını alarak taşıyabilirsiniz.",
+                  "`[İyileştirme]` OLP’de düzenleyici ve günlük bölmelerinin yüksekliğini ayarlayabilirsiniz ve robotlar arasında geçiş yaptığınızda her robotun imleç konumu ve kaydedilmemiş değişiklik durumu korunur.",
+                  "`[İyileştirme]` Dar pencerelerde üst ve alt araç çubukları birer satırda kalır. Model seçme penceresinde robotları görsel veya model numarasıyla bulup yükleyebilirsiniz.",
+                  "`[Düzeltildi]` Düşük kalitede artık yüksek kalitedekiyle aynı robot konnektörleri ve bağlantı noktaları gösterilir.",
+                  "`[Düzeltildi]` Çalışma alanı yeniden açıldığında fare tekerleğiyle yakınlaştırma ve uzaklaştırmanın yavaşlaması düzeltildi.",
+                  "`[Düzeltildi]` OLP, SetAcc hızlanma ve yavaşlama ayarlarını harekete ve çevrim süresine uygular; OFF ile hareket komutunun ayarlarına döner.",
+                  "`[Düzeltildi]` OLP TimeOut ve çevrim süresi paneli artık tarayıcıda geçen süre yerine aynı simülasyon süresini gösterir.",
+                  "`[Düzeltildi]` Bozuk veya eksik STEP önbellek verileri içe aktarmayı durdurursa kaynak dosya yeniden dönüştürülür.",
+                  "`[İyileştirildi]` Büyük STEP modellerinde geometri önce gösterilir, kütle ve atalet hesabı sürerken işlem durumu görüntülenir."
+                ]
+              },
+              {
                 "title": "Ver 26.12.16",
                 "items": [
                   "`[İyileştirildi]` STEP modelleri için takım ve kol yükü hesaplamaları artık gerçek kapalı katı geometriye göre yapılır; hacmi olmayan yüzeyler malzeme girişinden ve kütle hesabından hariç tutulur.",
@@ -9517,6 +9652,15 @@
             "title": "Robot Tool Selector",
             "versions": [
               {
+                "title": "Ver 26.12.22",
+                "items": [
+                  "`[İyileştirildi]` CAD modunda aynı STEP dosyası yeniden açıldığında doğrulanmış geometri ve kütle özellikleri yeniden kullanılarak bekleme süresi kısaltılır.",
+                  "`[İyileştirildi]` Desteklenen büyük STEP dosyalarının tamamı hafif önizlemeyle daha hızlı gösterilir; hesaplama ve dışa aktarma için özgün dosyanın kütle özellikleri doğrulanır.",
+                  "`[Eklendi]` Takım seçiminin temel sonuçları ve eklemli robotların bilek yükü eğrileri tek sayfalık bir PDF raporuna kaydedilebilir.",
+                  "`[Düzeltildi]` Yük hesabında negatif ağırlık merkezi koordinatları korunur; kılavuz grafiğinin kapsamı ve J5 ile J6 eksenlerine olan uzaklıklar ayrı ayrı açıklanır."
+                ]
+              },
+              {
                 "title": "Ver 26.12.16",
                 "items": [
                   "`[İyileştirildi]` CAD modunda 32 MB ve üzeri ya da iç boşluk ve yüzey içeren STEP dosyaları büyük model dönüştürücüsüyle otomatik olarak yüklenir; standart dönüştürme başarısız olursa da bu yöntemle devam edilir.",
@@ -9625,6 +9769,12 @@
           {
             "title": "Project Generator",
             "versions": [
+              {
+                "title": "Ver 26.12.22",
+                "items": [
+                  "`[Düzeltildi]` Tork izlemede IMC100R SPC25 varsayılan ayarlarına göre eksen başına akım dönüşüm katsayıları uygulanır ve S60 ile GS60 ayrı ayrı seçilebilir."
+                ]
+              },
               {
                 "title": "Ver 26.11.21",
                 "items": [
@@ -11107,6 +11257,21 @@
             "title": "3D Simulation",
             "versions": [
               {
+                "title": "Ver 26.12.22",
+                "items": [
+                  "`[Добавлено]` Поворотные цилиндры можно моделировать, задавая ось и угол поворота.",
+                  "`[Добавлено]` При захвате можно перемещать копию, оставляя исходный объект на месте.",
+                  "`[Улучшено]` В OLP можно менять высоту редактора и журнала, а при переключении между роботами сохраняются позиция курсора и отметка о несохранённых изменениях.",
+                  "`[Улучшено]` В узком окне каждая панель инструментов занимает одну строку. В окне выбора модели можно найти и загрузить робота по изображению или номеру модели.",
+                  "`[Исправлено]` В режиме низкого качества теперь отображаются те же разъёмы и порты робота, что и в режиме высокого качества.",
+                  "`[Исправлено]` После повторного открытия рабочей области масштабирование колёсиком мыши больше не замедляется.",
+                  "`[Исправлено]` В OLP настройки ускорения и замедления SetAcc учитываются при движении и расчёте времени цикла, а OFF возвращает настройки команды движения.",
+                  "`[Исправлено]` TimeOut и панель времени цикла в OLP теперь показывают одно и то же время симуляции, а не время работы браузера.",
+                  "`[Исправлено]` Устранено зависание импорта STEP при повреждённом или неполном кэше: преобразование повторяется из исходного файла.",
+                  "`[Улучшено]` Геометрия крупных моделей STEP отображается до завершения расчёта массы и момента инерции, а ход расчёта виден на экране."
+                ]
+              },
+              {
                 "title": "Ver 26.12.16",
                 "items": [
                   "`[Улучшено]` Расчёт нагрузки инструмента и манипулятора для моделей STEP теперь выполняется по фактической замкнутой твердотельной геометрии, а поверхности без объёма исключаются из ввода материала и расчёта массы.",
@@ -11661,6 +11826,15 @@
             "title": "Robot Tool Selector",
             "versions": [
               {
+                "title": "Ver 26.12.22",
+                "items": [
+                  "`[Улучшено]` В режиме CAD при повторном открытии того же файла STEP проверенные геометрия и массовые характеристики используются повторно, сокращая ожидание.",
+                  "`[Улучшено]` Для поддерживаемых крупных файлов STEP вся модель быстрее отображается в облегчённом предпросмотре; расчёт и экспорт доступны после проверки массовых характеристик исходного файла.",
+                  "`[Добавлено]` Основные результаты подбора инструмента и кривые нагрузки на запястье шарнирных роботов можно сохранить в одностраничном отчёте PDF.",
+                  "`[Исправлено]` При расчёте нагрузки сохраняются отрицательные координаты центра тяжести; область применимости графика из руководства и расстояния до осей J5 и J6 поясняются отдельно."
+                ]
+              },
+              {
                 "title": "Ver 26.12.16",
                 "items": [
                   "`[Улучшено]` В режиме CAD файлы STEP размером от 32 МБ либо содержащие внутренние полости и поверхности автоматически загружаются через преобразователь для крупных моделей; он же запускается при сбое стандартного преобразования.",
@@ -11769,6 +11943,12 @@
           {
             "title": "Project Generator",
             "versions": [
+              {
+                "title": "Ver 26.12.22",
+                "items": [
+                  "`[Исправлено]` Для мониторинга крутящего момента применены коэффициенты пересчёта тока по осям для стандартных настроек IMC100R SPC25, а модели S60 и GS60 теперь можно выбирать отдельно."
+                ]
+              },
               {
                 "title": "Ver 26.11.21",
                 "items": [

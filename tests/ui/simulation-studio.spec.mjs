@@ -20,7 +20,7 @@ async function openSimulator(page, exerciseAO = false) {
     await page.route('**/2_3DSimulation/main.js*', async route => {
         const response = await route.fetch();
         await route.fulfill({ response, body: await response.text() + `
-            window.studioTest = { THREE, state, renderSimulationScene, renderStudio, setJointAngle, openViewWindow,
+            window.studioTest = { THREE, state, renderSimulationScene, renderStudio, renderStandard, setJointAngle, openViewWindow,
                 selectSceneModel, setModelOutlineMode, applyModelColor, setCollisionMaterialHighlight, applyModelTransparencyVisual };` });
     });
     await page.goto('/2_3DSimulation/');
@@ -913,3 +913,38 @@ test('고정 뷰는 glTF 재질을 유지하고 STL에만 새 재질을 적용�
     expect(await page.evaluate(() => window.studioTest.intact())).toBe(true);
     expect(errors).toEqual([]);
 });
+
+for (const folder of ['IR-S7-50Z20', 'IR-R10H-120']) {
+    test('panel parity across quality modes ' + folder, async ({ page }) => {
+        const errors = await openSimulator(page);
+        await page.locator('#model-select').selectOption('robot:' + folder);
+        await page.waitForFunction(() => window.studioTest.state.activeArticulatedModel?.userData.tcpFrame);
+        const result = await page.evaluate(() => {
+            const { state, renderStudio, renderStandard } = window.studioTest;
+            const { renderer, scene, camera, models, activeArticulatedModel } = state;
+            const base = activeArticulatedModel.getObjectByName('P0');
+            const { geometry, material } = base;
+            const render = renderer.render;
+            let roles;
+            renderer.render = function (world, view) {
+                if (world === scene && view === camera && !scene.overrideMaterial) {
+                    roles = base.geometry.userData.panelFinishes?.map(f => f.kind).sort();
+                }
+                return render.apply(this, arguments);
+            };
+            try {
+                renderStudio(renderer, scene, camera, models, true);
+                const high = roles;
+                roles = null;
+                renderStandard(renderer, scene, camera, models, true);
+                return { high, low: roles, restored: geometry === base.geometry && material === base.material };
+            } finally {
+                renderer.render = render;
+            }
+        });
+        expect(result.high).toContain('contact');
+        expect(result.low).toEqual(result.high);
+        expect(result.restored).toBe(true);
+        expect(errors).toEqual([]);
+    });
+}

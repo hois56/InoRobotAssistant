@@ -1,5 +1,28 @@
 import { test, expect } from '@playwright/test';
 
+test('S60 and both GS60 part numbers export four monitored axes with SPC25 factors', async ({ page }) => {
+    await page.goto('/4_ProjectGenerator/');
+    await page.locator('#btnOption').click();
+    await page.locator('#chkTorque').check();
+    await page.locator('#btnApplyOptions').click();
+    const models = page.locator('#cmbRobotModel');
+    await expect(models.locator('option')).toHaveCount(28);
+    for (const [label, part, j3] of [
+        ['S60-120', '01741335', '0.565012'],
+        ['GS60-120 (01741178)', '01741178', '0.450731'],
+        ['GS60-120 (01741360)', '01741360', '0.450731'],
+    ]) {
+        await models.selectOption({ label });
+        const [plc, vars] = await page.evaluate(() => [
+            handleGeneratedContent('PLC_internal.pro'), JSON.parse(handleGeneratedContent('MonitorGlobalVars.jsn'))
+        ]);
+        expect(plc).toContain('-INT_' + part);
+        expect(plc).toContain('GetTorque(3) * ' + j3);
+        expect(plc).not.toMatch(/GetTorque\([56]\)/);
+        expect(vars.filter(name => name.endsWith('_torque'))).toHaveLength(8);
+    }
+});
+
 async function checkTableContrast(page, view) {
     const table = page.locator('#tableContainer table');
     await expect(table.locator('tbody tr').first()).toBeVisible();

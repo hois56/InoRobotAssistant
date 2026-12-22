@@ -148,7 +148,7 @@ test('assignment and TimeOut barriers wait for the last physical movement', asyn
     assert.equal(f.runtime.stopwatches.size, 1);
     f.gates[2].resolve();
     await running;
-    assert.equal(f.runtime.stopwatches.size, 0);
+    assert.equal(f.runtime.stopwatches.size, 1, 'TimeOut reads the slot without clearing it.');
     assert.ok(f.runtime.readSymbol('D[0]') > 0);
 });
 
@@ -162,7 +162,7 @@ test('a long queue drain already yielded and does not add a timer before TimeOut
     f.advanceClock(100);
     f.gates[1].resolve();
     await running;
-    assert.equal(f.runtime.readSymbol('D[0]'), 0.2, 'TimeOut must still read the unchanged physical clock.');
+    assert.equal(f.runtime.readSymbol('D[0]'), 0.2, 'Adapters without planned durations retain the measured motion duration.');
     assert.deepEqual(f.timers, [], 'Waiting for physical completion must not trigger a redundant interpreter timer.');
 });
 

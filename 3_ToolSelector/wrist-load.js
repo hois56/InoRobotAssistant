@@ -129,8 +129,10 @@ globalThis.ToolWrist = (() => {
     // IR-R11 has an 11.3 kg maximum in §1.7, but Figure 1-13 stops at 11 kg.
     const aboveChartMass = !overload && M > profile.masses.at(-1);
     const outerB = radialLimit(envelope(robot, profile.masses[0]), Cz);
-    const beyondReference = M < profile.masses[0] && (outerB === null || b > outerB);
-    const review = aboveChartMass || Cz < 0 || offset !== robot.j5 || beyondReference ||
+    // The manufacturer's chart only plots a >= 0. A missing ordinate behind
+    // the flange is not a failed load check, even below the first reference mass.
+    const beyondReference = Cz >= 0 && M < profile.masses[0] && (outerB === null || b > outerB);
+    const review = aboveChartMass || offset !== robot.j5 || beyondReference ||
       Cz > profile.width || b > profile.height;
     const chart = { profile, curve, a: Cz, b, overload, outside, review, aboveChartMass, beyondReference };
     return { rows, j5, j6, i6, chart };

@@ -1,8 +1,8 @@
 import { uiText } from './ui-language.mjs';
 import * as THREE from 'three';
-import { EquipmentScene, equipmentObjectRef } from './equipment-scene.mjs?v=20261123-grip-time';
-import { createEquipmentUi } from './equipment-ui.mjs?v=20261123-live-settings';
-import { EQUIPMENT_LABELS, normalizeEquipmentDefinition, validateEquipmentDefinitions, equipmentMotionGroups, equipmentReferences, normalizeEquipmentBindings } from './equipment-core.mjs?v=20261107-object-home-1';
+import { EquipmentScene, equipmentObjectRef } from './equipment-scene.mjs?v=20261217-rotary-copy-1';
+import { createEquipmentUi } from './equipment-ui.mjs?v=20261217-rotary-copy-1';
+import { EQUIPMENT_LABELS, normalizeEquipmentDefinition, validateEquipmentDefinitions, equipmentMotionGroups, equipmentReferences, normalizeEquipmentBindings } from './equipment-core.mjs?v=20261217-rotary-copy-1';
 
 export function createEquipmentApp(adapter) {
     const resolve = ref => {
@@ -69,9 +69,19 @@ export function createEquipmentApp(adapter) {
     }
     function objects() {
         const structural = adapter.definitions().filter(def => !['OBJECT', 'VACUUM'].includes(def.type)).flatMap(def => [def.bodyRef, ...equipmentReferences(def), ...equipmentMotionGroups(def).map(([ref]) => ref), ...(def.type === 'FILM_PEEL' ? equipmentReferences(def, 'filmGripRef') : [])]).map(resolve).filter(Boolean);
-        const registered = adapter.definitions().filter(def => def.type === 'OBJECT' && def.enabled).flatMap(def => equipmentReferences(def)).map(resolve).filter(item => item && !item.model.userData.tcpFrame && !item.model.userData.equipmentFilm);
-        return registered.filter((candidate, index) => !registered.some((other, j) => j !== index && (other.object === candidate.object ? j < index : within(candidate.object, other.object)))
+        const registered = adapter.definitions().filter(def => def.type === 'OBJECT' && def.enabled)
+            .flatMap(def => equipmentReferences(def).map(ref => {
+                const item = resolve(ref);
+                return item && { ...item, copyOnPick: def.copyOnPick === true && !item.model.userData.pickupCopySource };
+            })).filter(item => item && !item.model.userData.tcpFrame && !item.model.userData.equipmentFilm);
+        const sources = registered.filter((candidate, index) => !registered.some((other, j) => j !== index && (other.object === candidate.object ? j < index : within(candidate.object, other.object)))
             && !structural.some(item => within(item.object, candidate.object) || within(candidate.object, item.object)));
+        // Products that have been placed can be picked again, but do not themselves spawn products.
+        const sourceRefs = new Set(sources.map(item => item.ref));
+        const copies = adapter.models().filter(model => sourceRefs.has(model.userData.pickupCopySource))
+            .map(model => ({ model, object: model, ref: equipmentObjectRef(adapter.modelId(model)) }))
+            .filter(item => !sourceRefs.has(item.ref));
+        return sources.concat(copies);
     }
     function releaseUnregistered() {
         const refs = new Set(objects().map(item => item.ref));
@@ -106,7 +116,8 @@ export function createEquipmentApp(adapter) {
         runtime.stop();
         const before = adapter.snapshot();
         const previous = adapter.definitions().find(item => item.id === def.id);
-        const sameStructure = previous && ['type', 'bodyRef', 'robotRef', 'axis'].every(key => def[key] === previous[key])
+        const sameStructure = previous && ['type', 'bodyRef', 'robotRef'].every(key => def[key] === previous[key])
+            && (def.type === 'ROTARY_CYLINDER' ? def.movingRef === previous.movingRef : def.axis === previous.axis)
             && (def.type !== 'FILM_PEEL' || ['movingRef', 'pullerRef', 'filmGripRef', 'filmGripSide', 'filmGripOffset', 'filmGripWidth', 'filmLength', 'filmWidth'].every(key => def[key] === previous[key]) && JSON.stringify(def.filmGripRefs) === JSON.stringify(previous.filmGripRefs));
         const simple = ['OBJECT', 'VACUUM'].includes(def.type);
         if (simple) {
@@ -198,6 +209,7 @@ export function createEquipmentApp(adapter) {
     }
     function resetObjects(target = 'all') {
             let selected = resolve(target);
+            if (selected?.model.userData.pickupCopySource) selected = resolve(selected.model.userData.pickupCopySource) || selected;
             const source = selected?.model.userData.gripObjectSource;
             if (source?.mode === 'part-copy') selected = resolve(equipmentObjectRef(source.sourceModelId, source.sourcePartIndex)) || selected;
             const definitions = adapter.definitions().filter(def => def.type === 'OBJECT'
@@ -214,7 +226,7 @@ export function createEquipmentApp(adapter) {
             const targets = definitions.flatMap(def => equipmentReferences(def)).map(resolve).filter(Boolean);
             for (const def of adapter.definitions()) {
                 const held = [def.runtime.heldRef, ...(def.runtime.heldObjects || []).map(item => item.ref)].map(resolve).filter(Boolean);
-                if (held.some(item => targets.some(target => within(item.object, target.object) || within(target.object, item.object)))) {
+                if (held.some(item => targets.some(target => item.model.userData.pickupCopySource === target.ref || within(item.object, target.object) || within(target.object, item.object)))) {
                     runtime.release(def);
                     if (def.type === 'OBJECT') runtime.manual.delete(def.id);
                     else if (def.type === 'VACUUM') runtime.manual.set(def.id, 'REVERSE');

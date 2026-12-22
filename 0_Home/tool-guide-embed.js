@@ -1216,6 +1216,7 @@
     function simulationScene(cue) {
         const api = simApi();
         if (!api) return;
+        document.getElementById('robot-picker-dialog')?.close();
         const pickerCue = ['simulation_test_dialog', 'simulation_test_confirm_focus', 'simulation_test_confirm_press'].includes(cue);
         if (!pickerCue) closeTestPicker();
         api.setCue?.(cue);
@@ -1316,16 +1317,18 @@
         clearEffects: () => { snapAnchor?.remove(); snapAnchor = null; },
         reset() {
             closeTestPicker();
+            document.getElementById('robot-picker-dialog')?.close();
             simApi()?.setPaused?.(true);
             simApi()?.reset?.();
         },
         steps: [
             {
                 id: 'sim_model', enter: scene('simulation_reset'),
-                target: () => ['#model-select', menuEl], result: '#canvas-container', resultAt: 2300,
-                pointer: elapsed => (elapsed < 2300 ? '#model-select' : null),
-                menu: { select: '#model-select', open: 800, pick: 2000, match: option => /IR-S4/i.test(option.textContent), apply: scene('simulation_model_loading') },
-                actions: [[3400, scene('simulation_model_loaded')]],
+                target: elapsed => elapsed < 800 ? '#btn-model-picker' : '#robot-picker-dialog',
+                pointer: elapsed => elapsed < 800 ? '#btn-model-picker' : elapsed < 2100 ? '#robot-picker-dialog [data-robot-key="robot:IR-S4-40Z15"]' : null,
+                result: '#canvas-container', resultAt: 2100, scroll: false, click: [750, 2000],
+                actions: [[800, () => document.getElementById('btn-model-picker')?.click()],
+                    [2100, scene('simulation_model_loading')], [3400, scene('simulation_model_loaded')]],
                 complete: scene('simulation_model_loaded')
             },
             { id: 'sim_view', enter: scene('simulation_model_loaded'), target: '#canvas-container', pointer: false, ring: false, scroll: false },

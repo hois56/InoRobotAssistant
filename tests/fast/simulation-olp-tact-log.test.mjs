@@ -54,8 +54,7 @@ test('each move is timed by its planned duration, Delay is non-motion time and T
     assert.ok(log.moves.every(move => move.done && !move.failed && !move.estimated));
     assert.deepEqual(log.cycles.map(cycle => [cycle.index, cycle.seconds, cycle.motionSeconds, cycle.waitSeconds, cycle.moveCount]),
         [[1, 2.5, 2, 0.5, 2], [2, 1.25, 1.25, 0, 1]]);
-    // TimeOut still writes its wall-clock value; the adapters returned at once, so it is far below the model time.
-    assert.ok(runtime.readSymbol('D[0]') < 1);
+    assert.equal(runtime.readSymbol('D[0]'), log.cycles[1].seconds);
     assert.deepEqual(olpTactMovesForCycle(log, 1).map(move => move.target), ['P[1]', 'P[2]']);
     assert.ok(changes.length >= 8, 'the UI is told about every move and cycle');
     assert.deepEqual(log.moves[2], {...log.moves[2], speed: 80, zone: 'CP', process: 'main', functionName: 'main', file: 'main.pro', line: 6});
@@ -104,4 +103,28 @@ test('a failed move is marked instead of being counted', async () => {
     await assert.rejects(runtime.run(), /IK failed/);
     assert.deepEqual(runtime.tactLog.moves.map(move => [move.failed, move.seconds]), [[true, null]]);
     assert.equal(runtime.tactLog.clock, 0);
+});
+
+test('program timer slots can be read repeatedly and restart independently', async () => {
+    const {runtime} = fixture([
+        'TimeStart(0);', 'Delay T[0.125];', 'TimeStart(1);',
+        'Delay T[0.25];', 'TimeOut(0,D[0]);', 'TimeOut(1,D[1]);',
+        'Delay T[0.125];', 'TimeOut(0,D[2]);', 'TimeStart(0);',
+        'Delay T[0.25];', 'TimeOut(0,D[3]);', 'TimeOut(1,D[4]);', 'TimeOut(2,D[5]);'
+    ]);
+    await runtime.run();
+    assert.deepEqual([0, 1, 2, 3, 4, 5].map(i => runtime.readSymbol('D[' + i + ']')),
+        [0.375, 0.25, 0.5, 0.25, 0.625, 0]);
+});
+test('rearming a cycle timer excludes earlier moves from that cycle', async () => {
+    const {runtime} = fixture([
+        'TimeStart(0);', 'MovJ P[1],V[100],Z[0];', 'TimeStart(0);',
+        'MovJ P[2],V[100],Z[0];', 'TimeOut(0,D[0]);'
+    ]);
+    await runtime.run();
+    const [cycle] = runtime.tactLog.cycles;
+    assert.equal(runtime.readSymbol('D[0]'), 0.75);
+    assert.equal(cycle.seconds, 0.75);
+    assert.equal(cycle.motionSeconds, 0.75);
+    assert.equal(cycle.moveCount, 1);
 });

@@ -36,7 +36,7 @@ const ProjectEditor = (() => {
         }
         const monitors = ['xReIO_run_all_static', 'xwProcess_wait_pos', 'xwProcess_work_pos', 'ywProcess_wait_comp', 'ywProcess_work_comp', 'ywProcess_wait_busy', 'ywProcess_work_busy', 'xwSet_speed', 'ywReIO_cur_control', 'yRemote_mode_sts', 'B_Tool', 'B_Wobj', 'B_PR', 'B_path', 'B_Cur_process', 'yRobot_homing', 'R_Cur_pos', 'xwP_file_switch'];
         if (o.EnableTcpSpeed) monitors.push('D_TCP_speed');
-        if (o.EnableTorque) for (let i = 1; i <= 6; i++) monitors.push(`D_J${i}_cur_torque`, `D_J${i}_max_torque`);
+        if (o.EnableTorque) monitors.push(...G.TorqueMonitorVariables(o.RobotName));
         files['Data/MonitorGlobalVars.jsn'] = JSON.stringify(monitors);
         let stage = 0;
         for (const s of steps) {

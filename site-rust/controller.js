@@ -60,38 +60,35 @@ const ControllerFiles = (() => {
             for (let i=0; i<s.length; i++) buffer[at++] = s.charCodeAt(i);
         }
     }
-    // Keep only the last model's lookup, as a single export uses it repeatedly.
+    // Imported projects retain their original headers. Map only the known
+    // earlier catalog entries to their SPC25 equivalents for monitoring.
+    const legacyModels = new Map([
+        ['IR-S25-80Z42S5-C2LNHX_01741243', 'IR-S25-80Z42S5-C2LNHX-INT_01741354'],
+        ['IR-S25-100Z42S5-C2LNHX_01741244', 'IR-S25-100Z42S5-C2LNHX-INT_01741353'],
+        ['IR-S60-120Z40S5-C1LNSX-INT_01741178', 'IR-GS60-120Z40S5-C1LNSX-INT_01741178'],
+        ['IR-R15H-145S5-C1NH_01741152', 'IR-R15H-145S5-C1NH-INT_01741446'],
+        ['IR-R20H-120S5-INT', 'IR-R20H-120S5-C1NH-INT_01741447']
+    ]);
+    function catalogName(robotName) {
+        const name = String(robotName).trim().toUpperCase();
+        return legacyModels.get(name) || name;
+    }
+    // SPC25 GetActualCurPercent, using the factory limits and no program override.
     let lastTorqueModel, lastTorqueCsv, lastRatios;
     function torqueRatios(robotName) {
         const csv = Assets.Robots_Torque;
-        if (robotName === lastTorqueModel && csv === lastTorqueCsv) return lastRatios;
-        let ratios = [1.0, 1.0, 1.0, 1.0, 1.0, 1.0];
-        let csvLines = Assets.Robots_Torque.split(/\r?\n/);
-        let foundRobot = null;
-        for (let i = 1; i < csvLines.length; i++) {
-            let cols = csvLines[i].split(',');
-            if (cols.length < 6) continue;
-            let mName = cols[0].trim();
-            if (!mName) continue;
-
-            if (foundRobot && mName !== foundRobot) {
-                if (ratios.some(r => r !== 1.0)) break;
-            }
-            if (robotName.toLowerCase().includes(mName.toLowerCase()) || mName.toLowerCase().includes(robotName.toLowerCase())) {
-                foundRobot = mName;
-                let axis = cols[1].trim().toUpperCase();
-                let ratio = parseFloat(cols[5]) || 1.0;
-                if (axis === 'J1') ratios[0] = ratio;
-                else if (axis === 'J2') ratios[1] = ratio;
-                else if (axis === 'J3') ratios[2] = ratio;
-                else if (axis === 'J4') ratios[3] = ratio;
-                else if (axis === 'J5') ratios[4] = ratio;
-                else if (axis === 'J6') ratios[5] = ratio;
-            }
+        const model = catalogName(robotName);
+        if (model === lastTorqueModel && csv === lastTorqueCsv) return lastRatios;
+        const ratios = Array(6).fill('1.000');
+        for (const line of csv.split(/\r?\n/)) {
+            const [name, axis, , , , factor] = line.split(',');
+            if (!name || !axis || !/^J[1-6]$/.test(axis)) continue;
+            if (name !== model && !(model.startsWith('IR-') && name.startsWith(model + '-'))) continue;
+            if (Number(factor) > 0) ratios[Number(axis[1]) - 1] = Number(factor).toFixed(6);
         }
-        lastTorqueModel = robotName;
+        lastTorqueModel = model;
         lastTorqueCsv = csv;
-        return lastRatios = ratios.map(r => r.toFixed(3));
+        return lastRatios = ratios;
     }
     const trayFiles = new Set(['offset_program','tray_function','labels_file','warning_file']);
     const waitFiles = new Set(['process_program','initial_program','teach_program','points_file']);
@@ -102,7 +99,7 @@ const ControllerFiles = (() => {
         const flags = [o.EnableTeachingMode,o.EnableToolControl,o.EnableMultiRecipe,o.EnableTcpSpeed,o.EnableTorque,
             o.EnableWaitPos !== false,o.EnableProcessBusy !== false,o.ToolControlType === 'DIO',o.PreserveProcessNumbers,scara]
             .reduce((bits,value,i) => bits | (Boolean(value) << i), 0);
-        const payload = kind === 'main_program' ? Number(String(o.RobotName).match(/IR-(?:TS|[RS])(\d+)/i)?.[1] ?? 7) : 0;
+        const payload = kind === 'main_program' ? Number(String(o.RobotName).match(/IR-(?:[TG]?S|R)(\d+)/i)?.[1] ?? 7) : 0;
         e.start_plan(flags, o.RecipeCount || 0, payload);
         for (const s of steps) {
             const values = [s.WorkType,s.WorkMethod,s.ToolType,s.ProcessName,s.VisionUse];
@@ -124,7 +121,7 @@ const ControllerFiles = (() => {
         for (let i=0; i<units; i+=8192) text += String.fromCharCode(...buffer.subarray(i,i+8192));
         return text;
     }
-    return { generate, torqueRatios };
+    return { generate, torqueRatios, catalogName };
 })();
 
 const Generator = {
@@ -167,10 +164,18 @@ const Generator = {
     },
 
     IsScara(robotName) {
+        const name = ControllerFiles.catalogName(robotName);
         return Assets.Robots_6_axis.split(/\r?\n/).some(line => {
             let cols = line.split(',');
-            return cols.length >= 4 && (cols[0].trim() + cols[1].trim() + cols[2].trim() + cols[3].trim()) === robotName;
+            return cols.length >= 4 && (cols[0].trim() + cols[1].trim() + cols[2].trim() + cols[3].trim()) === name;
         });
+    },
+
+    TorqueMonitorVariables(robotName) {
+        const vars = [];
+        const count = Generator.IsScara(robotName) ? 4 : 6;
+        for (let i = 1; i <= count; i++) vars.push(`D_J${i}_cur_torque`, `D_J${i}_max_torque`);
+        return vars;
     },
 
     ToolNo(step) {
@@ -320,7 +325,7 @@ const Generator = {
         sb += `Include "s01_initial.pro";\nInclude "s02_offset.pro";\n`;
         if (options.EnableToolControl) sb += `Include "s04_Tool_Control.pro";\n`;
         steps.forEach(s => sb += `Include "${s.ProcessName}.pro";\n`);
-        const payloadMatch = options.RobotName.match(/IR-(?:TS|[RS])(\d+)/i);
+        const payloadMatch = options.RobotName.match(/IR-(?:[TG]?S|R)(\d+)/i);
         const payload = payloadMatch ? parseInt(payloadMatch[1]) : 7;
         const calls = sim.Sequence.map(entry => {
             const s = steps.find(step => step.No === entry.No);

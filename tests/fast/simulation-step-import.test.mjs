@@ -130,6 +130,63 @@ test('대용량 조립 STEP는 직접 변환 성공 여부와 관계없이 부�
     assert.equal(messages.at(-1).segmented, true);
 });
 
+test('STEP 미리보기는 모든 형상을 먼저 전송하고 삼각분할로 손상되지 않은 솔리드를 측정한다', async () => {
+    const { context, kernel, messages, mesh } = fixture({ assembly: true });
+    const triangulated = new Set();
+    const measured = [];
+    kernel.copy = id => id + 100;
+    kernel.meshShape = id => { triangulated.add(id); return mesh; };
+    kernel.getSubShapes = id => [id];
+    kernel.isValid = id => { measured.push(id); return !triangulated.has(id); };
+    kernel.getVolume = () => 20;
+    kernel.getCenterOfMass = () => ({ x: 2, y: 3, z: 4 });
+    kernel.getInertia = () => [1, 0, 0, 0, 1, 0, 0, 0, 1];
+    await context.handleStepImportMessage({ data: { type: 'parse', requestId: 77, engine: 'large',
+        previewBeforeMass: true, fileBuffer: new ArrayBuffer(8) } });
+    const chunks = messages.filter(m => m.type === 'mesh').map(m => m.mesh);
+    assert.equal(chunks.length, 2);
+    assert.ok(chunks.every(m => m.stepMass.source === 'pending'));
+    assert.ok(messages.findIndex(m => m.phase === 'mass') > messages.findLastIndex(m => m.type === 'mesh'));
+    assert.equal(messages.at(-1).type, 'done');
+    assert.deepEqual(messages.at(-1).measurements.map(([id, mass]) => [id, mass.volumeMm3]),
+        chunks.map(m => [m.partId, 20]));
+    assert.ok(measured.every(id => !triangulated.has(id)));
+});
+
+test('저메모리·일부 또는 전체 복사 실패 시 선측정하되 인라인·지연 물성을 섞지 않는다', async () => {
+    for (const [deviceMemory, fail] of [[2, []], [8, [1]], [8, [2]], [8, [1, 2]]]) {
+        const { context, kernel, messages, mesh } = fixture({ assembly: true });
+        context.self.navigator = { deviceMemory };
+        const triangulated = new Set();
+        let copies = 0;
+        kernel.copy = id => {
+            if (fail.includes(++copies)) throw new Error('copy failed');
+            return id + 100;
+        };
+        kernel.meshShape = id => { triangulated.add(id); return mesh; };
+        kernel.getSubShapes = id => [id];
+        kernel.isValid = id => !triangulated.has(id);
+        kernel.getVolume = id => id % 100;
+        kernel.getCenterOfMass = () => ({ x: 0, y: 0, z: 0 });
+        kernel.getInertia = () => [1, 0, 0, 0, 1, 0, 0, 0, 1];
+        await context.handleStepImportMessage({ data: { type: 'parse', requestId: 78, engine: 'large',
+            previewBeforeMass: true, fileBuffer: new ArrayBuffer(8) } });
+        assert.equal(copies, deviceMemory < 4 ? 0 : 2);
+        assert.equal(messages.at(-1).type, 'done');
+        const chunks = messages.filter(m => m.type === 'mesh').map(m => m.mesh);
+        assert.equal(chunks.length, 2);
+        if (deviceMemory < 4) {
+            assert.deepEqual(chunks.map(m => m.stepMass.volumeMm3), [12, 13]);
+            assert.equal(messages.at(-1).measurements, undefined);
+        } else {
+            assert.ok(chunks.every(m => m.stepMass.source === 'pending'));
+            assert.deepEqual(messages.at(-1).measurements.map(([id, value]) => [id, value.volumeMm3]),
+                chunks.map((m, i) => [m.partId, 12 + i]));
+        }
+        assert.equal(messages.some(m => m.phase === 'mass'), deviceMemory >= 4 && fail.length < 2);
+    }
+});
+
 test('조립 STEP의 일부 부품 변환 실패를 성공으로 보고하지 않는다', async () => {
     const { parse, calls, messages } = fixture({ assembly: true, failPart: true });
     await parse();

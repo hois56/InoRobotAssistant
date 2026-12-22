@@ -117,9 +117,33 @@ test('블록 조립체의 관성곱과 편심이 있는 J5 회전 최대값을 �
     assert.ok(Math.abs(rows[3][1] - peak) < 1e-8);
 });
 
+test('R25: 음수 Z는 플랜지 오프셋에 부호 그대로 더하고 곡선 미표시만으로 재확인을 요구하지 않는다', () => {
+    const r = robot('R25');
+    // Below the lightest reference (10 kg): no extrapolated curve for Z < 0.
+    const load = { M: 8.64794245, Cx: -24.76941, Cy: -32.00192, Cz: -25.91263,
+        Ixx: 0.90507519, Iyy: 0.0566315, Izz: 0.9153623, Ixy: 0.00897888 };
+    const { j5, j6, rows, chart } = evaluate(r, r.j5, load);
+    assert.equal((j5 * 1000).toFixed(1), '105.2');
+    assert.equal((j6 * 1000).toFixed(1), '40.5');
+    assert.equal(InoSite.loadVerdicts(rows).worst, 0);
+    assert.equal(chart.a, load.Cz);
+    assert.equal(radialLimit(chart.curve, chart.a), null);
+    assert.equal(chart.outside, false);
+    assert.equal(chart.beyondReference, false);
+    assert.equal(chart.review, false);
+    const aligned = evaluate(r, r.j5, { ...load, Cz: -r.j5 });
+    assert.ok(Math.abs(aligned.j5 - j6) < 1e-12);
+    assert.equal(evaluate(r, r.j5, { ...load, Cx: -410, M: 1 }).chart.review, true);
+    assert.equal(evaluate(r, r.j5 + 1, load).chart.review, true);
+    const far = evaluate(r, r.j5, { ...load, Cz: -900 });
+    assert.equal(InoSite.loadVerdicts(far.rows).worst, 2);
+});
+
 test('부하 곡선을 적용할 수 없는 입력은 구분하고 SCARA는 J4 기준을 유지한다', () => {
     const r = robot('R10-140');
-    assert.equal(evaluate(r, r.j5, { ...point, Cz: -10 }).chart.review, true);
+    assert.equal(evaluate(r, r.j5, { ...point, Cz: -10 }).chart.review, false);
+    const r11 = robot('R11');
+    assert.equal(evaluate(r11, r11.j5, { ...point, M: 11.2, Cz: -10 }).chart.review, true);
     assert.equal(evaluate(r, 80, point).chart.review, true);
     assert.throws(() => evaluate(r, 0, point), RangeError);
     assert.throws(() => evaluate(r, r.j5, { ...point, M: 0 }), RangeError);

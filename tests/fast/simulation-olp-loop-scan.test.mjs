@@ -9,7 +9,7 @@ const source=fs.readFileSync(process.env.OLP_RUNTIME_TEST_SOURCE||new URL('../..
 function fixture(body,{onTimer=()=>{},readAddress=()=>0,maxLoopIterations,adapter={}}={}) {
     let clock=0,runtime;const timers=[];
     // Model a Windows host whose setTimeout(0) completes after one 15.625ms
-    // tick. The clock is wall time, and TimeOut must retain every actual wait.
+    // tick. It can delay host execution without increasing simulated motion time.
     const context=vm.createContext({AbortController,TextEncoder,console,
         performance:{now:()=>clock},clearTimeout(){},setTimeout:(callback,ms)=>{
             timers.push(ms);queueMicrotask(()=>{clock+=ms===0?15.625:ms;onTimer(ms,runtime);callback();});return timers.length;
@@ -46,7 +46,8 @@ test('a coarse cooperative yield is not charged as CPU work in the following sli
     await runtime.run();
     assert.deepEqual(timers,[0],'Only instruction 256 requires a cooperative yield.');
     assert.equal(runtime.readSymbol('R[0]'),300);assert.equal(getClock(),15.625);
-    assert.equal(runtime.readSymbol('D[0]'),15.625/1000,'TimeOut must include the real scheduler wait.');
+    assert.equal(runtime.readSymbol('D[0]'),0,'CPU scheduling must not add controller cycle time.');
+    assert.equal(runtime.tactLog.cycles[0].wallSeconds,15.625/1000);
 });
 
 for(const [name,body]of [
@@ -71,7 +72,7 @@ for(const [name,body]of [
     });
 }
 
-test('explicit Delay and Wait retain actual wall-clock waiting',async()=>{
+test('explicit Delay and Wait remain in the simulated cycle',async()=>{
     let input=0;
     const {runtime,timers}=fixture('TimeStart(0);\nDelay T[0.05];\nWait In[0]==ON;\nTimeOut(0,D[0]);',{
         readAddress:()=>input,onTimer:ms=>{if(ms===20)input=1;}
@@ -98,7 +99,7 @@ test('an explicit offline debug limit is separate from normal native-style scan 
     }
 });
 
-test('Delay resumes with a fresh CPU slice without excluding its actual wall time',async()=>{
+test('Delay resumes with a fresh CPU slice and retains its programmed duration',async()=>{
     const body='TimeStart(0);\nDelay T[0.05];\nTimeOut(0,D[0]);';
     const fallback=fixture(body);await fallback.runtime.run();
     assert.equal(fallback.runtime.readSymbol('D[0]'),.05);assert.deepEqual(fallback.timers,[20,20,10]);
@@ -119,7 +120,8 @@ test('condition polling and socket receive resume without a redundant scheduler 
         f=fixture('TimeStart(0);\nGet Port[2],T[1];\nTimeOut(0,D[0]);',{
             adapter:legacy?{socketCommand:receive}:{socket:{receive}}
         });
-        await f.runtime.run();assert.equal(f.runtime.readSymbol('D[0]'),.035);assert.deepEqual(f.timers,[35]);
+        await f.runtime.run();assert.equal(f.runtime.readSymbol('D[0]'),0);assert.deepEqual(f.timers,[35]);
+        assert.equal(f.runtime.tactLog.cycles[0].wallSeconds,.035);
     }
 });
 
@@ -130,7 +132,8 @@ test('Pause and STEP permit waits restart the CPU budget after their actual wait
         if(step){f.runtime.stepMode=true;f.runtime.stepPermit=0;await f.runtime.waitForExecutionPermit();}
         else{f.runtime.paused=true;await f.runtime.waitIfPaused();}
         await f.runtime.yieldExecutionSlice();await f.runtime.executeLine('TimeOut(0,D[0]);');
-        assert.equal(f.runtime.readSymbol('D[0]'),.05);assert.deepEqual(f.timers,[50]);
+        assert.equal(f.runtime.readSymbol('D[0]'),0);assert.deepEqual(f.timers,[50]);
+        assert.equal(f.runtime.tactLog.cycles[0].wallSeconds,.05);
     }
 });
 
@@ -138,7 +141,8 @@ test('motion barriers also exclude known waiting from the next CPU slice',async(
     const f=fixture('');await f.runtime.executeLine('TimeStart(0);');
     f.runtime.startMotion(f.delay(40),{nwait:true});await f.runtime.awaitPendingMotions();
     await f.runtime.yieldExecutionSlice();await f.runtime.executeLine('TimeOut(0,D[0]);');
-    assert.equal(f.runtime.readSymbol('D[0]'),.04);assert.deepEqual(f.timers,[40]);
+    assert.equal(f.runtime.readSymbol('D[0]'),0);assert.deepEqual(f.timers,[40]);
+    assert.equal(f.runtime.tactLog.cycles[0].wallSeconds,.04);
 });
 
 test('synchronous provider work remains chargeable CPU time',async()=>{
@@ -147,5 +151,6 @@ test('synchronous provider work remains chargeable CPU time',async()=>{
         adapter:{delay:()=>{f.advance(5);return Promise.resolve();}}
     });
     await f.runtime.run();
-    assert.deepEqual(f.timers,[0]);assert.equal(f.runtime.readSymbol('D[0]'),20.625/1000);
+    assert.deepEqual(f.timers,[0]);assert.equal(f.runtime.readSymbol('D[0]'),.05);
+    assert.equal(f.runtime.tactLog.cycles[0].wallSeconds,20.625/1000);
 });

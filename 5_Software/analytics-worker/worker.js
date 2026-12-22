@@ -228,13 +228,18 @@ async function collectDate(date, env, graphQLBudget) {
     });
 
     const account = archive.data?.viewer?.accounts?.[0] || {};
-    const pageLoadSummary = account.pageloadSummary || [];
+    const summary = summarizeVisits(account.pageloadSummary || []);
+    const detail = archive.archiveComplete ? summarizeVisits(account.pageloads || [], true) : null;
+    // An interval-1 archive is a better source than a sampled one-day summary.
+    const metrics = summary?.sampleInterval === 1 ? summary : detail || summary;
+    if (!metrics || (metrics.sampleInterval > 1 && metrics.referrerVisits === 0)) {
+        console.warn('cloudflare-visit-count-unverified', { date, sampleInterval: summary?.sampleInterval ?? null });
+        return { date, skipped: 'unverified-visit-count' };
+    }
     const row = {
         date,
         host: env.WEB_ANALYTICS_HOST,
-        pageViews: pageLoadSummary.reduce((total, group) => total + toCount(group?.count), 0),
-        referrerVisits: pageLoadSummary.reduce((total, group) => total + toCount(group?.sum?.visits), 0),
-        sampleInterval: average(pageLoadSummary.map(group => group?.avg?.sampleInterval)),
+        ...metrics,
         sourceWindowStart: start,
         sourceWindowEnd: end,
         collectedAt
@@ -296,6 +301,8 @@ async function collectDate(date, env, graphQLBudget) {
                 source_window_start = excluded.source_window_start,
                 source_window_end = excluded.source_window_end,
                 collected_at = excluded.collected_at
+            WHERE analytics_daily.sample_interval IS NULL
+                OR excluded.sample_interval <= analytics_daily.sample_interval
         `).bind(
             row.date,
             row.host,
@@ -1514,14 +1521,26 @@ function formatKoreanDateTime(value) {
         .replace('T', ' ');
 }
 
-function toCount(value) {
-    const numeric = Number(value);
-    return Number.isFinite(numeric) && numeric >= 0 ? Math.round(numeric) : 0;
-}
-
-function average(values) {
-    const numbers = values.map(Number).filter(value => Number.isFinite(value) && value >= 0);
-    return numbers.length > 0 ? numbers.reduce((total, value) => total + value, 0) / numbers.length : null;
+function summarizeVisits(groups, exactOnly = false) {
+    if (groups.length === 0) return null;
+    let pageViews = 0;
+    let referrerVisits = 0;
+    let sampleInterval = 1;
+    for (const group of groups) {
+        const count = group?.count;
+        const visits = group?.sum?.visits;
+        const interval = group?.avg?.sampleInterval;
+        if (!Number.isSafeInteger(count) || count < 0
+            || !Number.isSafeInteger(visits) || visits < 0 || visits > count
+            || !Number.isFinite(interval) || interval < 1 || (exactOnly && interval !== 1)) {
+            return null;
+        }
+        pageViews += count;
+        referrerVisits += visits;
+        sampleInterval = Math.max(sampleInterval, interval);
+    }
+    if (!Number.isSafeInteger(pageViews) || !Number.isSafeInteger(referrerVisits)) return null;
+    return { pageViews, referrerVisits, sampleInterval };
 }
 
 function json(data, status = 200, additionalHeaders = {}) {

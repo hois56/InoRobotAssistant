@@ -1,6 +1,6 @@
 import { assembleNativeDynamicsModel, createNativeDynamicsKernel, nativeNaturalPeriod }
     from './native-dynamics-kernel.mjs?v=20261102-models-2';
-import { getRobotRapidMoveJerkTiming, jointsToNativeRadians } from './robot-rapid-dynamics.mjs?v=20261214-int-1';
+import { getRobotRapidMoveJerkTiming, jointsToNativeRadians } from './robot-rapid-dynamics.mjs?v=20261218-setacc-1';
 import { nativeSixTcpPositionMm } from './robot-rapid-kinematics.mjs?v=20261102-models-2';
 import { getS7RampParameters } from './s7-native-ramp.mjs?v=20261102-s7-ramp-1';
 import { planFirmwareSCurve } from './firmware-scurve.mjs?v=20261102-scurve160-1';
@@ -105,8 +105,9 @@ function dynamics(model, body) {
 }
 
 function accelerationScales(speed, options) {
-    const scale = (value, fallback) => Math.min(1.2, Math.max(.2, Number(value) > 0 ? Number(value)/100 : fallback));
-    const start = scale(options.accelerationPercent ?? options.acceleration, speed);
+    // The 20% minimum is for speed-derived defaults, not an explicit Acc/Dec (1..120%).
+    const scale = (value, fallback) => Number(value) > 0 ? Math.min(1.2, Math.max(.01, Number(value)/100)) : fallback;
+    const start = scale(options.accelerationPercent ?? options.acceleration, Math.min(1.2, Math.max(.2, speed)));
     return [start, scale(options.decelerationPercent ?? options.deceleration, start)];
 }
 

@@ -1,7 +1,9 @@
 import { syncSetting, syncSettingsOptions } from './settings-controls.mjs';
 import { updateOrbitTransition, followSelectedCenter, resizeOrthographicCamera } from './wasm/camera.mjs';
 import { PANEL_IDS, PANEL_STACK_IDS, panelOpen, panelAvailable, stackPanels, panelResizeEdge, fitPanel, resizePanel, dragPanel } from './wasm/panels.mjs';
+import { setupOlpLayout } from './olp-layout.mjs?v=20261220-2';
 import { uiText, uiFormat } from './ui-language.mjs';
+import { createRobotModelPicker } from './robot-model-picker.mjs';
 import { StandardInputClient } from './standard-input-client.mjs?v=20261114-inputs65-1';
 import { applyCadLightweightGltfUnits } from './gltf-import-units.mjs?v=20261103-1';
 import {
@@ -18,19 +20,19 @@ import { createCurveTrajectoryApp } from './curve-trajectory-app.mjs?v=20261123-
 import { curveSegmentKeys, orderConnectedCurves, planarFaceTriangleRanges } from './curve-trajectory-selection.mjs?v=20261117-selection-1';
 import {OlpSocketService} from './olp-socket-service.mjs?v=20261107-vision-1';
 import {evaluateOlpHomeStatus} from './olp-home-status.mjs?v=20261102-generator-2';
-import {OlpTorqueFeedback,sampleOlpJointMotion,finishOlpJointMotion,getOlpJointMotionSample} from './olp-torque-feedback.mjs?v=20261214-int-1';
+import {OlpTorqueFeedback,sampleOlpJointMotion,finishOlpJointMotion,getOlpJointMotionSample} from './olp-torque-feedback.mjs?v=20261218-setacc-1';
 import {RAPID_MODEL_DATA} from './rapid-model-data.mjs?v=20261214-int-1';
-import { resolveRapidDynamicsModel } from './robot-rapid-dynamics.mjs?v=20261214-int-1';
+import { resolveRapidDynamicsModel } from './robot-rapid-dynamics.mjs?v=20261218-setacc-1';
 import { motionPolicy, projectMotionSource, planAdaptiveJoint, planPlaybackJoint, planPlaybackLinear,
-    planSpc25Transition, withJointDirection, spc25StrokeTiming } from './spc25-motion.mjs?v=20261214-zone-2';
+    planSpc25Transition, withJointDirection, spc25StrokeTiming } from './spc25-motion.mjs?v=20261218-setacc-1';
 import { createPositionPointsUi, nextPositionPointMetadata } from './position-points-ui.mjs?v=20261123-live-settings';
 import { normalizeToolLoad, buildToolParamFile, buildWobjParamFile, combineToolLoads } from './tool-data-core.mjs?v=20261102-dat-export-1';
 import { VIEW_PRESET_COUNT } from './view-preset-core.mjs';
 import { createViewRecording } from './view-recording.mjs?v=20261216-quality-1';
-import { renderWithContactAO, disposeContactAO, holdStandardBatches } from './contact-ambient-occlusion.mjs?v=20261216-quality-1';
-import { createBackdrop, renderStudio, suspendStudio, disposeStudio, prepareStepSurfaces } from './studio-rendering.mjs?v=20261216-quality-1';
+import { disposeContactAO, holdStandardBatches } from './contact-ambient-occlusion.mjs?v=20261216-quality-1';
+import { createBackdrop, renderStandard, renderStudio, suspendStudio, disposeStudio, prepareStepSurfaces } from './studio-rendering.mjs?v=20261220-ports-1';
 import { shareStepGeometry, stepOutlinePositions } from './step-geometry.mjs?v=20261216-large-2';
-import { findOpenStep, openStepKey, rememberOpenStep } from './step-live-import.mjs?v=20261216-large-2';
+import { findOpenStep, openStepKey, rememberOpenStep } from './step-live-import.mjs?v=20261216-step-fast-1';
 import { raycastStepMesh } from './step-picking.mjs?v=1';
 import { registerStudioPart, loadStudioParts, loadR16Motor } from './studio-parts.mjs?v=20261214-motors-1';
 import { loadRobotWorkspace } from './robot-workspace.mjs?v=20261215-2';
@@ -119,7 +121,7 @@ import {
     normalizeMotionProject,
     normalizeRegisteredPositions,
     copyMotionPointTarget
-} from './motion-program-core.mjs?v=20261214-zone-2';
+} from './motion-program-core.mjs?v=20261218-setacc-1';
 import {
     INTERFERENCE_ZONE_COUNT,
     INTERFERENCE_COORDINATE_MIN,
@@ -162,10 +164,10 @@ import {
     refreshOlpProjectDerivedData,
     updateOlpFileText
 } from './olp-project-core.mjs?v=20261102-generator-2';
-import { createEquipmentApp } from './equipment-app.mjs?v=20261123-live-settings';
+import { createEquipmentApp } from './equipment-app.mjs?v=20261217-rotary-copy-1';
 import { createVisionApp } from './vision-app.mjs?v=20261126-native-vision&labCamera=20261126-readiness';
-import { EQUIPMENT_TYPES, EQUIPMENT_IO_TYPES, EQUIPMENT_LABELS, normalizeEquipmentDefinition, equipmentMotionGroups, equipmentReferences, equipmentCommandOptions } from './equipment-core.mjs?v=20261107-object-home-1';
-import { equipmentObjectRef } from './equipment-scene.mjs?v=20261123-grip-time';
+import { EQUIPMENT_TYPES, EQUIPMENT_IO_TYPES, EQUIPMENT_LABELS, normalizeEquipmentDefinition, equipmentMotionGroups, equipmentReferences, equipmentCommandOptions } from './equipment-core.mjs?v=20261217-rotary-copy-1';
+import { equipmentObjectRef } from './equipment-scene.mjs?v=20261217-rotary-copy-1';
 import { normalizeModelGroupTree, walkModelGroups, modelGroupPath, modelGroupAtPath, dissolveModelGroup, moveModelsToGroup } from './model-group-tree-core.mjs';
 import { conveyorSensorLayout } from './conveyor-sensor-preview.mjs?v=20261123-sensor-light';
 import { conveyorElapsedSeconds } from './conveyor-core.mjs?v=20261117-run-1';
@@ -235,7 +237,7 @@ import {
     formatOlpTactCsv,
     olpTactMovesForCycle,
     normalizeAddress as normalizeOlpAddress
-} from './olp-project-runtime.mjs?v=20261214-zone-1';
+} from './olp-project-runtime.mjs?v=20261218-setacc-source-1';
 import {
     COLLABORATION_STATE_INTERVAL_MS,
     MAX_COLLABORATION_MESSAGE_BYTES,
@@ -1042,6 +1044,7 @@ const state = {
         editorLineOffsets: new Map(),
         consoleLines: [],
         consoleEntries: [],
+        robotLogs: new WeakMap(),
         busStatus: 'Virtual Bus disconnected',
         // Transport-open and tester/master handshake are separate states.
         // A browser socket to the local broker is not a connected Virtual Bus
@@ -1240,7 +1243,6 @@ const el = {
     btnFullscreenMode: document.getElementById('btn-fullscreen-mode'),
     btnTestModel:    document.getElementById('btn-test-model'),
     btnToggleCollision: document.getElementById('btn-toggle-collision'),
-    btnPositionExport: document.getElementById('btn-position-export'),
     btnSnapMove: document.getElementById('btn-snap-move'),
     btnImport3D:     document.getElementById('btn-import-3d'),
     inputImport3D:   document.getElementById('input-import-3d'),
@@ -2215,6 +2217,9 @@ function getSimulationTooltipTarget(event) {
 
 function getSimulationTooltipText(target) {
     if (!isSimulationTooltipTarget(target)) return '';
+    if (target.matches('.position-points-toolbar [aria-keyshortcuts]')) {
+        return `${target.querySelector('span').textContent} (${target.getAttribute('aria-keyshortcuts')})`;
+    }
     cacheSimulationTooltipTitle(target);
     return target.dataset.simulationTooltip?.trim() || '';
 }
@@ -2352,10 +2357,6 @@ function setupPopupSimulationTooltips(popup) {
             : null;
         return target && popupDocument.documentElement.contains(target) ? target : null;
     };
-    const getText = (target) => {
-        cacheSimulationTooltipTitle(target);
-        return target.dataset.simulationTooltip?.trim() || '';
-    };
     const clearTimer = () => {
         if (!popupState.timer) return;
         popup.clearTimeout(popupState.timer);
@@ -2383,7 +2384,7 @@ function setupPopupSimulationTooltips(popup) {
         tooltip.style.top = `${Math.round(top)}px`;
     };
     const schedule = (target) => {
-        const text = getText(target);
+        const text = getSimulationTooltipText(target);
         if (!text) {
             hide();
             return;
@@ -5651,11 +5652,11 @@ function refreshMotionProgramFileUi() {
     const exportLabel = uiText(isOlpMode ? '프로젝트 저장' : '프로그램 저장');
     if (el.programImportLabel) el.programImportLabel.textContent = importLabel;
     if (el.programExportLabel) el.programExportLabel.textContent = exportLabel;
-    if (el.btnProgramImport && !isOlpMode) {
+    if (el.btnProgramImport) {
         el.btnProgramImport.title = importLabel;
         el.btnProgramImport.setAttribute('aria-label', importLabel);
     }
-    if (el.btnProgramExport && !isOlpMode) {
+    if (el.btnProgramExport) {
         el.btnProgramExport.title = exportLabel;
         el.btnProgramExport.setAttribute('aria-label', exportLabel);
     }
@@ -5682,8 +5683,7 @@ function refreshLocalizedControls() {
     if (el.robotModelChoiceDescription && !state.pendingRobotModelChoice) {
         el.robotModelChoiceDescription.textContent = uiText('로봇 모델을 변경하거나 추가할 수 있습니다. 아래에서 작업을 선택하세요.');
     }
-    const placeholder = el.modelSelect?.querySelector('option[value=""]');
-    if (placeholder) placeholder.textContent = uiText('-- 로봇 모델을 선택하세요 --');
+    robotModelPicker.localize();
     const programButton = el.panelLauncher?.querySelector('[data-panel-toggle="program-panel"]');
     if (programButton) {
         programButton.title = uiText('모션 프로그램 표시/숨김');
@@ -21591,6 +21591,13 @@ function setupTracePanel() {
 }
 
 function setupEventListeners() {
+    const statusItem = el.statStatus.parentElement;
+    const statusLayout = new ResizeObserver(() => {
+        statusItem.classList.toggle('dot-only', statusItem.scrollWidth > statusItem.clientWidth);
+    });
+    statusLayout.observe(statusItem);
+    for (const part of statusItem.children) statusLayout.observe(part);
+
     state.tcpSnapType = el.tcpSnapType?.value || state.tcpSnapType;
     state.zeroPointEdit.snapType = readZeroPointSnapType();
     setupNumericInputGuards();
@@ -21692,7 +21699,6 @@ function setupEventListeners() {
     el.btnFullscreenMode?.addEventListener('click', (event) => {
         setFullscreenUiMode(!state.fullscreenUiMode, event.pointerType === 'touch' || event.detail === 0);
     });
-    el.btnPositionExport?.addEventListener('click', exportPositionPoints);
     el.btnSnapMove?.addEventListener('click', toggleSimulationSnapMoveMode);
     el.btnTcpSnap?.addEventListener('click', toggleTcpSnapMode);
     el.measurementSnapType?.addEventListener('change', () => {
@@ -22850,7 +22856,14 @@ function setupEventListeners() {
     el.btnProgramImport?.addEventListener('click', importActiveProject);
     el.inputProgramImport?.addEventListener('change', handleMotionProjectImport);
     el.olpModeButton?.addEventListener('click', () => toggleOlpWorkspace());
-    el.olpImportFolderInput?.addEventListener('change', handleOlpFolderImport);
+    el.olpImportFolderInput?.addEventListener('change', event => {
+        const input = event.target;
+        if (input._targetRobot !== getOlpRobot() || !canImportOlpProject()) {
+            input.value = '';
+            return;
+        }
+        void handleOlpFolderImport(event);
+    });
     el.olpFileSelect?.addEventListener('change', () => {
         flushOlpPendingEdit();
         state.olp.selectedFile = el.olpFileSelect.value;
@@ -24472,7 +24485,7 @@ function popOutPanel(panelId) {
 
     const isOlpProgramPanel = panelId === 'program-panel' && state.olp.enabled;
     const popupFeatures = panelId === 'position-points-panel'
-        ? 'popup=yes,width=920,height=620,resizable=yes'
+        ? 'popup=yes,width=460,height=620,resizable=yes'
         : panelId === 'trace-panel'
         ? 'popup=yes,width=1180,height=760,resizable=yes'
         : isOlpProgramPanel
@@ -26163,6 +26176,8 @@ const MODEL_CLIPBOARD_USER_DATA_OMIT_KEYS = new Set([
     'outlineLine',
     'conveyorFeedSource',
     'conveyorFeedBelt',
+    'pickupCopySource',
+    'equipmentOwner',
     'pendingToolAttachment',
     'pendingGripObjectAttachment',
     'pendingArmLoadAttachment',
@@ -29828,6 +29843,52 @@ function scheduleEquipmentPresentationRefresh(...models) {
     });
 }
 
+// A pickup copy has an independent identity and pose. Mesh geometry and textures are
+// shared with the template; removing an instance must keep other users' resources alive.
+function createEquipmentPickupCopy(candidate, entry = null, robotsById = null) {
+    const robot = entry?.placement === 'grip-object' ? robotsById?.get(entry.hostRobotInstanceId) : null;
+    if (entry?.placement === 'grip-object' && !robot) throw new Error(uiText('저장된 복사본을 잡고 있는 로봇을 찾을 수 없습니다.'));
+    const model = cloneClipboardObjectTemplate(candidate.object);
+    delete model.userData.gripObjectSource;
+    delete model.userData.modelTreeHidden;
+    model.userData.pickupCopySource = candidate.ref;
+    model.userData.uploaded = true;
+    model.userData.placement = 'scene';
+    model.visible = entry ? entry.visible !== false : true;
+    const name = candidate.object === candidate.model ? displayNameForModelTree(candidate.model) : displayNameForModelPart(candidate.object);
+    if (entry) model.userData.modelTreeName = entry.name || name;
+    else assignClipboardModelTreeName(model, name);
+    ensureWorkspaceModelId(model, entry?.workspaceModelId);
+    assignClipboardModelTreeIds(model);
+    const parent = robot ? getRobotToolMountFrame(robot) : state.scene;
+    parent.add(model);
+    if (robot) { model.userData.attachmentHost = robot; model.userData.attachmentFrame = 'grip'; model.userData.placement = 'grip-object'; }
+    applyClipboardTransform(model, entry?.transform || captureClipboardTransform(candidate.object, true));
+    state.models.push(model);
+    updateModelRenderComplexity(model);
+    if (state.collision.enabled) state.collision.system?.prepare([model]);
+    markSceneCollisionDirty(model);
+    invalidateSimulationSnapCandidates();
+    if (!entry) scheduleEquipmentPresentationRefresh(model, candidate.model);
+    return { model, object: model, ref: equipmentObjectRef(ensureWorkspaceModelId(model)) };
+}
+
+function removeEquipmentPickupCopy(model) {
+    if (!model?.userData.pickupCopySource || !state.models.includes(model)) return;
+    const id = ensureWorkspaceModelId(model);
+    walkModelGroups(state.modelGroups, group => { group.modelIds = group.modelIds.filter(value => value !== id); });
+    delete state.modelTreeOrder['model:' + id];
+    for (const key of Object.keys(state.modelTreeOrder)) state.modelTreeOrder[key] = state.modelTreeOrder[key].filter(value => value !== 'model:' + id);
+    state.modelTreeCollapsedIds.delete(model.userData.modelTreeId);
+    for (const [object, selected] of state.modelSelection) if (selected === model) state.modelSelection.delete(object);
+    if (state.selectedModel === model) state.transformControls?.detach();
+    conveyorResetTransforms.delete(model);
+    removeToolModelFromState(model);
+    markSceneCollisionDirty();
+    invalidateSimulationSnapCandidates();
+    scheduleEquipmentPresentationRefresh(model);
+}
+
 function attachEquipmentObject(sourceModel, sourcePart = null, robot = getGripObjectRobot(), options = {}) {
     const {
         recordHistory: shouldRecordHistory = true,
@@ -30352,6 +30413,7 @@ function getStepImportCacheKey(file, parameters, qualityKey = 'auto') {
 }
 
 function stepMeshCacheBytes(meshes = []) {
+    if (!Array.isArray(meshes)) return 0;
     return meshes.reduce((total, mesh) => total
         + (mesh?.positions?.byteLength || 0)
         + (mesh?.indices?.byteLength || 0)
@@ -30363,7 +30425,11 @@ function stepMeshCacheBytes(meshes = []) {
 function openStepImportCacheDb() {
     if (!('indexedDB' in window)) return Promise.resolve(null);
     if (state.stepImportCacheDbPromise) return state.stepImportCacheDbPromise;
-    state.stepImportCacheDbPromise = new Promise((resolve) => {
+    const pending = new Promise((resolve) => {
+        let blocked = false;
+        const release = () => {
+            if (state.stepImportCacheDbPromise === pending) state.stepImportCacheDbPromise = null;
+        };
         const request = window.indexedDB.open(STEP_IMPORT_CACHE_DB_NAME, STEP_IMPORT_CACHE_VERSION);
         request.addEventListener('upgradeneeded', () => {
             const db = request.result;
@@ -30372,26 +30438,65 @@ function openStepImportCacheDb() {
                 : db.createObjectStore(STEP_IMPORT_CACHE_STORE_NAME, { keyPath: 'key' });
             if (!store.indexNames.contains('savedAt')) store.createIndex('savedAt', 'savedAt');
         });
-        request.addEventListener('success', () => resolve(request.result));
-        request.addEventListener('error', () => resolve(null));
-        request.addEventListener('blocked', () => resolve(null));
+        request.addEventListener('success', () => {
+            const db = request.result;
+            if (blocked) { db.close(); release(); return; }
+            db.onversionchange = () => { db.close(); release(); };
+            resolve(db);
+        });
+        request.addEventListener('blocked', () => {
+            // Until the upgrade actually finishes, a second open would queue
+            // behind this one and never emit its own blocked event.
+            blocked = true;
+            resolve(null);
+        });
+        request.addEventListener('error', () => { release(); resolve(null); });
+    }).catch(() => {
+        if (state.stepImportCacheDbPromise === pending) state.stepImportCacheDbPromise = null;
+        return null;
     });
-    return state.stepImportCacheDbPromise;
+    state.stepImportCacheDbPromise = pending;
+    return pending;
 }
 
-async function readStepImportCache(key, digest = null) {
+function completeStepCache(record, digest, expectedEngine) {
+    if (!record || (digest && record.sourceDigest !== digest)
+        || (expectedEngine && record.engine !== expectedEngine)
+        || !Array.isArray(record.meshes) || !record.meshes.length
+        || (record.meshCount != null && record.meshes.length !== record.meshCount)) return false;
+    if (record.engine !== 'xcaf' && record.engine !== 'large') return record.engine === 'standard';
+    const parts = new Map();
+    for (const mesh of record.meshes) {
+        if (!mesh?.partId) return false;
+        if (!parts.has(mesh.partId)) parts.set(mesh.partId, []);
+        parts.get(mesh.partId).push(mesh);
+    }
+    for (const chunks of parts.values()) {
+        // Validate completeness before building any THREE meshes. A partially
+        // written body must not pass as a successful import with a false mass.
+        if (!chunks.some(chunk => !chunk.chunkIndex && chunk.stepMass)) return false;
+        measureStepGeometry(chunks);
+    }
+    return true;
+}
+
+async function readStepImportCache(key, digest = null, expectedEngine = null) {
     const db = await openStepImportCacheDb();
     if (!db) return null;
     return new Promise((resolve) => {
         try {
             const transaction = db.transaction(STEP_IMPORT_CACHE_STORE_NAME, 'readonly');
+            transaction.addEventListener('abort', () => resolve(null));
             const request = transaction.objectStore(STEP_IMPORT_CACHE_STORE_NAME).get(key);
             request.addEventListener('success', () => {
-                const record = request.result;
-                if (!record || (digest && record.sourceDigest !== digest)) return resolve(null);
-                if ((record.engine === 'xcaf' || record.engine === 'large') &&
-                    !record.meshes?.every(mesh => mesh.chunkIndex || mesh.stepMass)) return resolve(null);
-                resolve(record);
+                // An exception from an asynchronous IDB event is outside the
+                // Promise executor's catch and used to leave the picker stuck.
+                try {
+                    const record = request.result;
+                    resolve(completeStepCache(record, digest, expectedEngine) ? record : null);
+                } catch (_) {
+                    resolve(null);
+                }
             });
             request.addEventListener('error', () => resolve(null));
         } catch (_) {
@@ -30424,23 +30529,29 @@ async function writeStepImportCache(record) {
     try {
         const transaction = db.transaction(STEP_IMPORT_CACHE_STORE_NAME, 'readwrite');
         const store = transaction.objectStore(STEP_IMPORT_CACHE_STORE_NAME);
-        const existingRequest = store.getAll();
-        existingRequest.addEventListener('success', () => {
-            const existing = (existingRequest.result || [])
-                .filter((entry) => entry?.key !== record.key)
-                .sort((left, right) => Number(left?.savedAt || 0) - Number(right?.savedAt || 0));
-            let retainedBytes = existing.reduce((total, entry) => total + (
-                Number.isFinite(Number(entry?.bytes))
-                    ? Number(entry.bytes)
-                    : stepMeshCacheBytes(entry?.meshes)
-            ), 0);
+        // getAll() cloned up to 384 MiB of geometry into the UI at once.
+        // Retain only eviction metadata, one cached assembly at a time.
+        const existing = [];
+        const cursorRequest = store.openCursor();
+        cursorRequest.addEventListener('success', () => {
+            const cursor = cursorRequest.result;
+            if (cursor) {
+                if (cursor.primaryKey !== record.key) {
+                    const entry = cursor.value;
+                    existing.push({ key: cursor.primaryKey, savedAt: Number(entry?.savedAt) || 0,
+                        bytes: Number.isFinite(entry?.bytes) && entry.bytes > 0
+                            ? entry.bytes : stepMeshCacheBytes(entry?.meshes) });
+                }
+                cursor.continue();
+                return;
+            }
+            existing.sort((left, right) => left.savedAt - right.savedAt);
+            let retainedBytes = existing.reduce((total, entry) => total + entry.bytes, 0);
             while (existing.length >= STEP_IMPORT_CACHE_MAX_ENTRIES
                 || retainedBytes + bytes > STEP_IMPORT_CACHE_MAX_BYTES) {
                 const oldest = existing.shift();
                 if (!oldest) break;
-                retainedBytes -= Number.isFinite(Number(oldest.bytes))
-                    ? Number(oldest.bytes)
-                    : stepMeshCacheBytes(oldest.meshes);
+                retainedBytes -= oldest.bytes;
                 store.delete(oldest.key);
             }
             store.put({ ...record, bytes });
@@ -30476,7 +30587,7 @@ function scheduleStepWorkerRelease(session) {
 function getStepImportWorkerSession() {
     if (state.stepImportWorkerSession) return state.stepImportWorkerSession;
 
-    const workerUrl = new URL('./step-import-worker.js?v=20261216-solid-mass-1', import.meta.url);
+    const workerUrl = new URL('./step-import-worker.js?v=20261216-step-fast-1', import.meta.url);
     const worker = new Worker(workerUrl);
     const session = { worker, pending: 0, idleTimer: null };
     state.stepImportWorkerSession = session;
@@ -30578,7 +30689,7 @@ function createStepMeshFromWorker(meshDefinition, index, placement, performanceM
     return mesh;
 }
 
-async function parseStepBufferInWorker(fileBuffer, parameters, engine, fileName, onMesh, onProgress) {
+async function parseStepBufferInWorker(fileBuffer, parameters, engine, fileName, onMesh, onProgress, previewBeforeMass = false) {
     onProgress?.({ phase: 'engine' });
     const session = getStepImportWorkerSession();
     clearTimeout(session.idleTimer);
@@ -30634,6 +30745,7 @@ async function parseStepBufferInWorker(fileBuffer, parameters, engine, fileName,
                 fileBuffer,
                 engine,
                 fileName,
+                previewBeforeMass,
                 parameters: {
                     linearUnit: 'millimeter',
                     linearDeflectionType: 'bounding_box_ratio',
@@ -30703,7 +30815,9 @@ async function parseStepFile(file, placement, qualityKey = 'auto', onProgress = 
         };
         onProgress?.(5);
         const digest = allowsCache ? await stepSourceDigest(await readSource()) : null;
+        const topologyStartedAt = performance.now();
         const needsTopology = !useLargeFileEngine && requiresStepTopology(fileBuffer ?? await readSource());
+        const topologyMs = performance.now() - topologyStartedAt;
         // Switching readers during restore can silently reassign materials
         // and part edits to different CAD nodes. Retain that tree, but do
         // not calculate loads from an old display-only import with voids.
@@ -30713,8 +30827,13 @@ async function parseStepFile(file, placement, qualityKey = 'auto', onProgress = 
             && qualityKey === 'auto' && file.size >= STEP_XCAF_AUTO_MIN_BYTES;
         const performanceMode = file.size >= LARGE_MODEL_PERFORMANCE_MIN_BYTES;
         group.userData.largeModelMode = performanceMode;
+        const pendingMass = new Map();
         const addMesh = (definition) => {
             const mesh = createStepMeshFromWorker(definition, group.children.length, placement, performanceMode);
+            if (definition.stepMass?.source === 'pending') {
+                if (!definition.partId || pendingMass.has(definition.partId)) throw new Error('Invalid STEP preview part.');
+                pendingMass.set(definition.partId, { definition, mesh });
+            }
             if (needsTopology && !mesh.userData.largeModelChunkIndex && !definition.stepMass) {
                 mesh.userData.stepMass = { source: preserveLegacy ? 'legacy' : 'invalid' };
             }
@@ -30729,7 +30848,14 @@ async function parseStepFile(file, placement, qualityKey = 'auto', onProgress = 
         const bundledAsset = BUNDLED_STEP_ASSETS.get(file.name.toLowerCase());
         let cachedEngine = requiresXcaf ? 'xcaf' : legacyEngine;
         let cachedKey = requiresXcaf ? xcafCacheKey : cacheKey;
-        let cached = cachedKey ? await readStepImportCache(cachedKey, digest) : null;
+        // Reuse untouched open geometry before asking IndexedDB to clone
+        // tens of MB of mesh arrays. The digest still covers every CAD byte.
+        let openKey = onOpenStep && requiresXcaf && digest && typeof WeakRef === 'function'
+            ? { options: xcafCacheKey, bytes: file.size, hash: digest, engine: 'xcaf' } : null;
+        let cached = openKey && findOpenStep(state.models, openKey);
+        let openModel = Boolean(cached);
+        if (!cached && cachedKey) cached = await readStepImportCache(cachedKey, digest,
+            requiresXcaf || useLargeFileEngine ? cachedEngine : null);
         let bundled = false;
         if (!cached?.meshes?.length && !requiresXcaf && !useLargeFileEngine && qualityKey === 'auto' && bundledAsset
             && typeof DecompressionStream === 'function' && window.crypto?.subtle) {
@@ -30739,31 +30865,33 @@ async function parseStepFile(file, placement, qualityKey = 'auto', onProgress = 
         }
         if (!cached?.meshes?.length && requiresXcaf && cacheKey) {
             // A standard request may have been promoted by the worker to preserve authored face colors.
-            const promoted = await readStepImportCache(cacheKey, digest);
+            const promoted = await readStepImportCache(cacheKey, digest, 'xcaf');
             if (promoted?.engine === 'xcaf') { cached = promoted; cachedKey = cacheKey; }
         }
         if (!cached?.meshes?.length && tryXcaf && xcafCacheKey) {
             cachedEngine = 'xcaf';
             cachedKey = xcafCacheKey;
-            cached = await readStepImportCache(cachedKey, digest);
+            cached = await readStepImportCache(cachedKey, digest, 'xcaf');
         }
         // Workspaces label both ordinary and large STEP files as "legacy".
         // Match the reader that would actually run, keeping XCAF separate.
         let engine = requiresXcaf || tryXcaf ? 'xcaf' : legacyEngine;
-        let openKey = null;
         if (onOpenStep && !allowsCache && engine === 'large') {
             openKey = await openStepKey(file, qualityKey, parameters, state.models, readSource);
             if (openKey) cached = findOpenStep(state.models, openKey);
+            openModel = Boolean(cached);
         }
         if (cached?.meshes?.length) {
             try {
-                const batchProgressStart = bundled || openKey ? 18 : 10;
+                const batchProgressStart = bundled || openModel ? 18 : 10;
                 let batchStartedAt = performance.now();
                 for (let index = 0; index < cached.meshes.length; index += 1) {
                     addMesh(cached.meshes[index]);
                     onProgress?.(batchProgressStart + Math.round((index + 1) / cached.meshes.length * (95 - batchProgressStart)));
                     if (index + 1 < cached.meshes.length && performance.now() - batchStartedAt >= 8) {
-                        await yieldToAnimationFrame();
+                        // Yield to input without waiting for a heavy scene to
+                        // render or for a background tab to resume animation.
+                        await new Promise(resolve => setTimeout(resolve, 0));
                         batchStartedAt = performance.now();
                     }
                 }
@@ -30772,7 +30900,9 @@ async function parseStepFile(file, placement, qualityKey = 'auto', onProgress = 
                 if (openKey) onOpenStep({ key: openKey, meshes: cached.meshes });
                 group.userData.importTimings = {
                     cacheHit: true,
-                    openModel: Boolean(openKey),
+                    openModel,
+                    sourceReadMs,
+                    topologyMs,
                     bundled,
                     totalMs: performance.now() - importStartedAt
                 };
@@ -30780,7 +30910,8 @@ async function parseStepFile(file, placement, qualityKey = 'auto', onProgress = 
             } catch (error) {
                 disposeObjectResources(group);
                 group.clear();
-                if (!bundled && cachedKey) await deleteStepImportCache(cachedKey);
+                pendingMass.clear();
+                if (!bundled && !openModel && cachedKey) await deleteStepImportCache(cachedKey);
                 console.warn('Discarded invalid STEP cache entry:', error);
             }
         }
@@ -30805,7 +30936,11 @@ async function parseStepFile(file, placement, qualityKey = 'auto', onProgress = 
                 // single-shape tessellation synchronously. No message can be
                 // emitted while those calls are running, so a numeric value
                 // would falsely imply measurable progress.
-                const isBlockingConversion = phase === 'reading' || phase === 'tessellating';
+                if (phase === 'mass' && onPreview) {
+                    for (const mesh of group.children) mesh.userData.stepShapeId = mesh.geometry.id + 1;
+                    onPreview(group);
+                }
+                const isBlockingConversion = phase === 'reading' || phase === 'tessellating' || phase === 'mass';
                 const phaseProgress = phase === 'engine' ? 22
                     : phase === 'reading' ? 30
                     : phase === 'packing' ? 88
@@ -30815,14 +30950,17 @@ async function parseStepFile(file, placement, qualityKey = 'auto', onProgress = 
                     progress: phaseProgress,
                     indeterminate: isBlockingConversion,
                     phase,
-                    label: partCount > 0
+                    label: phase === 'reading' ? uiText('읽는 중')
+                        : phase === 'mass' ? uiText('물성 계산')
+                        : partCount > 0
                         ? uiFormat('부품 {current}/{total} 변환 중...', {
                             current: Math.min(partIndex + 1, partCount),
                             total: partCount
                         })
                         : uiText('변환 진행률 계산 중...')
                 });
-            }
+            },
+            Boolean(onPreview && engine === 'xcaf')
         );
         let result;
         try {
@@ -30832,6 +30970,7 @@ async function parseStepFile(file, placement, qualityKey = 'auto', onProgress = 
             disposeObjectResources(group);
             group.clear();
             if (cacheMeshes) cacheMeshes.length = 0;
+            pendingMass.clear();
             meshBuildMs = 0;
             console.warn('XCAF STEP conversion failed; retrying with the standard importer:', error);
             await readSource();
@@ -30845,12 +30984,23 @@ async function parseStepFile(file, placement, qualityKey = 'auto', onProgress = 
         if (group.children.length === 0) {
             throw new Error('The STEP file contains no triangulated mesh.');
         }
-        if (openKey && actualEngine === 'large') onOpenStep({ key: openKey, meshes: cacheMeshes });
+        // Pending geometry is never a committed model or a cache hit. Match
+        // native measurements by occurrence, not material or render order.
+        for (const [id, measurement] of result.measurements || []) {
+            const entry = pendingMass.get(id);
+            if (!entry || !measurement || measurement.source === 'pending') throw new Error('Invalid STEP measurement.');
+            entry.mesh.userData.stepMass = entry.definition.stepMass = measurement;
+            pendingMass.delete(id);
+        }
+        if (pendingMass.size || (result.meshCount != null && group.children.length !== result.meshCount))
+            throw new Error('Incomplete STEP conversion.');
+        if (openKey && (actualEngine === 'large' || actualEngine === 'xcaf')) onOpenStep({ key: openKey, meshes: cacheMeshes });
         if (cacheEnabled) {
             scheduleStepImportCacheWrite({
                 key: engine === 'xcaf' ? xcafCacheKey : cacheKey,
                 sourceDigest: digest,
                 engine: actualEngine,
+                meshCount: cacheMeshes.length,
                 savedAt: Date.now(),
                 rootName: group.name,
                 meshes: cacheMeshes,
@@ -30860,6 +31010,7 @@ async function parseStepFile(file, placement, qualityKey = 'auto', onProgress = 
         group.userData.importTimings = {
             cacheHit: false,
             sourceReadMs,
+            topologyMs,
             meshBuildMs,
             worker: result.timings || null,
             totalMs: performance.now() - importStartedAt
@@ -31666,12 +31817,21 @@ async function handle3DImport(options = {}) {
     if (el.importDialog.open) el.importDialog.close();
     const loadingText = uiFormat('{name} 가져오는 중...', { name: file.name });
     const importRequestId = beginFileImportLoading(loadingText);
+    const startedAt = performance.now();
+    let elapsedTimer = null;
     const reportProgress = (progress) => {
+        clearInterval(elapsedTimer);
         if (progress && typeof progress === 'object' && progress.indeterminate) {
-            updateFileImportLoading(importRequestId, `${loadingText} · ${uiText('형상 변환 중...')}`, {
-                indeterminate: true,
-                label: progress.label || uiText('변환 진행률 계산 중...')
-            });
+            // OCCT can spend over a minute inside a single synchronous WASM
+            // call. Show real elapsed time, never an invented percentage.
+            const label = progress.label || uiText('형상 변환 중...');
+            const tick = () => {
+                const elapsed = Math.floor((performance.now() - startedAt) / 1000);
+                const clock = Math.floor(elapsed / 60) + ':' + String(elapsed % 60).padStart(2, '0');
+                updateFileImportLoading(importRequestId, loadingText, { indeterminate: true, label: label + ' · ' + clock });
+            };
+            tick();
+            elapsedTimer = setInterval(tick, 1000);
             return;
         }
         updateFileImportLoading(importRequestId, loadingText, progress);
@@ -31686,9 +31846,21 @@ async function handle3DImport(options = {}) {
     let stagedSource = null;
     let openStep = null;
     const stepImport = extension === 'stp' || extension === 'step';
-    const preview = placement === 'scene' && !options.workspaceModelId && !options.transform
+    // A tool preview lives in the scene, never under the robot's links or
+    // in state.models, so it cannot affect collision, load, undo or recovery.
+    const previewFrame = placement === 'tcp' && stepImport && !options.testModel
+        && file.size < STEP_LARGE_FILE_ENGINE_MIN_BYTES ? getRobotToolMountFrame(robot) : null;
+    let previewHost = null;
+    const preview = (placement === 'scene' || previewFrame) && !options.workspaceModelId && !options.transform
         ? (content) => {
-            if (!content.parent) state.scene.add(content);
+            if (!content.parent && previewFrame) {
+                previewFrame.updateWorldMatrix(true, false);
+                previewHost = new THREE.Group();
+                previewHost.matrixAutoUpdate = false;
+                previewHost.matrix.copy(previewFrame.matrixWorld);
+                previewHost.add(content);
+                state.scene.add(previewHost);
+            } else if (!content.parent) state.scene.add(content);
             requestRender();
         }
         : null;
@@ -31953,6 +32125,8 @@ async function handle3DImport(options = {}) {
         if (options.throwOnError) throw error;
         return null;
     } finally {
+        clearInterval(elapsedTimer);
+        previewHost?.removeFromParent();
         if (!options.file && state.pendingImportFile === file) state.pendingImportFile = null;
         finishFileImportLoading(importRequestId);
     }
@@ -36324,12 +36498,13 @@ function saveActiveOlpProjectViewState() {
     if (!instanceId) return;
     state.olp.selectedFiles.set(instanceId, state.olp.selectedFile || '');
     state.olp.projectDirtyByRobot.set(instanceId, Boolean(state.olp.projectDirty));
+    el.olpLayout?.setDirty(state.olp.projectDirty);
     state.olp.editorHiddenProgramInfoByRobot.set(instanceId, state.olp.editorHiddenProgramInfo);
     state.olp.editorLineOffsetsByRobot.set(instanceId, state.olp.editorLineOffsets);
 }
 
-function syncActiveOlpProjectView() {
-    saveActiveOlpProjectViewState();
+function syncActiveOlpProjectView({ savePrevious = true } = {}) {
+    if (savePrevious) saveActiveOlpProjectViewState();
     const robot = getOlpRobot();
     const instanceId = getOlpRobotInstanceId(robot);
     const project = getOlpProjectForRobot(robot);
@@ -36341,6 +36516,7 @@ function syncActiveOlpProjectView() {
     state.olp.projectDirty = instanceId
         ? Boolean(state.olp.projectDirtyByRobot.get(instanceId))
         : false;
+    el.olpLayout?.setDirty(state.olp.projectDirty);
     state.olp.editorHiddenProgramInfo = instanceId
         ? state.olp.editorHiddenProgramInfoByRobot.get(instanceId) || new Map()
         : new Map();
@@ -36423,7 +36599,7 @@ function getOlpExecutionForRobot(robot = getOlpRobot()) {
     if (instanceId && state.olp.executions?.has(instanceId)) return state.olp.executions.get(instanceId);
     const runtime = getOlpRuntimeForRobot(robot);
     if (runtime?.getSnapshot) return runtime.getSnapshot();
-    return robot === getOlpRobot() ? state.olp.execution : null;
+    return !instanceId && robot === getOlpRobot() ? state.olp.execution : null;
 }
 
 function setOlpExecutionForRobot(robot, snapshot = {}) {
@@ -36448,7 +36624,7 @@ function syncActiveOlpRuntime() {
         });
     }
     const execution = getOlpExecutionForRobot(robot);
-    if (execution) state.olp.execution = { ...execution };
+    state.olp.execution = execution ? { ...execution } : { phase: 'ready', running: false, paused: false };
     return runtime;
 }
 
@@ -36498,21 +36674,26 @@ function olpStatusLabel(status) {
 }
 
 function renderOlpConsole() {
-    const entries = Array.isArray(state.olp.consoleEntries) ? state.olp.consoleEntries : [];
+    const entries = state.olp.robotLogs.get(getOlpRobot()) || [];
+    state.olp.consoleEntries = entries;
     state.olp.consoleLines = entries.map((entry) => {
         const timestamp = new Date(entry.timestamp || Date.now()).toLocaleTimeString();
         return `[${timestamp}] ${uiFormat(entry.source, entry.replacements || {})}`;
     });
-    if (el.olpConsole) el.olpConsole.textContent = state.olp.consoleLines.join('\n') || uiText('OLP ready.');
+    const output = el.olpConsole;
+    if (!output) return;
+    const text = state.olp.consoleLines.join('\n') || uiText('OLP ready.');
+    if (el.olpLayout) el.olpLayout.renderOutput(entries, text);
+    else output.textContent = text;
 }
 
-function appendOlpConsole(message, replacements = {}) {
-    const source = String(message || '');
-    state.olp.consoleEntries = [
-        ...(Array.isArray(state.olp.consoleEntries) ? state.olp.consoleEntries : []),
-        { timestamp: Date.now(), source, replacements }
-    ].slice(-80);
-    renderOlpConsole();
+function appendOlpConsole(message, replacements = {}, robot = getOlpRobot()) {
+    if (!robot) return;
+    const entries = state.olp.robotLogs.get(robot) || [];
+    entries.push({ timestamp: Date.now(), source: String(message || ''), replacements });
+    if (entries.length > 200) entries.shift();
+    state.olp.robotLogs.set(robot, entries);
+    if (robot === getOlpRobot()) renderOlpConsole();
 }
 
 // ── OLP per-move times ───────────────────────────────────────────────
@@ -36545,7 +36726,7 @@ function getOlpTactLog() {
     const logs = state.olp.tactLogs;
     if (!(logs instanceof Map) || !logs.size) return null;
     const key = getOlpRobotInstanceId();
-    return (key && logs.get(key)) || (logs.size === 1 ? [...logs.values()][0] : null);
+    return key ? logs.get(key) : null;
 }
 
 function formatOlpTactSeconds(value) {
@@ -36562,10 +36743,10 @@ function formatOlpTactCommand(move) {
 }
 
 function renderOlpTactPanel() {
-    const body = document.getElementById('olp-tact-body');
-    const summary = document.getElementById('olp-tact-summary');
-    const select = document.getElementById('olp-tact-cycle');
-    const exportButton = document.getElementById('olp-tact-export');
+    const body = el.olpWorkspace.ownerDocument.getElementById('olp-tact-body');
+    const summary = el.olpWorkspace.ownerDocument.getElementById('olp-tact-summary');
+    const select = el.olpWorkspace.ownerDocument.getElementById('olp-tact-cycle');
+    const exportButton = el.olpWorkspace.ownerDocument.getElementById('olp-tact-export');
     if (!body || !summary || !select) return;
     const log = getOlpTactLog();
     const cycles = log?.cycles || [];
@@ -36665,11 +36846,11 @@ function exportOlpTactCsv() {
 }
 
 function setupOlpTactPanel() {
-    document.getElementById('olp-tact-cycle')?.addEventListener('change', (event) => {
+    el.olpWorkspace.ownerDocument.getElementById('olp-tact-cycle')?.addEventListener('change', (event) => {
         state.olp.tactSelectedCycle = event.target.value;
         renderOlpTactPanel();
     });
-    document.getElementById('olp-tact-export')?.addEventListener('click', exportOlpTactCsv);
+    el.olpWorkspace.ownerDocument.getElementById('olp-tact-export')?.addEventListener('click', exportOlpTactCsv);
     document.addEventListener('inorobot:i18nready', renderOlpTactPanel);
     document.addEventListener('inorobot:languagechange', renderOlpTactPanel);
     renderOlpTactPanel();
@@ -36780,10 +36961,14 @@ function updateOlpRuntimeView(snapshot = null) {
     if (el.olpRuntimeLine) el.olpRuntimeLine.textContent = execution.lineText || uiText('No program line is executing.');
     if (el.olpRuntimeStack) el.olpRuntimeStack.textContent = uiFormat('Call stack: {stack}', { stack });
     const activeExecution = ['running', 'waiting', 'paused', 'stopping'].includes(phase);
-    // The compact status line above the editor still shows the live file and
-    // row.  Do not change the selected file, textarea selection, or scroll
-    // position here: following every executed row makes long OLP programs
-    // painful to inspect and also makes the editor appear to jump.
+    if (state.olp.enabled && el.olpLayout) {
+        const bank = olpProjectMemoryBanks.get(robot);
+        el.olpLayout.runtime({
+            execution, path, stateText, stack, badge, activeExecution, offsets: state.olp.editorLineOffsets,
+            memory: runtime?.variables || (bank?.project === getOlpProject() ? bank?.memory?.variables : null),
+            messages: state.olp.consoleLines
+        });
+    }
     el.olpFileEditor?.classList.toggle('olp-cursor-active', activeExecution);
 }
 
@@ -36805,7 +36990,7 @@ function resetOlpProgramCursor(robot = null) {
         state.olp.selectedFile = mainPath;
         saveActiveOlpProjectViewState();
         if (el.olpFileSelect) el.olpFileSelect.value = mainPath;
-        setOlpEditorText(source);
+        renderOlpSelectedFile();
         if (el.olpFileEditor) {
             el.olpFileEditor.setSelectionRange(0, firstLine.length);
             el.olpFileEditor.scrollTop = 0;
@@ -37189,14 +37374,9 @@ function updateOlpProgramPanelUi() {
             button.setAttribute('aria-pressed', 'false');
         });
         if (el.btnProgramExport) el.btnProgramExport.disabled = !hasProject || running || manualMoveBusy;
-        if (el.btnProgramImport) el.btnProgramImport.disabled = running || manualMoveBusy
-            || activeRobotController || activeRobotMotionSession;
+        if (el.btnProgramImport) el.btnProgramImport.disabled = !canImportOlpProject(activeRobot);
         el.btnProgramExport?.setAttribute('title', uiText('전체 OLP 프로젝트 ZIP 저장'));
         el.btnProgramImport?.setAttribute('title', uiText('전체 OLP 프로젝트 폴더 불러오기'));
-        if (el.btnPositionExport) {
-            const hasPointFile = Boolean(getOlpProject(activeRobot)?.pointFiles?.some((entry) => entry.kind === 'point'));
-            el.btnPositionExport.disabled = !hasPointFile || running || manualMoveBusy;
-        }
         if (el.btnProgramPauseRobot) {
             const paused = phase === 'paused';
             el.btnProgramPauseRobot.title = uiText(paused ? 'OLP 계속 실행' : 'OLP 일시정지');
@@ -37230,7 +37410,7 @@ function moveOlpRobotControls(enabled) {
         // buttons on the same handlers/state machine as the non-OLP panel and
         // avoids a second, easily desynchronised Start/Stop pair.
         slot.classList.remove('hidden');
-        slot.insertBefore(row, el.olpInlineCursor || null);
+        slot.appendChild(row);
         groupSlot.classList.remove('hidden');
         groupSlot.appendChild(groupRow);
         playback.classList.add('hidden');
@@ -37264,8 +37444,9 @@ function setOlpPanelLayout(enabled) {
         // corner every time the mode button is pressed.
         const canvasRect = el.canvasContainer?.getBoundingClientRect();
         const panelRect = panel.getBoundingClientRect();
-        const targetWidth = Math.min(480, Math.max(1, (canvasRect?.width || panelRect.width) - 32));
-        const targetHeight = Math.min(760, Math.max(1, (canvasRect?.height || panelRect.height) - 32));
+        const { width = 480, height = 760 } = el.olpLayout?.prefs || {};
+        const targetWidth = Math.min(width, Math.max(1, (canvasRect?.width || panelRect.width) - 32));
+        const targetHeight = Math.min(height, Math.max(1, (canvasRect?.height || panelRect.height) - 32));
         const currentLeft = canvasRect
             ? THREE.MathUtils.clamp(panelRect.left - canvasRect.left, 0, Math.max(0, canvasRect.width - targetWidth))
             : 16;
@@ -37277,8 +37458,8 @@ function setOlpPanelLayout(enabled) {
         panel.style.right = 'auto';
         panel.style.bottom = 'auto';
         panel.style.left = `${currentLeft}px`;
-        panel.style.width = 'min(480px, calc(100% - 32px))';
-        panel.style.height = 'min(760px, calc(100% - 32px))';
+        panel.style.width = `min(${width}px, calc(100% - 32px))`;
+        panel.style.height = `min(${height}px, calc(100% - 32px))`;
         panel.style.maxWidth = 'calc(100% - 32px)';
         panel.style.maxHeight = 'calc(100% - 32px)';
         panel.style.transform = 'none';
@@ -37539,6 +37720,7 @@ function renderOlpSelectedFile() {
     closeOlpPointContextMenu();
     const project = getOlpProject();
     const selected = project?.files?.get(state.olp.selectedFile);
+    const restorePosition = el.olpLayout?.switchFile(project, state.olp.selectedFile);
     const isPointFile = Boolean(getOlpSelectedPointFile());
     el.olpFileGutter?.classList.toggle('hidden', isPointFile);
     el.olpFileHighlight?.classList.toggle('hidden', isPointFile);
@@ -37548,6 +37730,10 @@ function renderOlpSelectedFile() {
         el.olpFileEditor.disabled = !canEditOlpFile();
     }
     renderOlpPointTable();
+    el.olpLayout?.refreshFiles();
+    restorePosition?.();
+    syncOlpEditorScroll();
+    updateOlpRuntimeView();
 }
 
 function renderOlpFileList() {
@@ -37577,6 +37763,8 @@ function renderOlpProjectUi() {
     if (el.olpProjectName) el.olpProjectName.textContent = project
         ? uiFormat('{name} · {count} files', { name: project.name, count: project.files.size })
         : uiText('No project loaded');
+    el.olpWorkspace._displayedRobot = getOlpRobot();
+    renderOlpConsole();
     renderOlpFileList();
     setOlpStatus(state.olp.status, '');
 }
@@ -37599,6 +37787,13 @@ function validateOlpImportFiles(files) {
         totalBytes += size;
     });
     if (totalBytes > OLP_IMPORT_LIMITS.maxTotalBytes) throw new Error(`Project folder exceeds the ${OLP_IMPORT_LIMITS.maxTotalBytes / 1024 / 1024} MB total limit.`);
+}
+
+function canImportOlpProject(robot = getOlpRobot()) {
+    return Boolean(robot) && !state.olp.importInProgress
+        && !isOlpRuntimeRunning(getOlpRuntimeForRobot(robot))
+        && !state.olp.workOriginBusy && !state.olp.manualMoveBusy
+        && !isVirtualControllerActiveForRobot(robot) && !getMotionSession(robot);
 }
 
 function importOlpFolderFromPicker() {
@@ -37638,6 +37833,8 @@ function activateOlpProject(project, {
     const targetRobot = getOlpRobot(robot);
     const instanceId = getOlpRobotInstanceId(targetRobot);
     const hadProjects = state.olp.projects instanceof Map && state.olp.projects.size > 0;
+    state.olp.robotLogs.delete(targetRobot);
+    state.olp.tactLogs?.delete(instanceId);
     if (instanceId) state.olp.projects.set(instanceId, project);
     else state.olp.project = project;
     // A project replacement only resets that robot's execution. Other robot
@@ -37683,7 +37880,8 @@ function activateOlpProject(project, {
         state.olp.editorLineOffsetsByRobot.set(instanceId, new Map());
         state.olp.resetCursorRobotIds?.delete(instanceId);
     }
-    if (targetRobot === getOlpRobot()) syncActiveOlpProjectView();
+    // The replacement has its own dirty flag, selected file and hidden headers.
+    if (targetRobot === getOlpRobot()) syncActiveOlpProjectView({ savePrevious: false });
     syncOlpHomeStatus(targetRobot, project);
     const execution = {
         phase: 'ready', running: false, paused: false, filePath: project.programPath,
@@ -37751,18 +37949,44 @@ async function handleOlpFolderImport(selectedFiles = null, options = {}) {
         return null;
     } finally {
         state.olp.importInProgress = false;
+        if (state.olp.enabled && el.btnProgramImport) el.btnProgramImport.disabled = !canImportOlpProject();
         if (el.olpImportFolderInput) el.olpImportFolderInput.value = '';
     }
+}
+
+// File pickers and writes are asynchronous. Freeze the exported records and keep
+// completion notifications and unsaved flags attached to the original robot.
+function captureOlpExport(project) {
+    const robot = getOlpRobot();
+    const records = Array.from(project.files.values(), record => ({ ...record }));
+    function report(status, message, replacements = {}) {
+        if (getOlpProjectForRobot(robot) !== project) return;
+        if (robot === getOlpRobot()) setOlpStatus(status, message, replacements);
+        else appendOlpConsole(message, replacements, robot);
+    }
+    function saved(message) {
+        if (getOlpProjectForRobot(robot) !== project) return false;
+        const unchanged = project.files.size === records.length && records.every(record => {
+            const current = project.files.get(record.path);
+            return current && current.text === record.text && current.file === record.file && current.binary === record.binary;
+        });
+        report('connected', message);
+        if (!unchanged) return false;
+        state.olp.projectDirtyByRobot.set(getOlpRobotInstanceId(robot), false);
+        return robot === getOlpRobot();
+    }
+    return { records, saved, report };
 }
 
 async function saveOlpProjectAsZip() {
     const project = getOlpProject();
     if (!project) return;
     flushOlpPendingEdit();
+    const snapshot = captureOlpExport(project);
     try {
         const zip = new JSZip();
         const archivePaths = new Set();
-        for (const record of project.files.values()) {
+        for (const record of snapshot.records) {
             const archivePath = String(record.path || '').replaceAll('\\', '/');
             if (!archivePath || archivePath.split('/').some((part) => !part || part === '.' || part === '..')) throw new Error(`Invalid ZIP path: ${record.path}`);
             if (archivePaths.has(archivePath)) throw new Error(`Duplicate ZIP path: ${archivePath}`);
@@ -37791,13 +38015,14 @@ async function saveOlpProjectAsZip() {
             // download fallback so ZIP export remains available there.
             saveAs(blob, suggestedName);
         }
-        state.olp.projectDirty = false;
-        saveActiveOlpProjectViewState();
+        if (snapshot.saved('Project saved as ZIP.')) {
+            state.olp.projectDirty = false;
+            saveActiveOlpProjectViewState();
+        }
         scheduleMotionProjectSave();
-        setOlpStatus('connected', 'Project saved as ZIP.');
     } catch (error) {
         if (error?.name === 'AbortError') return;
-        setOlpStatus('error', 'ZIP save failed: {error}', { error: error.message || error });
+        snapshot.report('error', 'ZIP save failed: {error}', { error: error.message || error });
     }
 }
 
@@ -37822,17 +38047,19 @@ async function saveOlpProjectAsFolder() {
         setOlpStatus('error', '이 브라우저는 폴더 저장을 지원하지 않습니다. Edge 또는 Chrome에서 다시 시도해 주세요.');
         return;
     }
+    const snapshot = captureOlpExport(project);
     try {
         const directory = await window.showDirectoryPicker({ id: 'inorobot-olp-project', mode: 'readwrite' });
         if (!window.confirm(uiFormat('Files in {name} may be overwritten. Continue?', { name: directory.name || 'the selected folder' }))) return;
-        for (const record of project.files.values()) await writeOlpFileToDirectory(directory, record);
-        state.olp.projectDirty = false;
-        saveActiveOlpProjectViewState();
+        for (const record of snapshot.records) await writeOlpFileToDirectory(directory, record);
+        if (snapshot.saved('Project saved to the selected folder.')) {
+            state.olp.projectDirty = false;
+            saveActiveOlpProjectViewState();
+        }
         scheduleMotionProjectSave();
-        setOlpStatus('connected', 'Project saved to the selected folder.');
     } catch (error) {
         if (error?.name === 'AbortError') return;
-        setOlpStatus('error', 'Folder save failed: {error}', { error: error.message || error });
+        snapshot.report('error', 'Folder save failed: {error}', { error: error.message || error });
     }
 }
 
@@ -38236,6 +38463,9 @@ const equipmentApp = createEquipmentApp({
         if (model.userData.tcpFrame) { updateTcpPresentation(model); syncBaseJogGizmoFromRobot(model); }
     },
     isWorkpiece: model => isGripObjectTarget(model) && !model.userData.equipmentFilm,
+    createPickupCopy: createEquipmentPickupCopy,
+    removePickupCopy: removeEquipmentPickupCopy,
+    removePickupCopies: ref => state.models.filter(model => model.userData.pickupCopySource === ref).forEach(removeEquipmentPickupCopy),
     grab: (candidate, robot) => attachEquipmentObject(candidate.model, null, robot, { recordHistory: false, select: false, announce: false, allowDuringMotion: true, deferUi: true }),
     release: candidate => { if (isGripObjectModelInUse(candidate.model)) detachEquipmentObject(candidate.model, { recordHistory: false, select: false, announce: false, allowDuringMotion: true, deferUi: true }); },
     saveProgress: scheduleMotionProjectSave,
@@ -38790,7 +39020,14 @@ function setIoFunctionMappingStatus(message = '', type = '') {
     el.ioFunctionMappingStatus.classList.toggle('error', type === 'error');
 }
 
+function ioFunctionActionChoices() {
+    return [[IO_FUNCTION_MAPPING_ACTIONS.VIEW, '뷰 전환'], [IO_FUNCTION_MAPPING_ACTIONS.OBJECT_RESET, '오브젝트 원위치'],
+        [IO_FUNCTION_MAPPING_ACTIONS.CONVEYOR, '컨베이어 이송'], ...EQUIPMENT_IO_TYPES.map(type => [type, EQUIPMENT_LABELS[type]]),
+        ['VACUUM_RELEASE', '파기']].map(([value, label]) => ({ value, label: uiText(label) }));
+}
+
 function renderIoFunctionMappingEditorTargets() {
+    syncSettingsOptions(el.ioFunctionMappingAction, ioFunctionActionChoices());
     const release = el.ioFunctionMappingAction?.value === 'VACUUM_RELEASE';
     const action = release ? 'VACUUM' : el.ioFunctionMappingAction?.value || IO_FUNCTION_MAPPING_ACTIONS.VIEW;
     const outputOnly = EQUIPMENT_TYPES.includes(action) || action === 'CONVEYOR';
@@ -38935,13 +39172,7 @@ function renderIoFunctionMappingList() {
         const action = document.createElement('select');
         action.dataset.ioFunctionMappingField = 'action';
         action.setAttribute('aria-label', uiText('매핑 기능'));
-        [[IO_FUNCTION_MAPPING_ACTIONS.VIEW, '뷰 전환'], [IO_FUNCTION_MAPPING_ACTIONS.OBJECT_RESET, '오브젝트 원위치'], [IO_FUNCTION_MAPPING_ACTIONS.CONVEYOR, '컨베이어 이송'], ...EQUIPMENT_IO_TYPES.map(type => [type, EQUIPMENT_LABELS[type]]), ['VACUUM_RELEASE', '파기']]
-            .forEach(([value, label]) => {
-                const option = document.createElement('option');
-                option.value = value;
-                option.textContent = uiText(label);
-                action.appendChild(option);
-            });
+        for (const choice of ioFunctionActionChoices()) action.add(new Option(choice.label, choice.value));
         action.value = mapping.action === 'VACUUM' && mapping.equipmentCommand === 'REVERSE' ? 'VACUUM_RELEASE' : mapping.action;
 
         const target = createIoFunctionMappingTargetSelect(mapping);
@@ -39432,7 +39663,7 @@ function getRobotOlpSocketService(robot) {
         olpSocketServices.set(robot, new OlpSocketService({
             onChange: () => renderOlpSocketSimulator(),
             resolvePeer: (request) => visionApp.resolveOlpSocketPeer(robot, request),
-            onSend: ({channel, text}) => appendOlpConsole(`Socket Port[${channel}] → ${text}`)
+            onSend: ({channel, text}) => appendOlpConsole(`Socket Port[${channel}] → ${text}`, {}, robot)
         }));
     }
     return olpSocketServices.get(robot);
@@ -39440,7 +39671,7 @@ function getRobotOlpSocketService(robot) {
 
 function setupOlpSocketSimulator() {
     const consoleElement = document.getElementById('olp-console');
-    if (!consoleElement || document.getElementById('olp-socket-simulator')) return;
+    if (!consoleElement || el.olpWorkspace.ownerDocument.getElementById('olp-socket-simulator')) return;
     const panel = document.createElement('details');
     panel.id = 'olp-socket-simulator';
     panel.className = 'olp-socket-simulator';
@@ -39457,46 +39688,46 @@ function setupOlpSocketSimulator() {
     consoleElement.after(panel);
     const selected = () => {
         const robot = getOlpRobot();
-        const channel = Number(document.getElementById('olp-socket-channel').value);
+        const channel = Number(el.olpWorkspace.ownerDocument.getElementById('olp-socket-channel').value);
         return {robot, channel, service: robot ? getRobotOlpSocketService(robot) : null};
     };
     const configure = () => {
         const {service, channel} = selected();
         if (!service) return;
         service.configure(channel, {
-            available: document.getElementById('olp-socket-connected').checked,
-            replyText: document.getElementById('olp-socket-auto-reply').checked
-                ? document.getElementById('olp-socket-response').value : null
+            available: el.olpWorkspace.ownerDocument.getElementById('olp-socket-connected').checked,
+            replyText: el.olpWorkspace.ownerDocument.getElementById('olp-socket-auto-reply').checked
+                ? el.olpWorkspace.ownerDocument.getElementById('olp-socket-response').value : null
         });
     };
-    document.getElementById('olp-socket-channel').addEventListener('change', renderOlpSocketSimulator);
-    document.getElementById('olp-socket-connected').addEventListener('change', configure);
-    document.getElementById('olp-socket-auto-reply').addEventListener('change', configure);
-    document.getElementById('olp-socket-response').addEventListener('input', configure);
-    document.getElementById('olp-socket-inject').addEventListener('click', () => {
+    el.olpWorkspace.ownerDocument.getElementById('olp-socket-channel').addEventListener('change', renderOlpSocketSimulator);
+    el.olpWorkspace.ownerDocument.getElementById('olp-socket-connected').addEventListener('change', configure);
+    el.olpWorkspace.ownerDocument.getElementById('olp-socket-auto-reply').addEventListener('change', configure);
+    el.olpWorkspace.ownerDocument.getElementById('olp-socket-response').addEventListener('input', configure);
+    el.olpWorkspace.ownerDocument.getElementById('olp-socket-inject').addEventListener('click', () => {
         const {service, channel} = selected();
         if (!service) return;
-        service.inject(channel, document.getElementById('olp-socket-response').value);
+        service.inject(channel, el.olpWorkspace.ownerDocument.getElementById('olp-socket-response').value);
     });
     renderOlpSocketSimulator();
 }
 
 function renderOlpSocketSimulator() {
-    const panel = document.getElementById('olp-socket-simulator');
+    const panel = el.olpWorkspace.ownerDocument.getElementById('olp-socket-simulator');
     if (!panel) return;
     panel.querySelectorAll('[data-olp-socket-label]').forEach(element => {
         element.textContent = uiText(element.dataset.olpSocketLabel);
     });
     const robot = getOlpRobot();
-    const channel = Number(document.getElementById('olp-socket-channel').value);
+    const channel = Number(el.olpWorkspace.ownerDocument.getElementById('olp-socket-channel').value);
     const service = robot ? olpSocketServices.get(robot) : null;
     const snapshot = service?.snapshot(channel);
-    document.getElementById('olp-socket-connected').checked = snapshot?.available === true;
-    document.getElementById('olp-socket-auto-reply').checked = snapshot?.replyText !== null && snapshot?.replyText !== undefined;
-    const response = document.getElementById('olp-socket-response');
+    el.olpWorkspace.ownerDocument.getElementById('olp-socket-connected').checked = snapshot?.available === true;
+    el.olpWorkspace.ownerDocument.getElementById('olp-socket-auto-reply').checked = snapshot?.replyText !== null && snapshot?.replyText !== undefined;
+    const response = el.olpWorkspace.ownerDocument.getElementById('olp-socket-response');
     if (snapshot?.replyText !== null && snapshot?.replyText !== undefined && document.activeElement !== response)
         response.value = snapshot.replyText;
-    document.getElementById('olp-socket-last-sent').textContent = snapshot?.lastSent || '—';
+    el.olpWorkspace.ownerDocument.getElementById('olp-socket-last-sent').textContent = snapshot?.lastSent || '—';
     panel.querySelectorAll('input,button').forEach(element => {element.disabled = !robot;});
 }
 
@@ -39512,7 +39743,7 @@ function readOlpTorqueFeedback(axis, runtime) {
     }
     if (runtime && !runtime.torqueEstimateReported) {
         runtime.torqueEstimateReported = true;
-        appendOlpConsole('OLP torque feedback is estimated from the robot dynamics model.');
+        appendOlpConsole('OLP torque feedback is estimated from the robot dynamics model.', {}, robot);
     }
     const options = getRobotRapidMoveOptions(robot);
     const requestedSource = projectMotionSource(runtime?.project, options.modelFolder);
@@ -39544,8 +39775,8 @@ function handleOlpSavedPoints({path,text}, runtime) {
     const robot = getOlpRuntimeRobot(runtime);
     const project = runtime.project;
     refreshOlpProjectDerivedData(project);
-    if (getOlpProjectForRobot(robot) === project && state.olp.selectedFile === path) setOlpEditorText(text);
-    appendOlpConsole(`SavePoints: ${path}`);
+    if (robot === getOlpRobot() && getOlpProjectForRobot(robot) === project && state.olp.selectedFile === path) setOlpEditorText(text);
+    appendOlpConsole(`SavePoints: ${path}`, {}, robot);
 }
 
 
@@ -39730,7 +39961,7 @@ function waitForOlpLinearFrame() {
 
 async function animateOlpJointMove(robot, targetAngles, speed, {
     motion = 'MOVJ', startPose = null, targetPose = null, speedProvider = null,
-    accelerationScale = 1, zone = null, shouldStop = null, onProgress = null, runtime = null, motionOptions = {}
+    zone = null, shouldStop = null, onProgress = null, runtime = null, motionOptions = {}
 } = {}) {
     if (runtime) runtime.activeInterpolatedMotions = (runtime.activeInterpolatedMotions || 0) + 1;
     try {
@@ -39760,18 +39991,15 @@ async function animateOlpJointMove(robot, targetAngles, speed, {
                 startPose.position.distanceTo(targetPose.position),
                 THREE.MathUtils.radToDeg(startPose.quaternion.angleTo(targetPose.quaternion)),
                 effectiveSpeed,
-                robot.userData.manifest?.cartesianMotion
+                robot.userData.manifest?.cartesianMotion, motionOptions
             )
             : calculateMovjDuration(starts, targets, robot.userData.joints, effectiveSpeed, motionOptions);
         // Keep physical playback time at slow/long moves. UI responsiveness
         // comes from yielding between frames, not shortening the motion.
-        const scaledDuration = isLinear
-            ? durationSeconds / Math.min(1, Number(accelerationScale) > 0 ? Number(accelerationScale) : 1)
-            : durationSeconds;
-        if (!Number.isFinite(scaledDuration) || scaledDuration <= 0) {
+        if (!Number.isFinite(durationSeconds) || durationSeconds <= 0) {
             throw new Error('OLP motion duration is not finite and positive.');
         }
-        return scaledDuration * 1000;
+        return durationSeconds * 1000;
     };
     const rapidMove = !isLinear && !stroke
         ? createRapidMoveState(
@@ -40008,16 +40236,6 @@ function getOlpMotionCallbacks(runtime, options = {}) {
     };
 }
 
-function getOlpAccelerationScale(options = {}) {
-    const acceleration = Number(options.acceleration);
-    const deceleration = Number(options.deceleration);
-    const values = [acceleration, deceleration].filter((value) => Number.isFinite(value) && value > 0);
-    if (!values.length) return 1;
-    // A symmetric Cartesian profile must obey both requested limits. Averaging
-    // them could exceed the lower one. Joint MOVJ applies each limit directly.
-    return Math.sqrt(Math.min(1, Math.min(...values) / 100));
-}
-
 function getOlpEffectiveMotionSpeed(robot, motion, speed, runtime = null, options = {}) {
     const speedMode = options.speedMode || 'percent';
     const effective = Number(runtime?.getEffectiveMotionSpeed?.(speed, speedMode) ?? speed) || speed;
@@ -40087,7 +40305,7 @@ function resolveOlpMove(robot, motion, point, options, precise = false) {
             appendOlpConsole('Selected SCARA model adaptation: {name} ({details}).', {
                 name: point.name,
                 details: target.adaptation.details.join('; ')
-            });
+            }, robot);
         }
     }
     const startPose = getCurrentTcpPoseBase(robot);
@@ -40252,7 +40470,6 @@ async function moveOlpTarget(robot, motion, point, speed, runtime = null, option
     return animateOlpJointMove(robot, move.targets, speed, {
         motion: move.motion, startPose: move.startPose, targetPose: move.targetPose,
         speedProvider: () => getOlpEffectiveMotionSpeed(robot, motion, speed, runtime, options),
-        accelerationScale: getOlpAccelerationScale(options),
         zone: options.zone, runtime, motionOptions: options, ...getOlpMotionCallbacks(runtime, options)
     });
 }
@@ -40363,19 +40580,17 @@ async function animateOlpCartesianPath(robot, motion, poses, speed, runtime = nu
     const segmentWeights = solvedPath.slice(1).map((angles, index) => Math.max(1e-5, ...angles.map((angle, jointIndex) => Math.abs(angle - solvedPath[index][jointIndex]))));
     const totalWeight = segmentWeights.reduce((sum, value) => sum + value, 0);
     const speedProvider = () => getOlpEffectiveMotionSpeed(robot, motion, speed, runtime, options);
-    const accelerationScale = getOlpAccelerationScale(options);
-    let pathDuration;
+    let duration;
     if (motion === 'MOVL') {
         const distance = poses.slice(1).reduce((sum, pose, index) => sum + pose.position.distanceTo(poses[index].position), 0);
         const rotation = poses.slice(1).reduce((sum, pose, index) => sum + THREE.MathUtils.radToDeg(pose.quaternion.angleTo(poses[index].quaternion)), 0);
-        pathDuration = calculateMovlDuration(distance, rotation, speedProvider(), robot.userData.manifest?.cartesianMotion);
+        duration = calculateMovlDuration(distance, rotation, speedProvider(), robot.userData.manifest?.cartesianMotion, options);
     } else {
         const accumulatedJointTravel = solvedPath[0].map((_angle, jointIndex) => solvedPath.slice(1)
             .reduce((distance, angles, index) => distance + Math.abs(angles[jointIndex] - solvedPath[index][jointIndex]), 0));
         const equivalentTargets = startAngles.map((angle, index) => angle + accumulatedJointTravel[index]);
-        pathDuration = calculateMovjDuration(startAngles, equivalentTargets, robot.userData.joints, speedProvider(), options);
+        duration = calculateMovjDuration(startAngles, equivalentTargets, robot.userData.joints, speedProvider(), options);
     }
-    const duration = motion === 'MOVL' ? pathDuration / accelerationScale : pathDuration;
     if (!Number.isFinite(duration) || duration <= 0) {
         throw new Error('OLP motion duration is not finite and positive.');
     }
@@ -40429,7 +40644,11 @@ async function tryOlpZoneBlend(robot, motion, point, speed, project, runtime, op
     if (!next || !['MOVJ', 'MOVL'].includes(next.motion) || next.options?.until || next.options?.nwait || next.options?.outEvents?.length) return null;
     if (next.options?.tool !== options.tool || next.options?.wobj !== options.wobj || next.speed !== speed
         || next.options?.speedMode !== options.speedMode) return null;
-    const nextTarget = next.options?.targetOverride || runtime.getMotionTarget(next.targets?.[0]);
+    // This rounded-path fallback only supports one profile. Don't consume the following
+    // stroke with the current stroke's Acc/Dec if its effective settings differ.
+    if ((next.options?.acceleration ?? null) !== (options.acceleration ?? null)
+        || (next.options?.deceleration ?? null) !== (options.deceleration ?? null)) return null;
+    const nextTarget = next.options?.targetOverride || runtime.getMotionTarget(next.pointExpression);
     if (!nextTarget || nextTarget.kind === 'jointPoint') return null;
     const currentArm = point.armParameters || [];
     const nextArm = nextTarget.armParameters || [];
@@ -40454,7 +40673,7 @@ async function tryOlpZoneBlend(robot, motion, point, speed, project, runtime, op
         if (!String(error?.message || error).startsWith('IK failed for ')) throw error;
         appendOlpConsole('Zone blend unavailable for {point}; using the exact target because the curve is outside the reachable path.', {
             point: point.name
-        });
+        }, robot);
         return null;
     }
 }
@@ -40599,7 +40818,7 @@ async function runOlpJump(motion, pointExpression, speed, project, runtime = nul
     travel.position.z = middleZ;
     returnPose.position.z = returnZ;
     if (height + 1e-6 < liftHeight) {
-        appendOlpConsole('JUMP clearance limited to {height} mm by the selected SCARA Z range.', { height });
+        appendOlpConsole('JUMP clearance limited to {height} mm by the selected SCARA Z range.', { height }, robot);
     }
     setOlpLastMotion('{motion} {point} started (lift {height} mm).', {
         motion,
@@ -40637,7 +40856,7 @@ async function runOlpJump(motion, pointExpression, speed, project, runtime = nul
             });
         } catch (error) {
             if (!String(error?.message || error).startsWith('IK failed for ')) throw error;
-            appendOlpConsole('JUMP curve unavailable; using the reachable lift, traverse, and descend path.');
+            appendOlpConsole('JUMP curve unavailable; using the reachable lift, traverse, and descend path.', {}, robot);
             jumpResult = await runSegmentedJump();
         }
     }
@@ -40681,7 +40900,7 @@ function handleOlpAlarm(code, easyGo, runtime = null) {
         alarm: { code, easyGo },
         phase: easyGo ? execution.phase || 'running' : 'alarm'
     });
-    appendOlpConsole(easyGo ? 'OLP Alarm[{code}] EasyGo.' : 'OLP Alarm[{code}].', { code });
+    appendOlpConsole(easyGo ? 'OLP Alarm[{code}] EasyGo.' : 'OLP Alarm[{code}].', { code }, robot);
     if (!easyGo) setOlpLastMotion('Alarm[{code}] stopped OLP.', { code });
     updateOlpProgramIndicator();
     renderOlpIoMonitor();
@@ -41212,6 +41431,14 @@ async function startOlpSession({ step = false, robot = null, remoteIo = false } 
     const savedMemory = olpProjectMemoryBanks.get(targetRobot);
     const globalMemory = existingRuntime?.project === targetProject ? existingRuntime.globalMemory
         : savedMemory?.project === targetProject ? savedMemory.memory : undefined;
+    // Keep controller registers across starts, but never inherit a modal
+    // acceleration override from a different revision of the robot program.
+    const programSources = new Map((targetProject.programs || []).map(({ path, text }) => [path, text.replace(/\r\n?/g, "\n")]));
+    const previousSources = savedMemory?.project === targetProject ? savedMemory.programSources : null;
+    if (globalMemory && previousSources && (previousSources.size !== programSources.size
+        || [...programSources].some(([path, text]) => previousSources.get(path) !== text))) {
+        globalMemory.setAccOverride = null;
+    }
     const rapidOptions = getRobotRapidMoveOptions(targetRobot);
     const motionSource = projectMotionSource(targetProject, rapidOptions.modelFolder);
     if (motionSource) rapidOptions.sourceModel = motionSource;
@@ -41242,7 +41469,7 @@ async function startOlpSession({ step = false, robot = null, remoteIo = false } 
         },
         alarm: (code, easyGo, currentRuntime) => handleOlpAlarm(code, easyGo, currentRuntime),
         delay: delayOlpWithSignal,
-        log: appendOlpConsole,
+        log: (message, replacements) => appendOlpConsole(message, replacements, targetRobot),
         cursor: (snapshot) => queueOlpRuntimeView(runtime, snapshot),
         tactChanged: noteOlpTactChange,
         onStopped: (snapshot) => {
@@ -41272,7 +41499,7 @@ async function startOlpSession({ step = false, robot = null, remoteIo = false } 
             }
         }
     });
-    olpProjectMemoryBanks.set(targetRobot, {project: targetProject, memory: runtime.globalMemory});
+    olpProjectMemoryBanks.set(targetRobot, {project: targetProject, memory: runtime.globalMemory, programSources});
     runtime.robot = targetRobot;
     runtime.robotInstanceId = robotInstanceId;
     runtimeMap?.set(robotInstanceId, runtime);
@@ -44833,6 +45060,7 @@ function renderMotionProgramPanel() {
             : robots[0] || null;
     }
     syncActiveOlpProjectView();
+    if (state.olp.enabled && el.olpWorkspace._displayedRobot !== getOlpRobot()) renderOlpProjectUi();
     positionPointsUi?.refresh();
     updatePanelLauncher('position-points-panel');
     el.programRobotList.replaceChildren();
@@ -44883,6 +45111,7 @@ function renderMotionProgramPanel() {
         }
         el.programRobotList.appendChild(row);
     });
+    el.olpLayout?.robots();
 
     const robot = state.activeProgramRobot;
     const program = robot ? ensureMotionProgram(robot) : null;
@@ -45130,10 +45359,6 @@ function renderMotionProgramPanel() {
             && !isVirtualControllerActiveForRobot(candidate)
             && (!session || session.status === 'paused');
     });
-    if (el.btnPositionExport) {
-        el.btnPositionExport.disabled = !robot
-            || !program?.steps.some((step) => isMotionPointMotion(step.motion));
-    }
     updateMotionUiLock();
     updateOlpProgramPanelUi();
     updatePanelLauncher('program-panel');
@@ -46245,14 +46470,7 @@ function updateMotionUiLock() {
     // temporarily mutate the live scene and remain unavailable while moving.
     if (el.btnProgramImport) {
         if (state.olp.enabled) {
-            const robot = getOlpRobot();
-            const runtime = getOlpRuntimeForRobot(robot);
-            el.btnProgramImport.disabled = !robot
-                || state.olp.importInProgress
-                || isOlpRuntimeRunning(runtime)
-                || Boolean(state.olp.workOriginBusy || state.olp.manualMoveBusy)
-                || isVirtualControllerActiveForRobot(robot)
-                || Boolean(getMotionSession(robot));
+            el.btnProgramImport.disabled = !canImportOlpProject();
         } else {
             el.btnProgramImport.disabled = locked;
         }
@@ -46613,6 +46831,11 @@ function serializeWorkspaceGripPartModel(model) {
 function serializeWorkspaceSceneModel(model) {
     const workspaceModelId = ensureWorkspaceModelId(model);
     const transform = captureClipboardTransform(model);
+    if (model.userData.pickupCopySource) return {
+        kind: 'pickup-copy', workspaceModelId, sourceRef: model.userData.pickupCopySource, transform,
+        name: model.userData.modelTreeName || model.userData.modelName || model.name, visible: isModelTreeVisible(model),
+        placement: model.userData.placement, hostRobotInstanceId: model.userData.attachmentHost?.userData.motionInstanceId || null
+    };
     if (model.userData.conveyorFeedSource) return {
         kind: 'conveyor-copy', workspaceModelId, sourceRef: model.userData.conveyorFeedSource,
         belt: model.userData.conveyorFeedBelt, transform, visible: model.visible !== false,
@@ -46893,7 +47116,7 @@ function serializeWorkspaceSnapshot() {
             instanceId: robot.userData.motionInstanceId,
             selectedStepId: ensureMotionProgram(robot).selectedStepId || null
         })),
-        importedModels: sceneModels.filter((model) => model.kind === 'uploaded' || model.kind === 'primitive-shape' || model.kind === 'sketch-feature' || model.kind === 'cad-2d' || model.kind === 'cad-extrude-feature' || model.kind === 'grip-part' || model.kind === 'conveyor-copy'),
+        importedModels: sceneModels.filter((model) => model.kind === 'uploaded' || model.kind === 'primitive-shape' || model.kind === 'sketch-feature' || model.kind === 'cad-2d' || model.kind === 'cad-extrude-feature' || model.kind === 'grip-part' || model.kind === 'conveyor-copy' || model.kind === 'pickup-copy'),
         catalogModels: sceneModels.filter((model) => model.kind === 'catalog'),
         olpProject,
         olpProjects,
@@ -47233,6 +47456,9 @@ function applyWorkspaceCameraState(cameraState) {
     state.camera.lookAt(state.controls.target);
     state.controls.update();
     if (loadedSketchCamera) resetMainOrbitControlsForWorkspaceView();
+    // Ordinary workspaces reuse the controls. Rebase wheel and pan distance on
+    // this restored view instead of carrying a previous close-up's step forward.
+    else resetMainOrbitControlDistances(state.controls, { preserveTarget: true });
 }
 
 function findWorkspaceCatalogDefinition(entry) {
@@ -47898,6 +48124,7 @@ async function restoreWorkspaceSnapshot(snapshot) {
             && model?.kind !== 'tool-part'
             && model?.kind !== 'grip-part'
             && model?.kind !== 'conveyor-copy'
+            && model?.kind !== 'pickup-copy'
             && model?.placement !== 'tcp'
         ))) {
             try {
@@ -47915,6 +48142,7 @@ async function restoreWorkspaceSnapshot(snapshot) {
             && model?.kind !== 'tool-part'
             && model?.kind !== 'grip-part'
             && model?.kind !== 'conveyor-copy'
+            && model?.kind !== 'pickup-copy'
             && model?.placement === 'tcp'
         ))) {
             try {
@@ -47960,6 +48188,13 @@ async function restoreWorkspaceSnapshot(snapshot) {
             } catch (error) { warnings.push((entry.name || '자동 공급 물체') + ': ' + error.message); }
         }
 
+        for (const entry of importedModels.filter(model => model?.kind === 'pickup-copy')) {
+            try {
+                const source = equipmentApp.resolve(entry.sourceRef);
+                if (!source) throw new Error(uiText('저장된 복사본의 원본 오브젝트를 찾을 수 없습니다.'));
+                createEquipmentPickupCopy(source, entry, robotsById);
+            } catch (error) { warnings.push((entry.name || uiText('오브젝트')) + ': ' + error.message); }
+        }
         const measurementRestore = restoreWorkspaceMeasurement(snapshot);
         if (measurementRestore.requested > measurementRestore.restored) {
             warnings.push(uiText('치수 측정'));
@@ -49416,8 +49651,9 @@ function formatPositionPointRecord(robot, step) {
 
 function importActiveProject() {
     if (state.olp.enabled) {
-        if (isOlpRunning()) return;
-        void importOlpFolderFromPicker();
+        if (!canImportOlpProject()) return;
+        el.olpImportFolderInput._targetRobot = getOlpRobot();
+        importOlpFolderFromPicker();
         return;
     }
     el.inputProgramImport?.click();
@@ -51867,110 +52103,122 @@ function isModelOutlineSelectionTarget(mesh, model) {
     return false;
 }
 
+// A mounted tool or arm load is a model in its own right, even when its
+// scene node is nested under a robot. Process each outline under its owning
+// model so the host cannot rebuild it or overwrite its selected color.
+function forEachModelOutlineObject(visit) {
+    const modelRoots = new Set(state.models);
+    for (const model of modelRoots) {
+        function walk(object) {
+            visit(object, model);
+            for (const child of object.children) {
+                if (!modelRoots.has(child)) walk(child);
+            }
+        }
+        walk(model);
+    }
+}
+
 function updateModelSelectionOutlines({ ensureSelection = true } = {}) {
     // Remove outlines and use a surface highlight when outlines are disabled.
     if (!state.outlineMode && ensureSelection) {
         syncModelOutlines();
         return;
     }
-    state.models.forEach((model) => {
-        model.traverse((mesh) => {
-            if (isOutlineMesh(mesh)) {
-                const highlighted = !state.outlineMode && isModelOutlineSelectionTarget(mesh, model);
-                ensureModelPartMaterialIsolation(mesh);
-                mesh.userData.modelPartMaterials?.forEach((entry) => {
-                    const { material } = entry;
-                    if (!entry.emissive || !material.emissive) return;
-                    const collision = state.collision.highlightedMaterials.get(material);
-                    const target = collision || material;
-                    target.emissive.copy(entry.emissive);
-                    target.emissiveIntensity = entry.emissiveIntensity;
-                    if (highlighted) {
-                        target.emissive.setHex(MODEL_SELECTION_OUTLINE_COLOR);
-                        target.emissiveIntensity = 0.45;
-                    }
-                });
-            }
-            const line = mesh.userData?.outlineLine;
-            if (!line) return;
-            const nextColor = isModelOutlineSelectionTarget(mesh, model)
-                ? MODEL_SELECTION_OUTLINE_COLOR
-                : MODEL_DEFAULT_OUTLINE_COLOR;
-            const material = line.material;
-            if (!material?.color || material.color.getHex() === nextColor) return;
-            material.color.setHex(nextColor);
-            material.needsUpdate = true;
-        });
+    forEachModelOutlineObject((mesh, model) => {
+        if (isOutlineMesh(mesh)) {
+            const highlighted = !state.outlineMode && isModelOutlineSelectionTarget(mesh, model);
+            ensureModelPartMaterialIsolation(mesh);
+            mesh.userData.modelPartMaterials?.forEach((entry) => {
+                const { material } = entry;
+                if (!entry.emissive || !material.emissive) return;
+                const collision = state.collision.highlightedMaterials.get(material);
+                const target = collision || material;
+                target.emissive.copy(entry.emissive);
+                target.emissiveIntensity = entry.emissiveIntensity;
+                if (highlighted) {
+                    target.emissive.setHex(MODEL_SELECTION_OUTLINE_COLOR);
+                    target.emissiveIntensity = 0.45;
+                }
+            });
+        }
+        const line = mesh.userData?.outlineLine;
+        if (!line) return;
+        const nextColor = isModelOutlineSelectionTarget(mesh, model)
+            ? MODEL_SELECTION_OUTLINE_COLOR
+            : MODEL_DEFAULT_OUTLINE_COLOR;
+        const material = line.material;
+        if (!material?.color || material.color.getHex() === nextColor) return;
+        material.color.setHex(nextColor);
+        material.needsUpdate = true;
     });
     requestRender();
 }
 
 function syncModelOutlines() {
-    state.models.forEach((model) => {
-        model.traverse((mesh) => {
-            if (!isOutlineMesh(mesh)) return;
-            if (!state.outlineMode) {
-                disposeModelOutlineLine(mesh.userData.outlineLine);
-                return;
+    forEachModelOutlineObject((mesh, model) => {
+        if (!isOutlineMesh(mesh)) return;
+        if (!state.outlineMode) {
+            disposeModelOutlineLine(mesh.userData.outlineLine);
+            return;
+        }
+        if (mesh.userData.outlineLine
+            && mesh.userData.outlineLine.userData.outlineGeometrySource !== mesh.geometry) {
+            disposeModelOutlineLine(mesh.userData.outlineLine);
+        }
+        if (!mesh.userData.outlineLine) {
+            const positions = mesh.geometry.getAttribute('position');
+            const packedPositions = positions.isInterleavedBufferAttribute
+                ? Float32Array.from({ length: positions.count * 3 }, (_, index) => (
+                    index % 3 === 0 ? positions.getX(Math.floor(index / 3))
+                        : index % 3 === 1 ? positions.getY(Math.floor(index / 3)) : positions.getZ(Math.floor(index / 3))
+                )) : positions.array;
+            let edgeGeometry;
+            if (mesh.userData.stepShapeId && !model.userData.manifest) {
+                const shared = stepOutlines.get(mesh.geometry) || cacheStepOutline(mesh.geometry,
+                    stepOutlinePositions(mesh.geometry, packedPositions));
+                shared.users++;
+                edgeGeometry = shared.geometry;
+            } else {
+                edgeGeometry = new THREE.BufferGeometry();
+                const edges = model.userData.manifest
+                    ? buildRobotOutlinePositions(packedPositions, mesh.geometry, mesh.userData)
+                    : buildCleanOutlinePositions(packedPositions, mesh.geometry.index?.array, {
+                        thresholdAngle: 40,
+                        minimumAspectRatio: model.userData.sourceExtension === 'stl' ? 0.01 : 0
+                    });
+                edgeGeometry.setAttribute('position', new THREE.BufferAttribute(edges, 3));
             }
-            if (mesh.userData.outlineLine
-                && mesh.userData.outlineLine.userData.outlineGeometrySource !== mesh.geometry) {
-                disposeModelOutlineLine(mesh.userData.outlineLine);
-            }
-            if (!mesh.userData.outlineLine) {
-                const positions = mesh.geometry.getAttribute('position');
-                const packedPositions = positions.isInterleavedBufferAttribute
-                    ? Float32Array.from({ length: positions.count * 3 }, (_, index) => (
-                        index % 3 === 0 ? positions.getX(Math.floor(index / 3))
-                            : index % 3 === 1 ? positions.getY(Math.floor(index / 3)) : positions.getZ(Math.floor(index / 3))
-                    )) : positions.array;
-                let edgeGeometry;
-                if (mesh.userData.stepShapeId && !model.userData.manifest) {
-                    const shared = stepOutlines.get(mesh.geometry) || cacheStepOutline(mesh.geometry,
-                        stepOutlinePositions(mesh.geometry, packedPositions));
-                    shared.users++;
-                    edgeGeometry = shared.geometry;
-                } else {
-                    edgeGeometry = new THREE.BufferGeometry();
-                    const edges = model.userData.manifest
-                        ? buildRobotOutlinePositions(packedPositions, mesh.geometry, mesh.userData)
-                        : buildCleanOutlinePositions(packedPositions, mesh.geometry.index?.array, {
-                            thresholdAngle: 40,
-                            minimumAspectRatio: model.userData.sourceExtension === 'stl' ? 0.01 : 0
-                        });
-                    edgeGeometry.setAttribute('position', new THREE.BufferAttribute(edges, 3));
-                }
-                const lineMaterial = new THREE.LineBasicMaterial({
-                    color: MODEL_DEFAULT_OUTLINE_COLOR,
-                    transparent: true,
-                    opacity: 0.95,
-                    depthTest: true,
-                    depthWrite: false,
-                    toneMapped: false
-                });
-                // Keep lines 0.05 mm in front of their surface to avoid broken
-                // contours from depth-buffer competition on STL triangles.
-                lineMaterial.onBeforeCompile = shader => {
-                    shader.vertexShader = shader.vertexShader.replace('#include <project_vertex>',
-                        '#include <project_vertex>\nmvPosition.z += 0.05;\ngl_Position = projectionMatrix * mvPosition;');
-                };
-                lineMaterial.customProgramCacheKey = () => 'clean-model-outline-depth-v1';
-                const line = new THREE.LineSegments(edgeGeometry, lineMaterial);
-                line.name = 'Cartoon Outline';
-                line.renderOrder = 30;
-                // Static CAD edges have exact geometry bounds. Animated robot
-                // overlays still follow the renderer's replacement geometry.
-                line.frustumCulled = Boolean(mesh.userData.stepShapeId);
-                line.userData.outlineSource = true;
-                line.userData.outlineGeometrySource = mesh.geometry;
-                mesh.add(line);
-                mesh.userData.outlineLine = line;
-            }
-            const line = mesh.userData.outlineLine;
-            const transparency = getModelTransparencyForObject(mesh, model);
-            applyModelTransparencyToMaterial(line.material, transparency);
-            line.visible = transparency < 100 && state.outlineMode;
-        });
+            const lineMaterial = new THREE.LineBasicMaterial({
+                color: MODEL_DEFAULT_OUTLINE_COLOR,
+                transparent: true,
+                opacity: 0.95,
+                depthTest: true,
+                depthWrite: false,
+                toneMapped: false
+            });
+            // Keep lines 0.05 mm in front of their surface to avoid broken
+            // contours from depth-buffer competition on STL triangles.
+            lineMaterial.onBeforeCompile = shader => {
+                shader.vertexShader = shader.vertexShader.replace('#include <project_vertex>',
+                    '#include <project_vertex>\nmvPosition.z += 0.05;\ngl_Position = projectionMatrix * mvPosition;');
+            };
+            lineMaterial.customProgramCacheKey = () => 'clean-model-outline-depth-v1';
+            const line = new THREE.LineSegments(edgeGeometry, lineMaterial);
+            line.name = 'Cartoon Outline';
+            line.renderOrder = 30;
+            // Static CAD edges have exact geometry bounds. Animated robot
+            // overlays still follow the renderer's replacement geometry.
+            line.frustumCulled = Boolean(mesh.userData.stepShapeId);
+            line.userData.outlineSource = true;
+            line.userData.outlineGeometrySource = mesh.geometry;
+            mesh.add(line);
+            mesh.userData.outlineLine = line;
+        }
+        const line = mesh.userData.outlineLine;
+        const transparency = getModelTransparencyForObject(mesh, model);
+        applyModelTransparencyToMaterial(line.material, transparency);
+        line.visible = transparency < 100 && state.outlineMode;
     });
     updateModelSelectionOutlines({ ensureSelection: false });
 }
@@ -52250,6 +52498,13 @@ function deleteSelectedModel({ allowDuringMotion = false } = {}) {
     for (const item of modelsToDelete) {
         for (const attachment of getModelTreeAttachedModels(item)) modelsToDelete.add(attachment);
     }
+    // Placed products are independent. Never delete unselected products, or leave
+    // a workspace whose source-backed geometry cannot be reconstructed on reload.
+    if (state.models.some(item => !modelsToDelete.has(item) && item.userData.pickupCopySource
+        && modelsToDelete.has(equipmentApp.resolve(item.userData.pickupCopySource)?.model))) {
+        setStatus(uiText('원본을 삭제하려면 먼저 복사본을 삭제하거나 오브젝트를 원위치로 되돌리세요.'), '#f59e0b');
+        return;
+    }
     if ((!allowDuringMotion && isRobotMotionActive())
         || (allowDuringMotion && [...modelsToDelete].some((model) => isModelMotionActive(model)))) {
         if (allowDuringMotion) {
@@ -52270,6 +52525,13 @@ function deleteSelectedModel({ allowDuringMotion = false } = {}) {
             : null
     }));
     if (modelsToDelete.has(state.toolLoadInfo.selectedModel)) closeToolLoadInfoPanel();
+    for (const definition of state.equipmentDefinitions) {
+        const held = [definition.runtime.heldRef, ...(definition.runtime.heldObjects || []).map(item => item.ref)];
+        if (held.some(ref => { const item = equipmentApp.resolve(ref)?.model; return item?.userData.pickupCopySource && modelsToDelete.has(item); })) {
+            equipmentApp.runtime.release(definition);
+            if (definition.type === 'VACUUM') equipmentApp.runtime.manual.set(definition.id, 'REVERSE');
+        }
+    }
     state.transformControls.detach();
     toolSourceMatches.forEach(({ item, source }) => {
         if (source) restoreToolAttachmentSourcePart(item);
@@ -53248,7 +53510,7 @@ function drawSimulationFrame(renderer, camera, software, background) {
                 setHighQuality(false, { failed: true });
             }
         }
-        renderWithContactAO(renderer, state.scene, camera, state.models, { software });
+        renderStandard(renderer, state.scene, camera, state.models, software);
     }
     if (capture) withCaptureBackground(renderer, background, draw);
     else draw();
@@ -53405,12 +53667,14 @@ function fitCamera() {
     fitCameraToBounds(box);
 }
 
+const robotModelPicker = createRobotModelPicker(el.modelSelect);
+
 async function populateModelList() {
     try {
         const res = await fetch('./models/models.json?v=20261031-r35-r50-11');
         const list = await res.json();
         state.catalog.clear();
-        el.modelSelect.innerHTML = `<option value="" disabled selected>${uiText('-- 로봇 모델을 선택하세요 --')}</option>`;
+        el.modelSelect.innerHTML = '<option value="" disabled selected></option>';
         let currentGroup = null;
         list.forEach(m => {
             if (m.group) {
@@ -53429,6 +53693,7 @@ async function populateModelList() {
                 (currentGroup || el.modelSelect).appendChild(opt);
             }
         });
+        robotModelPicker.populate();
     } catch (e) { console.error('Failed to load model list:', e); }
 }
 
@@ -53460,7 +53725,13 @@ function showLoading(show, text = uiText('불러오는 중...'), progress = null
 
 function refreshViewerStatus() {
     if (!el.statStatus || !state.viewerStatus) return;
-    el.statStatus.textContent = uiFormat(state.viewerStatus.text, state.viewerStatus.replacements);
+    const message = uiFormat(state.viewerStatus.text, state.viewerStatus.replacements);
+    const item = el.statStatus.parentElement;
+    item.classList.toggle('is-ready', state.viewerStatus.text === 'Ready');
+    item.title = message;
+    item.setAttribute('role', 'status');
+    item.setAttribute('aria-label', message);
+    el.statStatus.textContent = message;
     el.statusDot.style.color = state.viewerStatus.color;
 }
 
@@ -53650,3 +53921,13 @@ async function importMountedToolLoad() {
 
 init();
 setupOlpSocketSimulator();
+el.olpLayout = setupOlpLayout(el, {
+    selectRobot: id => selectProgramRobot(findProgramRobot(id)),
+    updateRuntime: updateOlpRuntimeView,
+    clearOutput: () => {
+        const robot = getOlpRobot();
+        if (robot) state.olp.robotLogs.delete(robot);
+        renderOlpConsole();
+        updateOlpRuntimeView();
+    }
+});

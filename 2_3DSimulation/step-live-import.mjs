@@ -74,7 +74,7 @@ export function findOpenStep(models, key) {
         const source = sources.get(content);
         if (source?.key.options !== key.options || source.key.bytes !== key.bytes || source.key.hash !== key.hash) continue;
         const meshes = source.refs.map(recover);
-        if (meshes.every(Boolean)) return { meshes, rootName: source.rootName, engine: 'large' };
+        if (meshes.every(Boolean)) return { meshes, rootName: source.rootName, engine: source.key.engine || 'large' };
     }
     return null;
 }

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { VacuumContact } from './vacuum-contact.mjs?v=20261123-vacuum-single';
-import { equipmentFeedback, resolveEquipmentCommand, stepEquipmentPosition, equipmentMotionGroups, equipmentReferences, randomObjectHomeOffset } from './equipment-core.mjs?v=20261107-object-home-1';
+import { equipmentFeedback, resolveEquipmentCommand, stepEquipmentPosition, equipmentMotionGroups, equipmentReferences, randomObjectHomeOffset } from './equipment-core.mjs?v=20261217-rotary-copy-1';
 import { createFilmState, stepFilm, getFilmGripLayout, getFilmPeelFromGrip } from './film-peeling-core.mjs';
 import { conveyorLocalBounds } from './conveyor-scene.mjs';
 
@@ -44,7 +44,9 @@ export class EquipmentScene {
             moving.updateWorldMatrix(true, false);
             return moving.matrixWorld.clone()
                 .multiply(new THREE.Matrix4().fromArray(def.origins.objects[def.movingRef]).invert())
-                .multiply(this.motionDelta(def, 1, def.runtime.appliedPosition ?? def.runtime.position).invert());
+                .multiply((def.type === 'ROTARY_CYLINDER' && def.runtime.appliedRotaryDelta
+                    ? new THREE.Matrix4().fromArray(def.runtime.appliedRotaryDelta)
+                    : this.motionDelta(def, 1, def.runtime.appliedPosition ?? def.runtime.position)).invert());
         }
         return new THREE.Matrix4().fromArray(def.origins.frame || new THREE.Matrix4().toArray());
     }
@@ -59,6 +61,14 @@ export class EquipmentScene {
         reference.updateWorldMatrix(true, true);
         const frame = reference.matrixWorld.clone();
         def.origins = { frame: frame.toArray(), objects: {} };
+        if (def.type === 'ROTARY_CYLINDER') {
+            // STEP parts can share their assembly origin. Use the primary rotor's
+            // actual bounds in its reference frame, not the mesh origin or world AABB.
+            const bounds = conveyorLocalBounds(moving, reference);
+            const center = bounds.isEmpty() ? new THREE.Vector3().setFromMatrixPosition(moving.matrixWorld).applyMatrix4(frame.clone().invert())
+                : bounds.getCenter(new THREE.Vector3());
+            def.origins.rotaryCenter = center.toArray();
+        }
         if (!body) {
             const controlled = equipmentMotionGroups(def).map(([ref]) => this.adapter.resolve(ref)?.object);
             if (!controlled.includes(resolved.model)) {
@@ -188,6 +198,7 @@ export class EquipmentScene {
         const entries = new Map();
         for (const def of definitions.filter(item => item.type === 'OBJECT')) {
             for (const ref of equipmentReferences(def)) {
+                this.adapter.removePickupCopies?.(ref);
                 const target = this.adapter.resolve(ref);
                 const matrix = def.origins?.objectWorld?.[ref];
                 if (!target || !Array.isArray(matrix) || matrix.length !== 16 || !matrix.every(Number.isFinite)) continue;
@@ -338,8 +349,9 @@ export class EquipmentScene {
         const axis = new THREE.Vector3(); axis[def.axis.slice(-1).toLowerCase()] = def.axis.startsWith('-') ? -1 : 1;
         let value = position;
         if (def.type === 'GRIPPER') value = -(def.openWidth - def.closedWidth) / 2 * (value / def.travel);
-        if (def.type === 'ROTARY_AXIS') {
-            const pivot = new THREE.Vector3(...def.pivot);
+        if (def.type === 'ROTARY_AXIS' || def.type === 'ROTARY_CYLINDER') {
+            const pivot = new THREE.Vector3(...def.pivot.map((value, i) => value ?? def.origins.rotaryCenter?.[i] ?? 0));
+            if (def.type === 'ROTARY_CYLINDER') value *= Math.sign(def.rotationAngle);
             return new THREE.Matrix4().makeTranslation(...pivot.toArray())
                 .multiply(new THREE.Matrix4().makeRotationAxis(axis, THREE.MathUtils.degToRad(value)))
                 .multiply(new THREE.Matrix4().makeTranslation(...pivot.negate().toArray()));
@@ -364,11 +376,22 @@ export class EquipmentScene {
         groups.sort((a, b) => depth(a.resolved.object) - depth(b.resolved.object));
         for (const { ref, sign, resolved } of groups) {
             const delta = this.motionDelta(def, sign);
+            if (def.type === 'ROTARY_CYLINDER' && def.origins.followMoving && ref === def.movingRef) def.runtime.appliedRotaryDelta = delta.toArray();
             this.applyWorld(resolved.object, frame.clone().multiply(delta).multiply(new THREE.Matrix4().fromArray(def.origins.objects[ref])));
             this.adapter.dirty(resolved.model);
         }
         def.runtime.appliedPosition = def.runtime.position;
         if (def.type === 'GRIPPER') this.applyGrip(def, frame);
+    }
+
+    acquireObject(candidate, robot) {
+        const picked = candidate.copyOnPick ? this.adapter.createPickupCopy(candidate) : candidate;
+        if (!picked) return null;
+        if (robot && picked.object === picked.model && !this.adapter.grab(picked, robot)) {
+            if (picked !== candidate) this.adapter.removePickupCopy(picked.model);
+            return null;
+        }
+        return picked;
     }
 
     applyGrip(def, frame) {
@@ -398,12 +421,13 @@ export class EquipmentScene {
                 || Math.abs(center[transverse] - gripCenter[transverse]) + (bounds.max[transverse] - bounds.min[transverse]) / 2 > def.gripDepth / 2
                 || bounds.min[height] < gripCenter[height] - def.gripHeight / 2 || bounds.max[height] > gripCenter[height] + def.gripHeight / 2 || gap > width + 1) continue;
             const robot = this.adapter.resolve(def.robotRef)?.object;
-            if (robot && candidate.object === candidate.model && !this.adapter.grab(candidate, robot)) continue;
-            const object = candidate.object;
+            const picked = this.acquireObject(candidate, robot);
+            if (!picked) continue;
+            const object = picked.object;
             object.updateWorldMatrix(true, false);
-            def.runtime.heldRef = candidate.ref;
+            def.runtime.heldRef = picked.ref;
             def.runtime.heldLocal = frame.clone().invert().multiply(object.matrixWorld).toArray();
-            candidate.object.userData.equipmentOwner = def.id;
+            object.userData.equipmentOwner = def.id;
             // Stop at contact rather than pass the fingers through the workpiece.
             def.runtime.position = def.travel * (def.openWidth - width) / (def.openWidth - def.closedWidth);
             def.runtime.gripContactPosition = def.runtime.position;
@@ -454,10 +478,11 @@ export class EquipmentScene {
         for (const { candidate, source } of this.contact.find(def, candidates, this.adapter.resolve)) {
             source.mesh.updateWorldMatrix(true, false); candidate.object.updateWorldMatrix(true, false);
             const local = source.mesh.matrixWorld.clone().invert().multiply(candidate.object.matrixWorld).toArray();
-            if (candidate.object === candidate.model && !this.adapter.grab(candidate, robot)) continue;
-            candidate.object.userData.equipmentOwner = def.id;
-            def.runtime.heldObjects.push({ ref: candidate.ref, anchorRef: source.ref, meshPath: source.meshPath, local });
-            def.runtime.heldRef = candidate.ref;
+            const picked = this.acquireObject(candidate, robot);
+            if (!picked) continue;
+            picked.object.userData.equipmentOwner = def.id;
+            def.runtime.heldObjects.push({ ref: picked.ref, anchorRef: source.ref, meshPath: source.meshPath, local });
+            def.runtime.heldRef = picked.ref;
             this.followVacuum(def);
             break;
         }

@@ -335,20 +335,7 @@ function curvedGeometry(source, cadNormals, budget, spindleX, panel, materialCou
         if (details && details.indices.length <= budget * 3) data = details;
     }
     if (!data) return null;
-    const result = new THREE.BufferGeometry();
-    result.setAttribute('position', new THREE.BufferAttribute(data.positions, 3));
-    result.setAttribute('normal', new THREE.BufferAttribute(data.normals, 3));
-    if (data.colors) result.setAttribute('color', new THREE.BufferAttribute(data.colors, 3));
-    result.setIndex(new THREE.BufferAttribute(data.indices, 1));
-    if (data.groups) {
-        result.groups = data.groups;
-        if (data.finishes) result.userData.panelFinishes = data.finishes;
-    } else {
-        for (const { start, count, materialIndex } of input.groups) {
-            const begin = data.offsets[start / 3];
-            result.addGroup(begin, data.offsets[(start + count) / 3] - begin, materialIndex);
-        }
-    }
+    const result = surfaceGeometry(data, input);
     if (band && !clipStudioBand(result, band.boundary, budget)) {
         result.dispose();
         return null;
@@ -510,23 +497,7 @@ class Studio {
 
     detail(source, kind, fallback) {
         const entry = this.surfaces.get(source);
-        // A collision or a user color always takes precedence over catalog finishes.
-        if (!entry || ![0xd8d7df, 0xb6b6bb, 0xc4c8cc, 0x292c2f, 0x303030, 0xff8200].includes(source.color.getHex())) return fallback;
-        if (kind === 'fastener' && source.color.getHex() === 0x303030) kind = 'oxide';
-        entry.details ??= new Map();
-        let material = entry.details.get(kind);
-        if (!material) {
-            material = new THREE.MeshPhysicalMaterial({
-                ...panelFinishes[kind], name: 'studio-' + kind, side: source.side,
-                transparent: source.transparent, depthWrite: source.depthWrite
-            });
-            entry.details.set(kind, material);
-        }
-        material.opacity = source.opacity;
-        material.visible = source.visible;
-        material.emissive.copy(source.emissive);
-        material.emissiveIntensity = source.emissiveIntensity;
-        return material;
+        return panelMaterial(entry, source, kind, fallback, true);
     }
 
     conduit(object, swivel) {
@@ -649,13 +620,7 @@ class Studio {
                 const parent = object.parent;
                 const entry = parentShape;
                 if (entry?.current && entry.current === parent.geometry) {
-                    if (!entry.outline) {
-                        const positions = buildRobotOutlinePositions(entry.current.attributes.position.array,
-                            entry.current, parent.userData, true);
-                        entry.outline = new THREE.BufferGeometry();
-                        entry.outline.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-                    }
-                    object.geometry = entry.outline;
+                    object.geometry = panelOutline(entry, parent);
                 }
             }
             if (model && object.isMesh && object.geometry?.attributes.position
@@ -785,6 +750,120 @@ class Studio {
         this.steps.finish(false, this);
         this.stepBatches.finish(true);
         this.releaseUnused(true);
+    }
+}
+
+function surfaceGeometry(data, input) {
+    const result = new THREE.BufferGeometry();
+    result.setAttribute('position', new THREE.BufferAttribute(data.positions, 3));
+    result.setAttribute('normal', new THREE.BufferAttribute(data.normals, 3));
+    if (data.colors) result.setAttribute('color', new THREE.BufferAttribute(data.colors, 3));
+    result.setIndex(new THREE.BufferAttribute(data.indices, 1));
+    if (data.groups) {
+        result.groups = data.groups;
+        if (data.finishes) result.userData.panelFinishes = data.finishes;
+    } else {
+        for (const { start, count, materialIndex } of input.groups) {
+            const begin = data.offsets[start / 3];
+            result.addGroup(begin, data.offsets[(start + count) / 3] - begin, materialIndex);
+        }
+    }
+    return result;
+}
+
+function panelOutline(entry, parent) {
+    if (!entry.outline) {
+        const positions = buildRobotOutlinePositions(entry.current.attributes.position.array,
+            entry.current, parent.userData, true);
+        entry.outline = new THREE.BufferGeometry();
+        entry.outline.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    }
+    return entry.outline;
+}
+
+function panelMaterial(entry, source, kind, fallback, studio) {
+    // A collision or a user color always takes precedence over catalog finishes.
+    if (!entry || ![0xd8d7df, 0xb6b6bb, 0xc4c8cc, 0x292c2f, 0x303030, 0xff8200].includes(source.color.getHex())) return fallback;
+    if (kind === 'fastener' && source.color.getHex() === 0x303030) kind = 'oxide';
+    entry.details ??= new Map();
+    let material = entry.details.get(kind);
+    if (!material) {
+        const { color, roughness, metalness } = panelFinishes[kind];
+        material = studio ? new THREE.MeshPhysicalMaterial({
+            ...panelFinishes[kind], name: 'studio-' + kind, side: source.side,
+            transparent: source.transparent, depthWrite: source.depthWrite
+        }) : new THREE.MeshStandardMaterial({ color, roughness, metalness: metalness ?? 0 });
+        entry.details.set(kind, material);
+    }
+    material.transparent = source.transparent;
+    material.depthWrite = source.depthWrite;
+    material.side = source.side;
+    material.opacity = source.opacity;
+    material.visible = source.visible;
+    material.emissive.copy(source.emissive);
+    material.emissiveIntensity = source.emissiveIntensity;
+    return material;
+}
+
+// Keep the original body tessellation and swap only during drawing so
+// measurements and collision checks still use the authored STL.
+const standardPanels = new WeakMap();
+
+function standardPanel(mesh, folder, count) {
+    const source = mesh.geometry;
+    if (standardPanels.has(source)) return standardPanels.get(source);
+    const panel = robotPanel(folder, mesh.name, -mesh.position.x);
+    const data = panel && detailPanel(source, null, panel, count, null, THREE);
+    const entry = data && { current: surfaceGeometry(data, source), slots: [] };
+    standardPanels.set(source, entry);
+    if (entry) {
+        function release() {
+            source.removeEventListener('dispose', release);
+            standardPanels.delete(source);
+            entry.current.dispose();
+            entry.outline?.dispose();
+            for (const slot of entry.slots) {
+                slot?.details?.forEach(material => material.dispose());
+            }
+        }
+        source.addEventListener('dispose', release);
+    }
+    return entry;
+}
+
+export function renderStandard(renderer, scene, camera, models, software) {
+    const changed = [];
+    try {
+        for (const model of models) {
+            if (!model.visible || !model.userData.manifest) continue;
+            model.traverseVisible(mesh => {
+                const folder = mesh.userData.robotAssetFolder;
+                if (!folder || !mesh.isMesh) return;
+                const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+                if (materials.some(m => m.wireframe)) return;
+                const entry = standardPanel(mesh, folder, materials.length);
+                if (!entry) return;
+                const surfaces = materials.slice();
+                for (const { parent, kind } of entry.current.userData.panelFinishes) {
+                    const source = materials[parent];
+                    surfaces.push(panelMaterial(entry.slots[parent] ??= {}, source, kind, source, false));
+                }
+                changed.push([mesh, mesh.geometry, mesh.material]);
+                mesh.geometry = entry.current;
+                mesh.material = surfaces;
+                for (const line of mesh.children) {
+                    if (!line.visible || !line.userData.outlineSource) continue;
+                    changed.push([line, line.geometry, line.material]);
+                    line.geometry = panelOutline(entry, mesh);
+                }
+            });
+        }
+        renderWithContactAO(renderer, scene, camera, models, { software });
+    } finally {
+        for (const [object, geometry, material] of changed) {
+            object.geometry = geometry;
+            object.material = material;
+        }
     }
 }
 

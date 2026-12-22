@@ -1,8 +1,8 @@
-export const EQUIPMENT_TYPES = Object.freeze(['CYLINDER', 'LINEAR_AXIS', 'ROTARY_AXIS', 'VACUUM', 'FILM_PEEL', 'OBJECT']);
+export const EQUIPMENT_TYPES = Object.freeze(['CYLINDER', 'ROTARY_CYLINDER', 'LINEAR_AXIS', 'ROTARY_AXIS', 'VACUUM', 'FILM_PEEL', 'OBJECT']);
 export const EQUIPMENT_IO_TYPES = Object.freeze(EQUIPMENT_TYPES.filter(type => type !== 'OBJECT'));
 export const EQUIPMENT_COMMANDS = Object.freeze(['FORWARD', 'REVERSE', 'STOP', 'RESET', 'RELEASE']);
 export const EQUIPMENT_LABELS = Object.freeze({
-    CYLINDER: '실린더', LINEAR_AXIS: '직선 외부 축', ROTARY_AXIS: '회전 외부 축',
+    CYLINDER: '실린더', ROTARY_CYLINDER: '로터리 실린더', LINEAR_AXIS: '직선 외부 축', ROTARY_AXIS: '회전 외부 축',
     GRIPPER: '그리퍼', FILM_PEEL: '필름 박리', VACUUM: '진공', OBJECT: '오브젝트'
 });
 
@@ -94,10 +94,13 @@ export function normalizeEquipmentDefinition(source) {
             vacuumMode, vacuumFace, pullerRef: '', axis: 'X', travel: 0, speed: 0, reverseSpeed: 0, externalAxis: 0,
             feedbackHome: null, feedbackEnd: null, feedbackGrip: source.type === 'VACUUM' ? sensor(source.feedbackGrip) : null,
             enabled: source.enabled !== false && (source.type === 'OBJECT' || vacuumMode === 'WHOLE' || !!vacuumFace),
-            ...(source.type === 'OBJECT' ? normalizeObjectRandomHome(source) : {}),
+            ...(source.type === 'OBJECT' ? { ...normalizeObjectRandomHome(source), copyOnPick: source.copyOnPick === true } : {}),
             origins: source.type === 'OBJECT' && source.origins && typeof source.origins === 'object' ? JSON.parse(JSON.stringify(source.origins)) : {}, runtime: source.runtime ? JSON.parse(JSON.stringify(source.runtime)) : { position: 0, heldRef: '', heldLocal: null } };
     }
-    const rotary = source.type === 'ROTARY_AXIS';
+    const rotaryCylinder = source.type === 'ROTARY_CYLINDER';
+    const rotary = rotaryCylinder || source.type === 'ROTARY_AXIS';
+    const angle = rotaryCylinder ? number(source.rotationAngle ?? source.travel, 90, -3600, 3600, '회전 각도 (±°)') : null;
+    if (rotaryCylinder && Math.abs(angle) < 0.1) throw new RangeError('회전 각도의 절댓값은 0.1° 이상이어야 합니다.');
     const def = {
         id: String(source.id || ''), name: String(source.name || EQUIPMENT_LABELS[source.type]), type: source.type,
         bodyRef: String(source.bodyRef || ''), movingRef: String(source.movingRef || ''),
@@ -109,10 +112,11 @@ export function normalizeEquipmentDefinition(source) {
         filmGripSide: ['X-', 'X+', 'Y-', 'Y+'].includes(source.filmGripSide) ? source.filmGripSide : 'X-',
         filmGripOffset: number(source.filmGripOffset, 50, 0, 100, '필름 손잡이 위치'),
         filmGripWidth: number(source.filmGripWidth, 20, 0.1, 10000, '필름 파지 폭'),
-        axis: ['X', 'Y', 'Z', '-X', '-Y', '-Z'].includes(source.axis) ? source.axis : 'X',
-        travel: number(source.travel, rotary ? 90 : 100, 0.1, rotary ? 3600 : 100000, '행정'),
+        axis: (rotaryCylinder ? ['X', 'Y', 'Z'] : ['X', 'Y', 'Z', '-X', '-Y', '-Z']).includes(source.axis) ? source.axis : 'X',
+        ...(rotaryCylinder ? { rotationAngle: angle } : {}),
+        travel: rotaryCylinder ? Math.abs(angle) : number(source.travel, rotary ? 90 : 100, 0.1, rotary ? 3600 : 100000, '행정'),
         speed: number(source.speed, 100, 0.1, 10000, '속도'),
-        reverseSpeed: number(['CYLINDER', 'GRIPPER'].includes(source.type) ? source.speed : source.reverseSpeed, source.speed || 100, 0.1, 10000, '속도'),
+        reverseSpeed: number(['CYLINDER', 'ROTARY_CYLINDER', 'GRIPPER'].includes(source.type) ? source.speed : source.reverseSpeed, source.speed || 100, 0.1, 10000, '속도'),
         openWidth: number(source.openWidth, 80, 0.1, 10000, '열림 폭'),
         closedWidth: number(source.closedWidth, 0, 0, 10000, '닫힘 폭'),
         gripDepth: number(source.gripDepth, 80, 1, 10000, '파지 영역 길이'),
@@ -122,7 +126,10 @@ export function normalizeEquipmentDefinition(source) {
         filmStiffness: number(source.filmStiffness, 0.05, 0, 1, '굽힘 강성'),
         filmDamping: number(source.filmDamping, 0.96, 0.1, 1, '감쇠'),
         externalAxis: number(source.externalAxis, 0, 0, 6, 'E축 번호'),
-        pivot: Array.from({ length: 3 }, (_, index) => number(source.pivot?.[index], 0, -1000000, 1000000, '회전 중심')),
+        pivot: Array.from({ length: 3 }, (_, index) => {
+            const coordinate = source.pivot?.[index];
+            return rotaryCylinder && (coordinate == null || coordinate === '') ? null : number(coordinate, 0, -1000000, 1000000, '회전 중심');
+        }),
         gripCenter: Array.from({ length: 3 }, (_, index) => number(source.gripCenter?.[index], index === 2 ? Number(source.gripHeight || 80) / 2 : 0, -1000000, 1000000, '파지 영역 중심')),
         feedbackHome: sensor(source.feedbackHome), feedbackEnd: sensor(source.feedbackEnd), feedbackGrip: sensor(source.feedbackGrip),
         customName: source.customName === true, enabled: source.enabled !== false,

@@ -1,0 +1,186 @@
+﻿<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="InoRobot Assistant 설치" Width="932" Height="606"
+        WindowStyle="None" ResizeMode="CanMinimize" WindowStartupLocation="CenterScreen"
+        Background="White" FontFamily="Segoe UI, Malgun Gothic" FontSize="14"
+        Foreground="#162536" TextOptions.TextFormattingMode="Ideal" UseLayoutRounding="True">
+  <Window.Resources>
+    <SolidColorBrush x:Key="Accent" Color="#195C87"/>
+    <SolidColorBrush x:Key="Muted" Color="#536779"/>
+    <Style TargetType="Button">
+      <Setter Property="Background" Value="White"/>
+      <Setter Property="Foreground" Value="#162536"/>
+      <Setter Property="BorderBrush" Value="#B9C6D0"/>
+      <Setter Property="Padding" Value="18,0"/>
+      <Setter Property="Height" Value="40"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="edge" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="4" Padding="{TemplateBinding Padding}">
+              <Grid>
+                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+              </Grid>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="edge" Property="BorderBrush" Value="#009CEA"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+      <Style.Triggers>
+        <Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="#E8F3FB"/></Trigger>
+        <Trigger Property="IsPressed" Value="True"><Setter Property="Background" Value="#CCE6F5"/></Trigger>
+        <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".55"/></Trigger>
+      </Style.Triggers>
+    </Style>
+    <Style x:Key="PrimaryAction" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+      <Setter Property="Background" Value="{StaticResource Accent}"/>
+      <Setter Property="Foreground" Value="White"/>
+      <Setter Property="BorderBrush" Value="{StaticResource Accent}"/>
+      <Style.Triggers>
+        <Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="#134C70"/></Trigger>
+        <Trigger Property="IsPressed" Value="True"><Setter Property="Background" Value="#0F3C59"/></Trigger>
+      </Style.Triggers>
+    </Style>
+    <Style x:Key="Caption" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+      <Setter Property="Width" Value="42"/><Setter Property="Height" Value="34"/>
+      <Setter Property="Padding" Value="0"/><Setter Property="BorderBrush" Value="Transparent"/>
+    </Style>
+    <Style x:Key="Option" TargetType="ToggleButton">
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ToggleButton">
+            <Border x:Name="box" Background="White" BorderBrush="#CCD6DF" BorderThickness="1" CornerRadius="5" Padding="16,0">
+              <DockPanel>
+                <Grid Width="18" Height="18" Margin="0,0,14,0">
+                  <Border x:Name="mark" Background="White" BorderBrush="#8496A7" BorderThickness="1.25" CornerRadius="3"/>
+                  <Ellipse x:Name="dot" Width="8" Height="8" Fill="White" Visibility="Collapsed"/>
+                  <Path x:Name="check" Data="M4,9 L7.5,12.5 L14,5.5" Stroke="White" StrokeThickness="2" Visibility="Collapsed"/>
+                </Grid>
+                <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Stretch"/>
+              </DockPanel>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="box" Property="Background" Value="#F4F9FC"/><Setter TargetName="box" Property="BorderBrush" Value="#739AB5"/></Trigger>
+              <Trigger Property="Tag" Value="9"><Setter TargetName="mark" Property="CornerRadius" Value="9"/></Trigger><Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="box" Property="Background" Value="#EEF7FD"/>
+                <Setter TargetName="box" Property="BorderBrush" Value="{StaticResource Accent}"/>
+                <Setter TargetName="mark" Property="Background" Value="{StaticResource Accent}"/>
+                <Setter TargetName="mark" Property="BorderBrush" Value="{StaticResource Accent}"/>
+                <Setter TargetName="check" Property="Visibility" Value="Visible"/>
+              </Trigger>
+              <MultiTrigger>
+                <MultiTrigger.Conditions><Condition Property="IsChecked" Value="True"/><Condition Property="Tag" Value="9"/></MultiTrigger.Conditions>
+                <Setter TargetName="check" Property="Visibility" Value="Collapsed"/><Setter TargetName="dot" Property="Visibility" Value="Visible"/>
+              </MultiTrigger>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="box" Property="BorderBrush" Value="#008ED2"/><Setter TargetName="box" Property="BorderThickness" Value="2"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style TargetType="RadioButton" BasedOn="{StaticResource Option}"><Setter Property="Tag" Value="9"/><Setter Property="Height" Value="74"/></Style>
+    <Style TargetType="CheckBox" BasedOn="{StaticResource Option}"><Setter Property="Tag" Value="3"/><Setter Property="Height" Value="66"/><Setter Property="Margin" Value="0,0,0,8"/></Style>
+    <Style x:Key="Name" TargetType="TextBlock"><Setter Property="FontSize" Value="15"/><Setter Property="FontWeight" Value="SemiBold"/></Style>
+    <Style x:Key="Detail" TargetType="TextBlock"><Setter Property="FontSize" Value="13"/><Setter Property="Foreground" Value="{StaticResource Muted}"/><Setter Property="Margin" Value="0,4,0,0"/></Style>
+    <Style x:Key="Amount" TargetType="TextBlock"><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Foreground" Value="{StaticResource Accent}"/><Setter Property="VerticalAlignment" Value="Center"/></Style>
+  </Window.Resources>
+  <Viewbox Stretch="Uniform">
+    <Grid Name="Surface" Width="932" Height="606" Background="White">
+      <Grid.ColumnDefinitions><ColumnDefinition Width="366"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+      <!-- The robot and wordmark use the same transparent product artwork as the web catalog. -->
+      <Grid Background="#EFF2F5" IsHitTestVisible="False" RenderOptions.BitmapScalingMode="HighQuality">
+        <Image Name="Wordmark" Width="175" Height="50" Margin="18,20,0,0" VerticalAlignment="Top" HorizontalAlignment="Left"/>
+        <Image Name="Robot" Width="320" Margin="0,32,0,0" VerticalAlignment="Center"/>
+      </Grid>
+      <Grid Grid.Column="1" Margin="42,0">
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="86"/></Grid.RowDefinitions>
+        <StackPanel Margin="0,38,0,0">
+          <TextBlock Text="InoRobot Assistant" FontFamily="Segoe UI" FontSize="33" FontWeight="SemiBold"/>
+          <TextBlock Name="Edition" Foreground="{StaticResource Accent}" FontSize="13" FontWeight="SemiBold" Margin="1,3,0,0"/>
+        </StackPanel>
+        <Grid Grid.Row="1" Margin="0,18,0,0">
+          <StackPanel Name="StartPage">
+            <TextBlock FontSize="15" LineHeight="24" LineStackingStrategy="BlockLineHeight" TextWrapping="Wrap" Foreground="#384D61">인터넷 없이 로봇과 툴을 선정하고 프로젝트를 만들 수 있습니다.<LineBreak/>3D 시뮬레이션으로 로봇의 동작을 미리 확인하세요.</TextBlock>
+            <TextBlock Text="설치 방식" Margin="0,13,0,8" Style="{StaticResource Name}"/>
+            <RadioButton Name="Basic" Height="70" IsChecked="True" AutomationProperties.Name="기본 설치">
+              <DockPanel>
+                <TextBlock Name="BaseSize" DockPanel.Dock="Right" Style="{StaticResource Amount}"/>
+                <StackPanel><TextBlock Style="{StaticResource Name}" Text="기본 설치"/><TextBlock Style="{StaticResource Detail}" Text="추가 다운로드 없이 프로그램만 설치합니다."/></StackPanel>
+              </DockPanel>
+            </RadioButton>
+            <RadioButton Name="Custom" Height="70" Margin="0,10,0,0" AutomationProperties.Name="자료 선택 설치">
+              <StackPanel><TextBlock Style="{StaticResource Name}" Text="자료 선택 설치"/><TextBlock Style="{StaticResource Detail}" Text="프로그램과 함께 문서, CAD, 소프트웨어, 디버깅 툴을 골라 설치합니다."/></StackPanel>
+            </RadioButton>
+            <DockPanel Margin="0,14,0,7">
+              <TextBlock Name="Free" DockPanel.Dock="Right" Style="{StaticResource Detail}" Margin="0" VerticalAlignment="Center"/>
+              <TextBlock Text="설치 위치" Style="{StaticResource Name}"/>
+            </DockPanel>
+            <DockPanel>
+              <Button Name="Browse" Content="변경" DockPanel.Dock="Right" Margin="8,0,0,0" Height="38" AutomationProperties.Name="설치 위치 변경"/>
+              <Border BorderThickness="1" BorderBrush="#D2DCE4" Background="#F7F9FB" CornerRadius="4" Padding="12,0">
+                <TextBlock Name="Folder" VerticalAlignment="Center" FontSize="13" TextTrimming="CharacterEllipsis"/>
+              </Border>
+            </DockPanel>
+            <UniformGrid Columns="2" Margin="0,12,0,0">
+              <CheckBox Name="DesktopShortcut" Content="바탕화면 바로가기 만들기" IsChecked="True" Height="36" FontSize="13" Margin="0,0,5,0"/>
+              <CheckBox Name="MenuShortcut" Content="시작 메뉴에 추가" IsChecked="True" Height="36" FontSize="13" Margin="5,0,0,0"/>
+            </UniformGrid>
+            <TextBlock Name="Warning" Foreground="#935500" FontSize="12" Margin="0,6,0,0" TextWrapping="Wrap"/>
+          </StackPanel>
+          <StackPanel Name="OptionsPage" Visibility="Collapsed">
+            <DockPanel>
+              <Button Name="SelectAll" DockPanel.Dock="Right" Height="30" FontSize="13" Padding="10,0" Content="전체 선택"/>
+              <TextBlock Text="오프라인 자료 선택" FontWeight="Bold" FontSize="20"/>
+            </DockPanel>
+            <TextBlock Name="Downloads" Style="{StaticResource Detail}" Margin="0,4,0,14"/>
+            <StackPanel Name="Components"/>
+            <TextBlock Name="Note" FontSize="12" Margin="0,2,0,0" TextWrapping="Wrap" Foreground="{StaticResource Muted}"/>
+          </StackPanel>
+          <StackPanel Name="ProgressPage" Visibility="Collapsed" VerticalAlignment="Center" Margin="0,0,0,36">
+            <DockPanel>
+              <TextBlock Name="Percent" Style="{StaticResource Amount}" FontSize="22" DockPanel.Dock="Right"/>
+              <TextBlock Name="Stage" Text="프로그램 설치 중" FontWeight="Bold" FontSize="22"/>
+            </DockPanel>
+            <Grid Height="7" Margin="0,23,0,13">
+              <Border CornerRadius="3" Background="#DFE8EE"/>
+              <Border CornerRadius="3" Name="Bar" HorizontalAlignment="Left" Width="0" Background="{StaticResource Accent}"/>
+            </Grid>
+            <TextBlock Name="Status" TextTrimming="CharacterEllipsis" Foreground="{StaticResource Muted}"/>
+            <TextBlock Name="ProgressCaption" Margin="0,30,0,0" TextWrapping="Wrap" LineHeight="23"/>
+          </StackPanel>
+          <StackPanel Name="EndPage" Visibility="Collapsed" VerticalAlignment="Center" Margin="0,0,0,40">
+            <Border Height="52" Width="52" CornerRadius="26" Background="#E3F5EF" HorizontalAlignment="Left">
+              <Path Data="M1,12 L10,21 L27,2" Stroke="#147853" StrokeThickness="3.5" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+            </Border>
+            <TextBlock Text="설치가 완료되었습니다" FontWeight="Bold" FontSize="24" Margin="0,20,0,10"/>
+            <TextBlock Name="Summary" TextWrapping="Wrap" LineHeight="24" Foreground="{StaticResource Muted}"/>
+            <TextBlock Name="LaunchHint" Text="지금 실행을 누르면 전용 창이 열립니다." Margin="0,15,0,0" TextWrapping="Wrap" LineHeight="24"/>
+          </StackPanel>
+        </Grid>
+        <Border Grid.Row="2" BorderThickness="0,1,0,0" BorderBrush="#DDE5EB">
+          <DockPanel VerticalAlignment="Center">
+            <Button Name="Action" DockPanel.Dock="Right" Style="{StaticResource PrimaryAction}" MinWidth="118" Margin="10,0,0,0" IsDefault="True"/>
+            <Button Name="Cancel" DockPanel.Dock="Right" Content="취소" MinWidth="85"/>
+            <Button Name="Back" DockPanel.Dock="Left" Content="이전" FontSize="14" Margin="0,0,14,0" Padding="12,0" Visibility="Collapsed"/>
+            <StackPanel Name="Space" VerticalAlignment="Center" ToolTip="기본 프로그램과 선택 자료의 원본 용량에 설치 작업용 20 MB를 더한 값입니다.">
+              <TextBlock Text="필요한 여유 공간" Foreground="{StaticResource Muted}" FontSize="12"/>
+              <TextBlock Name="Total" FontSize="17" FontWeight="SemiBold"/>
+            </StackPanel>
+          </DockPanel>
+        </Border>
+      </Grid>
+      <Border Name="DragArea" Grid.ColumnSpan="2" Background="Transparent" VerticalAlignment="Top" Height="35"/>
+      <StackPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Top" Orientation="Horizontal">
+        <Button Name="Minimize" Style="{StaticResource Caption}" AutomationProperties.Name="최소화"><Path Data="M0,0 H12" Stroke="#314758"/></Button>
+        <Button Name="Exit" Style="{StaticResource Caption}" AutomationProperties.Name="닫기"><Path Data="M0,0 L11,11 M0,11 L11,0" Stroke="#314758" StrokeThickness="1.3"/></Button>
+      </StackPanel>
+    </Grid>
+  </Viewbox>
+</Window>
+
+

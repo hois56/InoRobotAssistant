@@ -350,6 +350,7 @@ function initRobots() {
                 let opt = document.createElement('option');
                 opt.value = name;
                 opt.text = cols[1].trim();
+                if (opt.text === 'GS60-120') opt.text += ' (' + cols[3].trim().slice(1) + ')';
                 scaraGrp.appendChild(opt);
             }
         });
@@ -547,9 +548,7 @@ function handleGeneratedContent(file) {
     else if (file === "MonitorGlobalVars.jsn") {
         let vars = ["xReIO_run_all_static", "xwProcess_wait_pos", "xwProcess_work_pos", "ywProcess_wait_comp", "ywProcess_work_comp", "ywProcess_wait_busy", "ywProcess_work_busy", "xwSet_speed", "ywReIO_cur_control", "yRemote_mode_sts", "B_Tool", "B_Wobj", "B_PR", "B_path", "B_Cur_process", "yRobot_homing", "R_Cur_pos", "xwP_file_switch"];
         if (state.options.EnableTcpSpeed) vars.push("D_TCP_speed");
-        if (state.options.EnableTorque) {
-            for (let i = 1; i <= 6; i++) { vars.push(`D_J${i}_cur_torque`); vars.push(`D_J${i}_max_torque`); }
-        }
+        if (state.options.EnableTorque) vars.push(...Generator.TorqueMonitorVariables(state.options.RobotName));
         code = JSON.stringify(vars);
     }
     else if (file === "MonitorVars.jsn") code = "[]";
@@ -883,7 +882,7 @@ function updatePreview() {
 
         // ── P.pts / Pxx.pts (상태에 따라 편집 가능) ──────────────
         else if (file === 'P.pts' || (file && file.match(/^P\d+\.pts$/))) {
-            const isScara = /^IR-(S|TS)/i.test(state.options.RobotName);
+            const isScara = Generator.IsScara(state.options.RobotName);
             const canEditName = (file === 'P.pts');
             const axes = isScara ? ['x', 'y', 'z', 'a'] : ['x', 'y', 'z', 'a', 'b', 'c'];
             const lines = rawCode.split(/\r?\n/).filter(l => l.trim().startsWith('P['));

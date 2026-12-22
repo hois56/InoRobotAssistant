@@ -1,7 +1,7 @@
 import { syncSetting } from './settings-controls.mjs';
 import { fillEquipmentForm } from './wasm/forms.mjs';
 import { uiText, uiFormat } from './ui-language.mjs';
-import { EQUIPMENT_TYPES, EQUIPMENT_LABELS, normalizeEquipmentDefinition, equipmentReferences, equipmentMotionGroups, equipmentCommandOptions } from './equipment-core.mjs?v=20261107-object-home-1';
+import { EQUIPMENT_TYPES, EQUIPMENT_LABELS, normalizeEquipmentDefinition, equipmentReferences, equipmentMotionGroups, equipmentCommandOptions } from './equipment-core.mjs?v=20261217-rotary-copy-1';
 
 const groups = { movingRef: '이동 대상', secondRef: '반대쪽 손가락 부품', carriedRef: '테이블 위 탑재물', filmGripRef: '같은 필름의 손잡이 부품' };
 const numeric = {
@@ -26,6 +26,9 @@ export function createEquipmentUi(adapter) {
  dialog.querySelector('[data-equipment-global="reset"]').title='설비를 초기화하고 모든 등록 오브젝트를 기준 위치·회전으로 되돌립니다. 무작위 원위치를 켠 오브젝트는 지정 범위 안에서 틀어서 놓습니다.';
  document.body.append(dialog);
  const form=dialog.querySelector('form'), basic=dialog.querySelector('#equipment-basic'), extra=dialog.querySelector('#equipment-extra');
+ const copyField=document.createElement('label');copyField.className='equipment-check';
+ copyField.innerHTML='<input type="checkbox" name="copyOnPick"><span>잡을 때 복사본 만들기</span>';
+ copyField.title='원본은 그대로 두고 복사본만 잡습니다.';basic.append(copyField);
  let lastMessage='';
  const error=message=>{lastMessage=message;dialog.querySelector('#equipment-error').textContent=equipmentMessage(message);};
  const objectReset=document.createElement('button');objectReset.id='equipment-object-reset';objectReset.type='button';objectReset.textContent='오브젝트 원위치';objectReset.hidden=true;objectReset.disabled=true;
@@ -37,7 +40,7 @@ export function createEquipmentUi(adapter) {
  objectHome.addEventListener('click',()=>{try{adapter.command(form.elements.id.value,'SET_HOME');error(homeSaved);}catch(exception){error(exception.message);}});
  const selected=Object.fromEntries(Object.keys(groups).map(key=>[key,new Set()]));
  let targetRef='', signature='', currentConveyor=null, vacuumFace=null, nameEdited=false;
- let renderedDefinitions = '';
+ let renderedDefinitions = '', fieldType = '';
  [...EQUIPMENT_TYPES,'CONVEYOR'].forEach(type=>form.elements.type.add(new Option(EQUIPMENT_LABELS[type]||'컨베이어 이송',type)));
  for(const [key,[label,value]] of Object.entries(numeric)) {
   const field=document.createElement('label'); const caption=document.createElement('span'); caption.textContent=label; field.append(caption);
@@ -174,7 +177,10 @@ export function createEquipmentUi(adapter) {
 
  function fields() {
   if(restoreFields())references(true);
-  const type=form.elements.type.value, rotary=type==='ROTARY_AXIS', conveyor=type==='CONVEYOR', object=type==='OBJECT', vacuum=type==='VACUUM', simple=object||vacuum;
+  const type=form.elements.type.value, rotaryCylinder=type==='ROTARY_CYLINDER', rotary=rotaryCylinder||type==='ROTARY_AXIS', conveyor=type==='CONVEYOR', object=type==='OBJECT', vacuum=type==='VACUUM', simple=object||vacuum;
+  fieldType=type;
+  form.elements.axis.parentElement.firstChild.textContent=rotaryCylinder?'회전축':'방향';
+  for(const option of form.elements.axis.options) if(option.value.startsWith('-')) option.hidden=option.disabled=rotaryCylinder;
   const visible=(key,value)=>{form.elements[key].parentElement.hidden=!value;};
   for(const key of ['openWidth','closedWidth','gripDepth','gripHeight','feedbackHome','feedbackEnd'])visible(key,!simple&&!conveyor&&!['openWidth','closedWidth','gripDepth','gripHeight'].includes(key));
   visible('feedbackGrip',vacuum);form.elements.feedbackGrip.parentElement.firstChild.textContent='흡착 감지 Input 번호';visible('externalAxis',['LINEAR_AXIS','ROTARY_AXIS'].includes(type));
@@ -183,12 +189,12 @@ export function createEquipmentUi(adapter) {
   dialog.querySelector('[data-equipment-role="filmGripRef"]').hidden=type!=='FILM_PEEL';
   dialog.querySelector('[data-equipment-role="carriedRef"]').hidden=!['LINEAR_AXIS','ROTARY_AXIS'].includes(type);
   visible('axis',!simple&&type!=='FILM_PEEL');visible('speed',!simple&&!(type==='FILM_PEEL'&&(form.elements.pullerRef.value||form.elements.robotRef.value)));
-  visible('travel',!simple&&!conveyor&&type!=='FILM_PEEL');visible('reverseSpeed',!simple&&!conveyor&&!['CYLINDER'].includes(type));
-  form.elements.travel.parentElement.firstChild.textContent=rotary?'회전 각도 (°)':'이동 거리 (mm)';
+  visible('travel',!simple&&!conveyor&&type!=='FILM_PEEL');visible('reverseSpeed',!simple&&!conveyor&&!['CYLINDER','ROTARY_CYLINDER'].includes(type));
+  form.elements.travel.parentElement.firstChild.textContent=rotaryCylinder?'회전 각도 (±°)':rotary?'회전 각도 (°)':'이동 거리 (mm)';
   form.elements.speed.parentElement.firstChild.textContent=rotary?'회전 속도 (°/s)':'이동 속도 (mm/s)';
-  for(const axis of ['X','Y','Z']){visible('pivot'+axis,rotary);visible('gripCenter'+axis,false);}
+  for(const axis of ['X','Y','Z']){visible('pivot'+axis,rotary);visible('gripCenter'+axis,false);form.elements['pivot'+axis].placeholder=rotaryCylinder?uiText('자동'):'';}
   const words=object?['원위치','']:vacuum?['진공','파기']:type==='FILM_PEEL'?['박리','']:conveyor?['이송','']:['전진','후진'];
-  resetAllField.hidden=!object;syncRandom();
+  resetAllField.hidden=!object;copyField.hidden=!object;syncRandom();
   dialog.querySelector('#equipment-forward-label').textContent=words[0]+' Output 번호';dialog.querySelector('#equipment-reverse-label').textContent=words[1]+' Output 번호';dialog.querySelector('#equipment-reverse-field').hidden=!words[1];
   const editing=!!form.elements.id.value;objectReset.hidden=objectHome.hidden=!object;objectReset.disabled=objectHome.disabled=!editing;
   dialog.querySelector('.equipment-header h2').textContent=object?(editing?'오브젝트 편집':'오브젝트 등록'):(editing?'동작 편집':'동작 설정');
@@ -206,12 +212,14 @@ export function createEquipmentUi(adapter) {
   for (const key of ['bodyRef', 'robotRef', 'pullerRef']) put(key, def?.[key] || '');
   put('filmGripSide', def?.filmGripSide || 'X-');
   put('vacuumMode', def?.vacuumMode || 'FACE');
-  for (const [key, [, fallback]] of Object.entries(numeric)) put(key, def?.[key] ?? fallback);
-  ['X','Y','Z'].forEach((axis,i) => { put('pivot'+axis, def?.pivot?.[i] || 0); put('gripCenter'+axis, def?.gripCenter?.[i] ?? (i===2?40:0)); });
+  const rotaryCylinder=def?.type==='ROTARY_CYLINDER';
+  for (const [key, [, fallback]] of Object.entries(numeric)) put(key, rotaryCylinder && key==='travel' ? def.rotationAngle : def?.[key] ?? fallback);
+  ['X','Y','Z'].forEach((axis,i) => { put('pivot'+axis, def?.pivot?.[i] ?? (rotaryCylinder?'':0)); put('gripCenter'+axis, def?.gripCenter?.[i] ?? (i===2?40:0)); });
   const bindings = adapter.bindings(def, targetRef) || {};
   put('ioTrigger', bindings.triggerValue ?? 1); put('forwardAddress', bindings.forward ?? '');
   put('reverseAddress', bindings.reverse ?? ''); put('resetAll', bindings.resetAll === true);
   put('randomHome', def?.randomHome === true);
+  put('copyOnPick', def?.copyOnPick === true);
   for (const key of randomKeys) put(key, def?.[key] ?? randomDefaults[key]);
  }
  function definitionListKey() {
@@ -253,6 +261,14 @@ export function createEquipmentUi(adapter) {
   }
   restoreFields();
   for(const key of ['feedbackHome','feedbackEnd','feedbackGrip'])form.elements[key].value='';
+  if(form.elements.type.value==='ROTARY_CYLINDER'){
+   form.elements.axis.value=form.elements.axis.value.slice(-1)||'X';form.elements.travel.value=90;
+   form.elements.externalAxis.value=0;form.elements.robotRef.value='';
+   for(const axis of ['X','Y','Z'])form.elements['pivot'+axis].value='';
+  }else if(fieldType==='ROTARY_CYLINDER'){
+   form.elements.travel.value=form.elements.type.value==='ROTARY_AXIS'?90:numeric.travel[1];
+   for(const axis of ['X','Y','Z'])form.elements['pivot'+axis].value=0;
+  }
   if(!['VACUUM','OBJECT'].includes(form.elements.type.value))for(const key of ['travel','speed','reverseSpeed'])if(Number(form.elements[key].value)<=0)form.elements[key].value=numeric[key][1];
   fields();updateName();render();error('');
  });
@@ -263,8 +279,9 @@ export function createEquipmentUi(adapter) {
   for(const key of Object.keys(groups)){raw[key+'s']=[...selected[key]];raw[key]=raw[key+'s'][0]||'';}
   if(!['OBJECT','VACUUM'].includes(raw.type)){raw.pivot=['X','Y','Z'].map(axis=>form.elements['pivot'+axis].value);raw.gripCenter=['X','Y','Z'].map(axis=>form.elements['gripCenter'+axis].value);}
   if(raw.type==='FILM_PEEL')raw.travel=raw.filmLength;
-  if(raw.type==='OBJECT'){raw.randomHome=form.elements.randomHome.checked;for(const key of randomKeys)raw[key]=form.elements[key].value;}
-  raw.name = raw.customName ? form.elements.name.value : defaultName(false); if(['CYLINDER','GRIPPER'].includes(raw.type))raw.reverseSpeed=raw.speed; const bindings={direction:'OUT',triggerValue:Number(raw.ioTrigger),forward:raw.forwardAddress,reverse:raw.type==='OBJECT'?null:raw.reverseAddress,resetAll:raw.type==='OBJECT'&&form.elements.resetAll.checked};
+  if(raw.type==='OBJECT'){raw.copyOnPick=form.elements.copyOnPick.checked;raw.randomHome=form.elements.randomHome.checked;for(const key of randomKeys)raw[key]=form.elements[key].value;}
+  if(raw.type==='ROTARY_CYLINDER')raw.rotationAngle=raw.travel;
+  raw.name = raw.customName ? form.elements.name.value : defaultName(false); if(['CYLINDER','ROTARY_CYLINDER','GRIPPER'].includes(raw.type))raw.reverseSpeed=raw.speed; const bindings={direction:'OUT',triggerValue:Number(raw.ioTrigger),forward:raw.forwardAddress,reverse:raw.type==='OBJECT'?null:raw.reverseAddress,resetAll:raw.type==='OBJECT'&&form.elements.resetAll.checked};
   const saved=raw.type==='CONVEYOR'?adapter.saveConveyor(raw,bindings):adapter.save(normalizeEquipmentDefinition(raw),bindings);
   edit(saved,targetRef);error(raw.type==='OBJECT'?'오브젝트를 등록했습니다. Tool의 진공 동작으로 흡착할 수 있습니다.':'동작을 저장했습니다. 시험 버튼 또는 연결한 IO로 운전할 수 있습니다.');
  }catch(exception){error(exception.message);}});
@@ -293,7 +310,7 @@ export function createEquipmentUi(adapter) {
    }
    updateTargetLabel();
   }
-  for(const def of adapter.definitions())for(const node of dialog.querySelectorAll('[data-equipment-status="'+def.id+'"]')){const status=adapter.status(def.id);node.textContent=uiText(status?.phase||(def.type==='OBJECT'?'등록됨':def.type==='VACUUM'?'해제':'정지'))+(['OBJECT','VACUUM'].includes(def.type)?'':' · '+Number(def.runtime.position).toFixed(1)+(def.type==='ROTARY_AXIS'?'°':'mm'))+(status?.held&&def.type!=='VACUUM'?' · '+uiText('파지'):'')+(status?.error?' · '+equipmentMessage(status.error):'');}
+  for(const def of adapter.definitions())for(const node of dialog.querySelectorAll('[data-equipment-status="'+def.id+'"]')){const status=adapter.status(def.id),rotaryCylinder=def.type==='ROTARY_CYLINDER',position=Number(def.runtime.position)*(rotaryCylinder?Math.sign(def.rotationAngle):1);node.textContent=uiText(status?.phase||(def.type==='OBJECT'?'등록됨':def.type==='VACUUM'?'해제':'정지'))+(['OBJECT','VACUUM'].includes(def.type)?'':' · '+position.toFixed(1)+(rotaryCylinder||def.type==='ROTARY_AXIS'?'°':'mm'))+(status?.held&&def.type!=='VACUUM'?' · '+uiText('파지'):'')+(status?.error?' · '+equipmentMessage(status.error):'');}
  }
  dialog.querySelector('#equipment-popout').addEventListener('click',()=>adapter.popout?.());
  const hide=()=>{adapter.hide?.();dialog.close();};

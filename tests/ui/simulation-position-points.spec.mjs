@@ -540,9 +540,15 @@ test('P.pts 표기와 짧은 로봇 선택 및 내보내기는 현재 목록의 
     await setup(page);
     await expect(page.locator('#position-points-panel h2')).toContainText('P.pts');
     await expect(page.locator('[data-panel-toggle="position-points-panel"]')).toHaveText('P.pts');
-    await expect(page.locator('[data-pts-export]')).toHaveText('P.pts 내보내기');
+    const fileButtons = page.locator('#program-panel .program-file-row button');
+    const checkProgramActions = async () => {
+        expect(await fileButtons.evaluateAll(buttons => buttons.map(button => button.id)))
+            .toEqual(['program-import', 'program-export']);
+    };
+    await checkProgramActions();
+    await expect(page.locator('[data-pts-export]')).toHaveText('내보내기');
     await expect(page.locator('[data-pts-export]')).toBeDisabled();
-    expect((await page.locator('[data-pts-robot]').boundingBox()).width).toBeLessThanOrEqual(230);
+    expect((await page.locator('[data-pts-robot]').boundingBox()).width).toBeLessThanOrEqual(170);
     await page.evaluate(() => {
         window.__ptsExports = [];
         window.showSaveFilePicker = async options => ({ name: options.suggestedName,
@@ -561,6 +567,7 @@ test('P.pts 표기와 짧은 로봇 선택 및 내보내기는 현재 목록의 
     await page.evaluate(async () => window.__pts.handleOlpFolderImport([
         new File(['Start\nEnd'], 'main.pro'), new File(['P[7]=1,2,3,4,5,6;0,0,0,1;10,20,30,40,50,60;Name=Imported;'], 'P.pts')
     ], { connectBus: false }));
+    await checkProgramActions();
     await page.locator('[data-panel-toggle="position-points-panel"]').click();
     await page.locator('[data-pts-export]').click();
     await expect.poll(() => page.evaluate(() => window.__ptsExports.length)).toBe(2);
@@ -644,12 +651,33 @@ test('P.pts 별도 창 내보내기는 저장 대화상자 API가 없어도 해�
     await popup.close();
 });
 
+async function expectCompactPointsPanel(panel) {
+    const buttons = panel.locator('[data-pts-new] span, [data-pts-update] span, [data-pts-delete] span, [data-pts-move] span, [data-pts-export]');
+    await expect(buttons).toHaveText(['추가', '덮어쓰기', '삭제', '이동', '내보내기']);
+    const box = await panel.boundingBox();
+    expect(box.width).toBeLessThanOrEqual(450);
+    const robot = await panel.locator('[data-pts-robot]').boundingBox();
+    expect(robot.width).toBeLessThanOrEqual(160);
+    const actions = await buttons.evaluateAll(nodes => nodes.map(node => {
+        const { y, right, bottom, width } = node.closest('button').getBoundingClientRect();
+        return { y, right, bottom, width };
+    }));
+    for (const action of actions) {
+        expect(Math.abs(action.y - robot.y)).toBeLessThan(2);
+        expect(action.width).toBeLessThanOrEqual(64);
+        expect(action.right).toBeLessThanOrEqual(box.x + box.width);
+    }
+    const checkbox = await panel.locator('[data-pts-standardized]').boundingBox();
+    expect(checkbox.y).toBeGreaterThan(actions[0].bottom);
+    await expect(panel.locator('[data-pts-trajectory]')).toBeVisible();
+    await panel.locator('[data-pts-new]').hover();
+    await expect(panel.page().locator('#simulation-tooltip')).toHaveText('추가 (A)');
+}
+
 test('P.pts 창의 공통 분리·숨기기 버튼과 이름을 적용하고 편집 안내를 표시하지 않는다', async ({ page }) => {
     await setup(page);
     const panel = page.locator('#position-points-panel');
-    await expect(panel.locator('[data-pts-new]')).toContainText('위치 추가');
-    await expect(panel.locator('[data-pts-update]')).toContainText('위치 덮어쓰기');
-    await expect(panel.locator('[data-pts-move]')).toContainText('위치로 이동');
+    await expectCompactPointsPanel(panel);
     await expect(panel.locator('.position-points-note')).toHaveCount(0);
     await page.locator('[data-pts-new]').click();
     await expect(panel.locator('td[title]')).toHaveCount(0);
@@ -660,7 +688,7 @@ test('P.pts 창의 공통 분리·숨기기 버튼과 이름을 적용하고 편
     const popup = await popupPromise;
     await expect(popup).toHaveTitle('3D Simulation - P.pts');
     await expect(popup.locator('#position-points-panel')).toBeVisible();
-    expect((await popup.locator('#position-points-panel').boundingBox()).width).toBeGreaterThan(700);
+    await expectCompactPointsPanel(popup.locator('#position-points-panel'));
     await popup.locator('[data-pts-new]').click();
     await expect(popup.locator('[data-pts-row]')).toHaveCount(2);
     await popup.locator('[data-pts-edit-field="label"]').first().click();

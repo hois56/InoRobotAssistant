@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
 const workerUrl = new URL('../5_Software/analytics-worker/worker.js', import.meta.url);
-const workerSource = await readFile(workerUrl, 'utf8');
+const workerSource = (await readFile(workerUrl, 'utf8')).replace('./daily-ip-report.mjs', new URL('./daily-ip-report.mjs', workerUrl).href);
 const readmeSource = await readFile(new URL('../5_Software/analytics-worker/README.md', import.meta.url), 'utf8');
 const wranglerSource = await readFile(new URL('../5_Software/analytics-worker/wrangler.toml', import.meta.url), 'utf8');
 const workerModule = await import(`data:text/javascript;base64,${Buffer.from(workerSource).toString('base64')}`);
@@ -147,9 +147,10 @@ globalThis.fetch = async (url, options) => {
     const isFirstLeftHalfDetailWindow = !isSummary
         && query.includes('datetime_geq: "2026-08-08T15:00:00Z"')
         && query.includes('datetime_lt: "2026-08-09T03:00:00.000Z"');
+    const hasOnlySampledData = query.includes('datetime_geq: "2026-08-07T15:00:00Z"');
     const fieldName = isSummary ? 'pageloadSummary' : 'pageloads';
     const groups = isSummary
-        ? [{ count: 5, avg: { sampleInterval: 2 }, sum: { visits: 3 } }]
+        ? [{ count: 300, avg: { sampleInterval: 100 }, sum: { visits: 0 } }]
         : isFirstFullDetailWindow || isFirstLeftHalfDetailWindow
             ? Array.from({ length: 10000 }, (_, index) => ({
                 count: 1,
@@ -157,7 +158,7 @@ globalThis.fetch = async (url, options) => {
                 avg: { sampleInterval: 1 },
                 sum: { visits: 1 }
             }))
-            : [{ count: 2, dimensions: { requestPath: '/' }, avg: { sampleInterval: 1 }, sum: { visits: 1 } }];
+            : [{ count: 2, dimensions: { requestPath: '/' }, avg: { sampleInterval: hasOnlySampledData ? 100 : 1 }, sum: { visits: hasOnlySampledData ? 0 : 1 } }];
     return new Response(JSON.stringify({
         data: {
             viewer: {
@@ -190,7 +191,8 @@ const summaryQueries = queries.filter(query => query.includes('pageloadSummary:'
 const detailQueries = queries.filter(query => !query.includes('pageloadSummary:'));
 assert.equal(summaryQueries.length, 9, 'Eight dates should use one summary query plus one bounded 429 retry.');
 assert.equal(detailQueries.length, 12, 'A recursively saturated branch should be split twice.');
-assert.equal(batches.length, 8, 'Each collected day should be committed to D1.');
+assert.equal(batches.length, 7, 'A day with only sampled zero evidence must not be written to D1.');
+assert.ok(!batches.some(statements => statements[0].args[0] === '2026-08-08'));
 assert.equal(returnedRateLimit, true, 'The 429 retry fixture should run.');
 assert.match(queries[0], /2026-08-08T15:00:00Z/);
 assert.match(queries[0], /2026-08-09T15:00:00Z/);
@@ -219,9 +221,11 @@ for (const query of queries) {
 }
 
 const firstDailyStatement = batches[0][0];
+assert.match(firstDailyStatement.sql, /excluded\.sample_interval <= analytics_daily\.sample_interval/);
 assert.equal(firstDailyStatement.args[0], '2026-08-09');
-assert.equal(firstDailyStatement.args[2], 5, 'D1 totals must come from the ungrouped summary query.');
+assert.equal(firstDailyStatement.args[2], 6, 'A complete interval-1 detail result must supersede a sampled daily summary.');
 assert.equal(firstDailyStatement.args[3], 3);
+assert.equal(firstDailyStatement.args[4], 1);
 assert.equal(firstDailyStatement.args[5], '2026-08-08T15:00:00Z');
 assert.equal(firstDailyStatement.args[6], '2026-08-09T15:00:00Z');
 
@@ -232,7 +236,7 @@ assert.equal(firstRawDocument.source.calendarTimeZone, 'Asia/Seoul');
 assert.equal(firstRawDocument.archiveComplete, true);
 assert.equal(firstRawDocument.archiveError, null);
 assert.equal(firstRawDocument.source.archiveSegments.length, 3);
-assert.equal(firstRawDocument.datasets.pageloadSummary[0].count, 5);
+assert.equal(firstRawDocument.datasets.pageloadSummary[0].count, 300);
 assert.equal(firstRawDocument.datasets.pageloads.length, 3, 'Limit-sized parent responses must not be archived.');
 
 const csvEnv = { ...env, ANALYTICS_CSV_TOKEN: 'csv-secret' };

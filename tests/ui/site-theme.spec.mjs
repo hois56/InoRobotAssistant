@@ -29,7 +29,7 @@ for(const [name,route] of Object.entries(pages)){
   await expect(page.locator('body > header').first()).toHaveCSS('background-color','rgb(247, 250, 253)');
   if(name === 'simulation'){
    await expect(page.locator('#model-browser-panel')).toHaveCSS('background-color','rgb(255, 255, 255)');
-   await expect(page.locator('#model-select')).toHaveCSS('background-color','rgb(8, 104, 158)');
+   await expect(page.locator('#btn-model-picker')).toHaveCSS('background-color','rgb(8, 104, 158)');
   }
   const logo=page.locator('body > header img').first();
   await expect(logo).toBeVisible();

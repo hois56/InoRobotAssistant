@@ -55,6 +55,14 @@
   .ok{color:#10b981;font-weight:700}
   .ng{color:#ef4444;font-weight:700}
   .warn{color:#f59e0b;font-weight:700}
+  .report-head{display:flex;align-items:center;justify-content:space-between;gap:10px 18px;flex-wrap:wrap;margin:0 0 14px}
+  .card .report-head :is(h2,h3){margin:0}
+  .report-head .report-button{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:39px;padding:9px 15px;font-family:inherit;font-size:13px;letter-spacing:0}
+  .report-head .report-button[hidden],.report-error[hidden]{display:none!important}
+  .report-button:disabled{opacity:.65;cursor:progress}
+  .report-button:focus-visible{outline:2px solid var(--tool-action);outline-offset:3px}
+  .report-error{font-size:13px;margin-bottom:12px;color:var(--tool-danger,#b32931)}
+  @media(max-width:480px){.report-head .report-button{width:100%;min-height:44px}}
   .overall{padding:16px;border-radius:14px;text-align:center;font-size:15px;font-weight:700;margin-top:14px;font-family:'Outfit',sans-serif}
   .overall.ok{background:rgba(16,185,129,.1);border:1px solid rgba(16,185,129,.3);color:#34d399}
   .overall.ng{background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.3);color:#f87171}
@@ -93,7 +101,7 @@
     </script>
     <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/Language/runtime/i18n.css?v=20261121-header-font">
-    <script src="/Language/runtime/locales-data.js?v=cbc8cfad5450" defer></script>
+    <script src="/Language/runtime/locales-data.js?v=14c31163342f" defer></script>
     <script src="/Language/runtime/i18n.js?v=1326063f01c2" defer></script>
     <script src="/Language/runtime/icon-fallback.js" defer></script>
 <script src="/analytics-config.js"></script>
@@ -114,7 +122,7 @@
     <link rel="stylesheet" href="/shared/astryx-theme.css?v=20261120-headings">
     <link rel="stylesheet" href="/shared/brand-colors.css?v=20261120-blue">
     <link rel="stylesheet" href="/shared/tool-colors.css?v=20261120-blue">
-    <link rel="stylesheet" href="./wrist-chart.css?v=20261215-5">
+    <link rel="stylesheet" href="./wrist-chart.css?v=20261216-1">
 </head>
 <body data-design-page="tool">
 <div class="ambient-glow"></div>
@@ -335,7 +343,7 @@
       <button id="cad-robot-calculate" class="btn cad-robot-calculate" type="button" disabled>로봇 적합성 판정</button>
 
       <div id="cad-robot-result" class="cad-robot-result" hidden>
-        <h3>판정 결과</h3>
+        <div class="report-head"><h3>판정 결과</h3><button id="cad-report-pdf" type="button" class="btn report-button" hidden disabled>PDF 보고서 내보내기</button></div>
         <div class="summary" id="cad-robot-summary"></div>
         <div class="tool-grid-scroll">
         <table>
@@ -352,7 +360,7 @@
   <button id="main-calculate" class="btn" onclick="calculate()">계산하기</button>
 
   <div id="result" class="card hide" style="margin-top:20px">
-    <h2>판정 결과</h2>
+    <div class="report-head"><h2>판정 결과</h2><button id="tool-report-pdf" type="button" class="btn report-button" hidden disabled>PDF 보고서 내보내기</button></div>
     <div class="summary" id="summary"></div>
     <div class="tool-grid-scroll">
     <table>
@@ -375,8 +383,8 @@
 </dialog>
 
 <script src="/shared/site-engine.js"></script>
-<script src="./wrist-load.js?v=20261215-4"></script>
-<script src="./wrist-chart.js?v=20261215-6"></script>
+<script src="./wrist-load.js?v=20261216-1"></script>
+<script src="./wrist-chart.js?v=20261216-3"></script>
 <script>
 const ROBOTS = ToolWrist.models;
 window.ToolSelectorRobotModels=ROBOTS;
@@ -403,13 +411,60 @@ const gScara=document.createElement('optgroup');gScara.label='SCARA';
 ROBOTS.forEach((r,i)=>{const o=document.createElement('option');o.value=i;o.textContent=r.name;(r.type==='scara'?gScara:gCobot).appendChild(o);});
 sel.appendChild(gCobot);sel.appendChild(gScara);
 sel.value=ROBOTS.findIndex(r=>r.name==='R25');
+let reportRetry = 0;
+// Each button owns a completed calculation, never the editable controls or preview.
+function toolReportAction(id) {
+  const button = document.getElementById(id);
+  const error = document.createElement('div');
+  error.role = 'alert';
+  error.className = 'report-error';
+  error.hidden = true;
+  button.parentNode.after(error);
+  let current;
+  button.addEventListener('click', async () => {
+    const snapshot = current;
+    if (!snapshot || button.disabled || !button.getClientRects().length) return;
+    button.disabled = true;
+    error.hidden = true;
+    try {
+      const key = reportRetry ? '&retry=' + reportRetry : '';
+      const { buildToolReport } = await import('./tool-report.mjs?v=20261216-3' + key);
+      if (current !== snapshot) return;
+      const { pdf, name } = await buildToolReport(snapshot, window.InoRobotI18n?.locale || 'ko', uiText);
+      // A language, tab, model or input can change during the font request.
+      if (current !== snapshot || !button.getClientRects().length) return;
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(pdf);
+      link.download = name;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+    } catch (cause) {
+      if (current !== snapshot) return;
+      reportRetry++;
+      console.error('Tool PDF export failed', cause);
+      error.textContent = uiText('PDF를 만들지 못했습니다. 다시 시도하세요.');
+      error.hidden = false;
+    } finally {
+      if (current === snapshot) button.disabled = false;
+    }
+  });
+  return snapshot => {
+    current = snapshot;
+    error.hidden = true;
+    button.hidden = button.disabled = !snapshot;
+  };
+}
 const resultView = {
+  report: toolReportAction('tool-report-pdf'),
   summary: document.getElementById('summary'),
   table: document.getElementById('restable'),
   overall: document.getElementById('overall'),
   chart: document.getElementById('wrist-chart')
 };
 function invalidateResult() {
+  resultView.report(null);
   document.getElementById('result').classList.add('hide');
   updateToolOutput({ preview: true });
 }
@@ -485,7 +540,7 @@ function renderToolLimits(table, rows, translateLabel = value => value) {
     if (cells[4].className !== classes[verdict]) cells[4].className = classes[verdict];
   });
   if (table.firstElementChild !== rendered[0]) table.replaceChildren(...rendered);
-  return worst;
+  return { worst, marginsAndVerdicts };
 }
 const read = id => document.getElementById(id).valueAsNumber;
 function toolInputError(mode, robot) {
@@ -521,7 +576,12 @@ function toolInputError(mode, robot) {
 function renderShapeResult() {
   readSBlocks();const tbody=document.getElementById('restable');let html=`<tr><th style="text-align:left">${uiText('블록')}</th><th>${uiText('무게(kg)')}</th><th>Ixx</th><th>Iyy</th><th>Izz</th></tr>`;const values=InoSite.shapeInertias(SBLOCKS);
 const [totM,totIxx,totIyy,totIzz]=values.subarray(-4);
+  if (!values.every(Number.isFinite) || !(totM > 0)) throw new RangeError('계산할 수 없습니다.');
 SBLOCKS.forEach((b,i)=>{const [,Ixx,Iyy,Izz]=values.subarray(i*4,i*4+4);html+=`<tr><td>#${i+1}</td><td>${b.m.toFixed(3)}</td><td>${Ixx.toFixed(3)}</td><td>${Iyy.toFixed(3)}</td><td>${Izz.toFixed(3)}</td></tr>`;});html+=`<tr style="background:rgba(37,99,235,.1);font-weight:700"><td>${uiText('합계')}</td><td>${totM.toFixed(3)}</td><td>${totIxx.toFixed(3)}</td><td>${totIyy.toFixed(3)}</td><td>${totIzz.toFixed(3)}</td></tr>`;tbody.innerHTML=html;document.getElementById('reshead').classList.add('hide');document.getElementById('summary').innerHTML=`<div>${uiText('블록 수')}<b>${SBLOCKS.length} ${uiText('개')}</b></div><div>${uiText('총 질량')}<b>${totM.toFixed(3)} kg</b></div><div>${uiText('기준')}<b>${uiText('자체 무게중심')}</b></div>`;const ov=document.getElementById('overall');ov.className='overall ok';ov.textContent=`✅ ${uiText('블록 별 관성모멘트 산출 완료')}`;
+  resultView.report({
+    mode: 'shape', total: totM, inertia: [totIxx, totIyy, totIzz],
+    blocks: SBLOCKS.map((block, i) => ({ ...block, index: i + 1 }))
+  });
 }
 
 function renderLoadResult(mode, robot, preview) {
@@ -541,10 +601,16 @@ function renderLoadResult(mode, robot, preview) {
       + ['Ixx', 'Iyy', 'Izz'].map(key => `<div>${key}<b>${load[key].toFixed(3)} kgm²</b></div>`).join('')
     : '';
   document.getElementById('reshead').classList.remove('hide');
-  renderToolSelection(resultView, robot, offset, load, extra);
+  const selection = renderToolSelection(resultView, robot, offset, load, extra);
+  resultView.report({
+    mode, ...selection,
+    blocks: mode === 'calc' ? DEF_BLOCKS.length : null,
+    densities: mode === 'calc' ? [...new Set(DEF_BLOCKS.map(block => MATERIALS[block.mat].rho))] : []
+  });
 }
 
 function updateToolOutput({ preview }) {
+  if (!preview) resultView.report(null);
   const mode = document.querySelector('.tab.active').dataset.mode;
   const robot = mode === 'direct' || mode === 'calc' ? ROBOTS[sel.value] : null;
   if (mode === 'cad' || (preview && !ToolWrist.profiles[robot?.name])) {
@@ -609,7 +675,7 @@ updateToolOutput({ preview: true });
   });
 })();
 </script>
-        <script type="module" src="./mode-d.js?v=20261119-rust&amp;palette=20261120-blue&amp;edges=20261122-1&amp;wrist=20261215-4&amp;step=20261216-1&amp;mass=20261216-1"></script>
+        <script type="module" src="./mode-d.js?v=20261119-rust&amp;palette=20261120-blue&amp;edges=20261122-1&amp;wrist=20261215-4&amp;step=20261216-3&amp;mass=20261216-1&amp;report=20261216-1"></script>
   <script src="/0_Home/tool-guide-embed.js?v=20261120-blue"></script>
 </body>
 </html>

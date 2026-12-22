@@ -39,6 +39,7 @@ test('the real OLP project session connects its virtual-camera panel to the actu
         };
         a.setInput('xwSet_speed',100);a.setInput('xwProcess_work_pos',1);
     },entry.files);
+    await page.locator('[data-olp-view="io"]').click();
     await page.locator('#olp-socket-simulator > summary').click();
     await page.locator('#olp-socket-response').fill('1.25,-2.5,3.75');
     await page.locator('#olp-socket-connected').check();

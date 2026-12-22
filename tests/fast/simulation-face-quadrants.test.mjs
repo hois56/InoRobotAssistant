@@ -7,7 +7,7 @@ import { buildStepSnapCandidates } from '../../3_ToolSelector/snap-geometry.mjs'
 test('project generator includes R20H', () => {
   const context = vm.createContext({});
   vm.runInContext(readFileSync(new URL('../../4_ProjectGenerator/assets.js', import.meta.url), 'utf8'), context);
-  assert.match(vm.runInContext('Assets.Robots_SCARA', context), /IR-,R20H-120,S5-INT,/);
+  assert.match(vm.runInContext('Assets.Robots_SCARA', context), /^IR-,R20H-120,S5-C1NH-INT,_01741447$/m);
 });
 
 test('a circular face has four quadrant snaps on its circumference', () => {

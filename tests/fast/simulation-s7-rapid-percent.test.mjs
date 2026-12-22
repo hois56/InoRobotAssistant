@@ -16,3 +16,11 @@ test('S7 acceleration and deceleration percentages affect torque-limited moves',
     `Dec50 must change a torque-limited move: ${halfDeceleration.estimatedDurationSeconds} versus ${normal.estimatedDurationSeconds}`);
   assert.ok(bothHalf.estimatedDurationSeconds>Math.max(halfAcceleration.estimatedDurationSeconds,halfDeceleration.estimatedDurationSeconds));
 });
+
+test('S7 accepts 120% acceleration but never a 120% velocity ratio',()=>{
+  const opts={startJoints:[0,0,-20,0],endJoints:[30,0,-20,0],toolLoad:{mass:6,cog:[100,100,0],inertia:[.1,.1,.1]}};
+  const full=build(opts), boosted=build({...opts,accelerationPercent:120,decelerationPercent:120});
+  assert.ok(Number.isFinite(boosted.estimatedDurationSeconds)&&boosted.estimatedDurationSeconds>0);
+  assert.ok(boosted.estimatedDurationSeconds<=full.estimatedDurationSeconds+1e-6);
+  assert.throws(()=>build({...opts,speedPercent:120}), /speedPercent/);
+});

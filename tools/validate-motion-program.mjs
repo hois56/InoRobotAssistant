@@ -301,6 +301,12 @@ const [
         readFile(new URL(`../Language/${locale}/robot-3d-viewer.json`, import.meta.url), 'utf8')
     ))
 ]);
+const fileRow = htmlSource.match(/<div class="program-file-row">([\s\S]*?)<\/div>/)?.[1] || '';
+assert.deepEqual(Array.from(fileRow.matchAll(/<button id="([^"]+)"/g), match => match[1]),
+    ['program-import', 'program-export'], 'The program panel must offer only load and save.');
+assert.ok(!htmlSource.includes('id="btn-position-export"') && !mainSource.includes('btnPositionExport'),
+    'Point export must not be duplicated in the program panel.');
+assert.equal((htmlSource.match(/data-pts-export\b/g) || []).length, 1, 'Keep the P.pts panel export button.');
 const runtimeLocalesSource = await readFile(
     new URL('../Language/runtime/locales-data.js', import.meta.url),
     'utf8'
@@ -2370,7 +2376,7 @@ assert.match(cssSource, /\.program-point-index\s*\{[^}]*gap:\s*0[^}]*padding:\s*
 assert.match(cssSource, /\.program-step-label\s*\{[^}]*flex:\s*0 1 82px[^}]*width:\s*82px/s, 'Program point labels must fit the default panel width.');
 assert.ok(!mainSource.includes('program-step-pose') && !cssSource.includes('.program-step-pose'), 'Program rows must not display TCP coordinates.');
 assert.match(cssSource, /\.program-step-speed\s*\{[^}]*width:\s*42px/s, 'Program speed inputs must use the compact width.');
-assert.ok(htmlSource.includes('id="btn-position-export"') && htmlSource.includes('id="btn-snap-move"'), 'The simulation must expose position export and Mode D snap movement.');
+assert.ok(htmlSource.includes('id="btn-snap-move"'), 'The simulation must expose Mode D snap movement.');
 assert.ok(htmlSource.includes('id="program-step-context-menu"')
     && htmlSource.includes('id="program-show-position-value"')
     && htmlSource.includes('id="program-delete-context-step"')
@@ -2385,11 +2391,6 @@ assert.ok(mainSource.includes('formatPositionPointRecordLine({')
     && mainSource.includes("async function saveStandalonePFile(content, suggestedName = 'P.pts'")
     && mainSource.includes('saveAs(blob, suggestedName)'), 'Position export must use the verified record formatter and a browser-compatible fallback download.');
 assert.match(htmlSource, /id="btn-import-3d"[^>]*>[\s\S]*?fa-upload[\s\S]*?<span[^>]*>3D 파일<\/span>/, 'The 3D import button must show a 3D upload tray icon before its text.');
-assert.match(htmlSource, /program-file-row[\s\S]*?id="program-import"[\s\S]*?id="program-export"[\s\S]*?id="btn-position-export"/, 'Program files must provide load, save, and point export controls in order.');
-assert.ok(
-    htmlSource.indexOf('id="btn-position-export"') > htmlSource.indexOf('id="program-export"'),
-    'Position export must not remain in the top toolbar.'
-);
 assert.match(htmlSource, /jog-mode-tabs[\s\S]*?id="btn-jog-joint-mode"[\s\S]*?id="btn-jog-base-mode"[\s\S]*?id="btn-snap-move"/, 'JOG must group Joint, Base, and Snap Move controls.');
 assert.ok(!htmlSource.includes('id="program-update-step"') && !mainSource.includes('btnProgramUpdate'), 'The Program Panel must not expose a dedicated point-overwrite button.');
 assert.match(

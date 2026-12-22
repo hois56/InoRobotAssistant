@@ -20,14 +20,13 @@ test('상하단 버튼·로봇 모델 선택·상태 문구는 선택 언어의 
     await expect(fullscreen).toHaveText('전체 화면');
     await expect(program).toHaveText('프로그램');
 
-    const model = page.locator('#model-select');
-    await expect(model.locator('option:checked')).toContainText('로봇 모델을 선택하세요');
+    await expect(page.locator('#btn-model-picker')).toHaveText('모델 선택');
     const status = page.locator('#stat-status');
     await expect(status).toHaveText(/.+/);
 
     const textElements = [
         '#btn-fullscreen-mode span', '[data-panel-toggle="program-panel"]',
-        '#model-select', '#model-select option:checked', '#model-select optgroup',
+        '#btn-model-picker',
         '#stats-bar .stat-item label', '#stat-status'
     ];
     for (const locale of ['ko', 'en', 'zh-CN', 'vi', 'tr', 'ru']) {

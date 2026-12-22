@@ -17,6 +17,41 @@ function setWristManualButton(button, robot) {
   button.onclick = () => showWristManual(robot.name);
 }
 
+function wristAxisScale(nominal, value, pixels, compact) {
+  const extent = Math.max(nominal, value);
+  const tickCount = Math.max(3, Math.min(9, Math.floor(pixels / (compact ? 39 : 45))));
+  const raw = extent / tickCount;
+  const unit = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 2.5, 5, 10].find(n => unit * n >= raw) * unit;
+  const max = Math.ceil(extent / step) * step;
+  return { max, ticks: Array.from({ length: Math.round(max / step) }, (_, i) => (i + 1) * step) };
+}
+
+// Share the reference samples, current-envelope eligibility and default
+// zoom between the website and the vector export.
+function wristChartSections(robot, chart) {
+  const profile = ToolWrist.profiles[robot?.name];
+  if (!profile) return null;
+  const { curve, a = 0, b = 0, overload } = chart ?? {};
+  const active = !curve || overload || a < 0 ? [] : ToolWrist.contour(curve);
+  const references = profile.masses.map(mass => ({
+    mass, points: ToolWrist.contour(ToolWrist.envelope(robot, mass))
+  }));
+  // Very light CAD parts can have a point-mass curve many metres wide.
+  const wide = active.length > 0 && (active[0][1] > 1.6 * Math.max(profile.height, b) ||
+    active.at(-1)[0] > 1.6 * Math.max(profile.width, a));
+  const massLabel = active.length ? curve.mass.toLocaleString('en-US', { maximumSignificantDigits: 5, useGrouping: false }) + ' kg' : '';
+  function axes(width, height, compact, zoomed = wide) {
+    const displayed = zoomed ? [] : active;
+    return {
+      sx: wristAxisScale(profile.width, Math.max(a, displayed.at(-1)?.[0] || 0), width, compact),
+      sy: wristAxisScale(profile.height, Math.max(b, displayed[0]?.[1] || 0), height, compact)
+    };
+  }
+  const coordinateNote = a < 0 ? '플랜지 뒤쪽의 무게중심은 그래프에 표시하지 않습니다.' : '';
+  return { profile, active, references, massLabel, wide, a, b, axes, coordinateNote };
+}
+
 // The high-quality wrist projection has its flange center at the middle
 // of its right edge. Keep that point at the chart origin on every resize.
 function wristPlot(chart, sections, width, clipId, zoomed) {
@@ -30,20 +65,7 @@ function wristPlot(chart, sections, width, clipId, zoomed) {
   const bottom = top + height;
   const imageHeight = left * 0.625;
   const total = bottom + Math.max(compact ? 73 : 75, imageHeight / 2 + 18);
-  // Expand the scale for the calculated line or the input point, while
-  // keeping the manufacturer's axes as the minimum visible extent.
-  function scale(nominal, value, pixels) {
-    const extent = Math.max(nominal, value);
-    const tickCount = Math.max(3, Math.min(9, Math.floor(pixels / (compact ? 39 : 45))));
-    const raw = extent / tickCount;
-    const unit = 10 ** Math.floor(Math.log10(raw));
-    const step = [1, 2, 2.5, 5, 10].find(n => unit * n >= raw) * unit;
-    const max = Math.ceil(extent / step) * step;
-    return { max, ticks: Array.from({ length: Math.round(max / step) }, (_, i) => (i + 1) * step) };
-  }
-  const displayed = zoomed ? [] : active;
-  const sx = scale(profile.width, Math.max(a, displayed.at(-1)?.[0] || 0), right - left);
-  const sy = scale(profile.height, Math.max(b, displayed[0]?.[1] || 0), height);
+  const { sx, sy } = sections.axes(right - left, height, compact, zoomed);
   const x = mm => left + mm / sx.max * (right - left);
   const y = mm => bottom - mm / sy.max * height;
   const path = points => 'M' + points.map(([u, v]) => x(u).toFixed(2) + ',' + y(v).toFixed(2)).join('L');
@@ -124,13 +146,12 @@ function placeWristMass(plot) {
 
 function wristNotice(robot, chart, worst) {
   if (chart.overload) return '허용 질량 초과';
-  if (chart.a < 0) return '플랜지 뒤쪽의 무게중심은 매뉴얼 곡선으로 판정할 수 없습니다.';
   if (chart.outside) return '계산 곡선 초과';
   if (chart.curve.offset !== robot.j5) return '입력한 J5 거리가 매뉴얼 기본값과 다릅니다.';
   if (chart.aboveChartMass) return '사양표의 한도는 11.3 kg이며 매뉴얼 곡선은 11 kg까지만 제공됩니다.';
   if (chart.beyondReference) return '무게중심이 매뉴얼의 가장 바깥쪽 기준 곡선을 벗어났습니다.';
   if (chart.review) return '무게중심이 매뉴얼 그래프의 표시 범위를 벗어났습니다.';
-  if (worst === 2) return '무게중심은 곡선 안에 있지만 툴 자체 관성을 더하면 한도를 초과합니다.';
+  if (worst === 2 && chart.a >= 0) return '무게중심은 곡선 안에 있지만 툴 자체 관성을 더하면 한도를 초과합니다.';
   return '';
 }
 
@@ -142,24 +163,14 @@ function clearWristChart(container) {
   container.replaceChildren();
 }
 
-function renderWristChart(container, robot, chart, worst) {
-  const profile = ToolWrist.profiles[robot?.name];
-  if (!profile) return clearWristChart(container);
+function renderWristChart(container, robot, chart, worst, sections = wristChartSections(robot, chart)) {
+  if (!sections) return clearWristChart(container);
   // Keep the model's reference curves while load inputs are empty or incomplete.
   const referenceKey = chart ? null : robot.name + '/' + window.InoRobotI18n?.locale;
   if (referenceKey && wristObservers.get(container)?.referenceKey === referenceKey) return;
   clearWristChart(container);
-  const { curve, a, b, overload } = chart ?? {};
-  const active = !curve || overload || a < 0 ? [] : ToolWrist.contour(curve);
-  const references = profile.masses.map(mass => ({
-    mass, points: ToolWrist.contour(ToolWrist.envelope(robot, mass))
-  }));
-  // Very light CAD parts can have a point-mass curve many metres wide.
-  // Keep the datum and manual curves readable without losing access to the full line.
-  const wide = active.length > 0 && (active[0][1] > 1.6 * Math.max(profile.height, b) ||
-    active.at(-1)[0] > 1.6 * Math.max(profile.width, a));
-  const massLabel = active.length ? curve.mass.toLocaleString('en-US', { maximumSignificantDigits: 5, useGrouping: false }) + ' kg' : '';
-  const sections = { profile, active, references, massLabel };
+  const { a, b, overload } = chart ?? {};
+  const { profile, active, wide, massLabel, coordinateNote } = sections;
   const note = chart ? wristNotice(robot, chart, worst) : '';
   const title = robot.name + ' · ' + uiText('손목 부하 곡선');
   container.hidden = false;
@@ -175,9 +186,10 @@ function renderWristChart(container, robot, chart, worst) {
       <div class="wrist-legend">
         <span class="wrist-sample">${uiText('기준 곡선')}</span>
         ${active.length ? `<span class="wrist-solid">${massLabel} · ${uiText('계산 영역')}</span>` : ''}
-        ${chart ? `<span class="wrist-coordinates">${uiText('무게중심')} · a ${a.toFixed(1)} mm  b ${b.toFixed(1)} mm</span>` : ''}
+        ${chart ? `<span class="wrist-coordinates${coordinateNote ? ' off-plot' : ''}">${uiText('무게중심')} · a ${a.toFixed(1)} mm  b ${b.toFixed(1)} mm</span>` : ''}
       </div>
     </div>
+    ${coordinateNote ? `<div class="wrist-caption">${uiText(coordinateNote)}</div>` : ''}
     ${note ? `<div class="wrist-alert">${uiText(note)}</div>` : ''}`;
   setWristManualButton(container.querySelector('.wrist-link'), robot);
   const plot = container.querySelector('.wrist-plot');
@@ -208,12 +220,23 @@ function renderWristChart(container, robot, chart, worst) {
 
 function renderToolSelection(view, robot, offset, load, extraSummary = '') {
   const { rows, j5, j6, i6, chart } = ToolWrist.evaluate(robot, offset, load);
-  const worst = renderToolLimits(view.table, rows, uiText);
-  const value = (label, text) => `<div>${uiText(label)}<b>${text}</b></div>`;
-  view.summary.innerHTML = value('총 질량', load.M.toFixed(3) + ' kg') + (chart
-    ? value('J5 기준 최대 반경', (j5 * 1000).toFixed(1) + ' mm') + value('J6→CoG', (j6 * 1000).toFixed(1) + ' mm')
+  const { worst, marginsAndVerdicts } = renderToolLimits(view.table, rows, uiText);
+  // Both the screen and the PDF describe the same lever arms used for torque.
+  const frameNote = !chart ? '' : load.cadOrigin
+    ? 'CAD 원점 기준입니다. 플랜지 중심은 자동으로 맞추지 않습니다.'
+    : '입력 기준: 플랜지 장착면 중심이 원점이고 +Z는 바깥쪽입니다.';
+  const distances = chart ? [
+    { label: 'J5 축과 무게중심 간 최대 거리', mm: j5 * 1000, basis: 'J6 회전 시', formula: `√(X² + Y² + (${offset} + Z)²)` },
+    { label: 'J6 축과 무게중심 간 수직 거리', mm: j6 * 1000, basis: 'XY 평면', formula: '√(X² + Y²)' }
+  ] : [];
+  const value = (label, text, detail = '') => `<div>${uiText(label)}<b>${text}</b>${detail}</div>`;
+  const massDetail = frameNote ? `<small>${uiText(frameNote)}</small>` : '';
+  view.summary.innerHTML = value('총 질량', load.M.toFixed(3) + ' kg', massDetail) + (chart
+    ? distances.map(({ label, mm, basis, formula }) => value(label, mm.toFixed(1) + ' mm',
+        `<small>${uiText(basis)} · <span>${formula}</span></small>`)).join('')
     : value('CoG 반경 (XY)', (j6 * 1000).toFixed(1) + ' mm') + value('J4 관성', i6.toFixed(3) + ' kgm²')) + extraSummary;
-  renderWristChart(view.chart, robot, chart, worst);
+  const wrist = wristChartSections(robot, chart);
+  renderWristChart(view.chart, robot, chart, worst, wrist);
   let tone = 'ok', message = '정적 부하 기준 적합';
   if (worst === 2 || chart?.outside) {
     tone = 'ng';
@@ -230,4 +253,7 @@ function renderToolSelection(view, robot, offset, load, extraSummary = '') {
   }
   view.overall.className = 'overall ' + tone;
   view.overall.textContent = uiText(message);
+  // The chart can require manual review even when every limit row is OK.
+  return { robot, offset, load, rows, marginsAndVerdicts, tone, message, distances, frameNote,
+    radius: j6 * 1000, wrist: chart ? wrist : null, notice: chart ? wristNotice(robot, chart, worst) : '' };
 }

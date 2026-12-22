@@ -69,7 +69,7 @@ for (const [folder, reference] of [['IR-R10-140', r10], ['IR-R15H-145', r15]]) {
                     const ticks = move.seconds * 500;
                     expect(ticks).toBeCloseTo(Math.round(ticks), 8);
                 }
-                expect(result.timers[i]).toBeCloseTo(cycle.wallSeconds, 6);
+                expect(result.timers[i]).toBeCloseTo(cycle.seconds, 6);
                 const error = Math.abs(cycle.seconds / vc - 1);
                 rows.push({mass, motion, name, vc, seconds: cycle.seconds, timer: result.timers[i], error,
                     moves: moves.map(move => move.seconds)});

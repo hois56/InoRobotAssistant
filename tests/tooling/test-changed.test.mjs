@@ -11,7 +11,11 @@ test('CLI preview selects contracts and related browser suites for software chan
   const result = cli('--list', '--ui', '--', '5_Software/script.js');
   assert.equal(result.status, 0, result.stderr);
   const plan = JSON.parse(result.stdout);
-  assert.deepEqual(plan.fast, ['tests/fast/regression-contracts.test.mjs']);
+  assert.deepEqual(plan.fast, [
+    'tests/fast/analytics-kst-cutover.test.mjs',
+    'tests/fast/analytics-production-scope.test.mjs',
+    'tests/fast/regression-contracts.test.mjs'
+  ]);
   assert.deepEqual(plan.ui, ['tests/ui/core-flows.spec.mjs', 'tests/ui/software-readability.spec.mjs']);
   assert.equal(plan.bridge, false);
   assert.equal(plan.generator, false);

@@ -1,0 +1,32 @@
+{
+  "ko": [
+    "[추가] 데스크톱에서 방문자 집계 없이 사이트를 오프라인으로 사용하고 문서와 교육 영상, CAD, 소프트웨어, 디버깅 툴을 골라 설치할 수 있습니다.",
+    "[추가] 데스크톱 3D 시뮬레이션에서 브리지를 따로 실행하지 않고 가상 또는 실제 컨트롤러에 연결할 수 있습니다.",
+    "[추가] 전용 프로그램 창에서 오프라인 기능을 사용할 수 있고 설치할 때 바탕화면과 시작 메뉴에 바로가기를 만들지 선택할 수 있습니다."
+  ],
+  "en": [
+    "[Added] Use the desktop site offline without visitor tracking and choose which documents and videos, CAD files, software, and debugging tools to install.",
+    "[Added] Connect to a virtual or physical controller in the desktop 3D simulator without starting a separate bridge.",
+    "[Added] Use the offline tools in a dedicated app window and choose whether to create desktop and Start menu shortcuts during setup."
+  ],
+  "zh-CN": [
+    "[新增] 桌面版可离线使用，不统计访客，并可选择安装文档和教学视频、CAD、软件及调试工具。",
+    "[新增] 桌面版 3D 仿真可直接连接虚拟或实体控制器，无需单独启动桥接程序。",
+    "[新增] 离线工具可在独立的应用窗口中使用，安装时可选择是否创建桌面和开始菜单快捷方式。"
+  ],
+  "vi": [
+    "[Thêm] Dùng trang web ngoại tuyến trên máy tính mà không thống kê khách truy cập và chọn cài tài liệu và video, CAD, phần mềm hoặc công cụ gỡ lỗi.",
+    "[Thêm] Trong trình mô phỏng 3D trên máy tính, bạn có thể kết nối với bộ điều khiển ảo hoặc thực mà không cần chạy riêng cầu nối.",
+    "[Thêm] Dùng công cụ ngoại tuyến trong cửa sổ ứng dụng riêng và chọn tạo lối tắt trên màn hình nền và trong menu Bắt đầu khi cài đặt."
+  ],
+  "tr": [
+    "[Eklendi] Masaüstü sitesini ziyaretçi takibi olmadan çevrimdışı kullanabilir, belgeleri ve videoları, CAD dosyalarını, yazılımları ve hata ayıklama araçlarını seçerek kurabilirsiniz.",
+    "[Eklendi] Masaüstü 3D simülasyonunda ayrı bir köprü başlatmadan sanal veya fiziksel kontrolöre bağlanabilirsiniz.",
+    "[Eklendi] Çevrimdışı araçları ayrı bir uygulama penceresinde kullanabilir ve kurulumda masaüstü ve Başlat menüsü kısayollarını seçebilirsiniz."
+  ],
+  "ru": [
+    "[Добавлено] Сайт доступен на компьютере без интернета и учёта посещений. Можно выбрать документацию с видео, CAD, ПО и средства отладки.",
+    "[Добавлено] В настольном 3D-симуляторе можно подключиться к виртуальному или физическому контроллеру без отдельного запуска моста.",
+    "[Добавлено] Офлайн-инструменты открываются в отдельном окне приложения, а при установке можно выбрать создание ярлыков на рабочем столе и в меню «Пуск»."
+  ]
+}

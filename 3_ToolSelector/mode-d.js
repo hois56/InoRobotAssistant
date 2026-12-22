@@ -21,10 +21,16 @@ const OCCT_IMPORT_BASE_URL = './vendor/occt/';
 const OCCT_IMPORT_SCRIPT_URL = `${OCCT_IMPORT_BASE_URL}occt-import-js.js`;
 const KG_PER_MM3_PER_G_PER_CM3 = 1e-6;
 const LARGE_STEP_ENGINE_MIN_BYTES = 32 * 1024 * 1024;
-const LARGE_STEP_ENGINE_WORKER_URL = '../2_3DSimulation/step-import-worker.js?v=20261216-solid-mass-1';
+const LARGE_STEP_ENGINE_WORKER_URL = '../2_3DSimulation/step-import-worker.js?v=20261216-step-fast-1';
+const STEP_PREVIEW_WORKER_URL = './step-shell-preview-worker.mjs?v=20261216-1';
+const QUICK_STEP_STATUS = '빠른 미리보기 · 원본 STEP 분석 중';
+const QUICK_STEP_TIMEOUT_MS = 45_000;
 const MODE_D_STEP_CACHE_DB_NAME = 'inorobot-tool-mode-d-step-cache';
 const MODE_D_STEP_CACHE_STORE_NAME = 'imports';
-const MODE_D_STEP_CACHE_SCHEMA = 2;
+// Bound both the temporary SHA-256 copy and the much smaller persisted result.
+// The STEP source itself and UI edits (e.g. density, origin) are never stored.
+const MODE_D_STEP_CACHE_SCHEMA = 3;
+const MODE_D_STEP_CACHE_SOURCE_MAX_BYTES = 96 * 1024 * 1024;
 const MODE_D_STEP_CACHE_MAX_BYTES = 32 * 1024 * 1024;
 const MODE_D_STEP_CACHE_MAX_ENTRIES = 3;
 const DEFAULT_STEP_IMPORT_OPTIONS = Object.freeze({
@@ -137,7 +143,11 @@ const state = {
   occtPromise: null,
   stepImportWorkerSession: null,
   largeStepImportWorkerSession: null,
+  stepQuickPreview: null,
   stepImportCacheDbPromise: null,
+  pendingStepCache: null,
+  loadingCad: false,
+  nextIdleRender: 0,
   cadImportGeneration: 0,
   sourceStepFile: null,
   sourceCadFormat: null,
@@ -207,6 +217,7 @@ function cacheElements() {
     robotCalculate: document.getElementById('cad-robot-calculate'),
     robotResult: document.getElementById('cad-robot-result'),
     robotView: {
+      report: toolReportAction('cad-report-pdf'),
       summary: document.getElementById('cad-robot-summary'),
       table: document.getElementById('cad-robot-table'),
       overall: document.getElementById('cad-robot-overall'),
@@ -270,6 +281,7 @@ function setupScene() {
     state.controls = new TrackballControls(state.camera, state.renderer.domElement);
     state.controls.staticMoving = true;
     state.controls.addEventListener('change', scheduleSnapPreview);
+    state.controls.addEventListener('change', requestCadFrame);
     state.controls.addEventListener('start', hideSnapCandidateMarkersForNavigation);
     state.controls.addEventListener('end', () => {
       updateSnapCandidateMarkers();
@@ -287,6 +299,7 @@ function setupScene() {
       state.controls.enabled = !event.value;
     });
     state.rotationHandler.addEventListener('objectChange', syncOrientationFromHandler);
+    state.rotationHandler.addEventListener('change', requestCadFrame);
     state.scene.add(state.rotationHandler);
 
     const resizeObserver = new ResizeObserver(resizeRenderer);
@@ -600,6 +613,7 @@ function updateHelpers() {
   state.frameObject.position.copy(state.origin);
   state.tcpMarker?.position.copy(state.tcp);
   renderAxisDirections();
+  requestCadFrame();
 }
 
 function setDirectionsFromFrameObject() {
@@ -651,9 +665,7 @@ function syncOrientationFromHandler() {
   setDirectionsFromFrameObject();
   writeVectorInputs('rotation', state.rotationDegrees.toArray());
   updateHelpers();
-  el.result.classList.add('hide');
   invalidateCadRobotSelection();
-  if (state.centerMarker) state.centerMarker.visible = false;
 }
 
 function updateRotationHandlerVisibility() {
@@ -661,10 +673,12 @@ function updateRotationHandlerVisibility() {
   const visible = Boolean(el.rotationHandlerToggle?.checked) && !state.pickMode;
   state.rotationHandler.visible = visible;
   state.rotationHandler.enabled = visible;
+  requestCadFrame();
 }
 
 function updateGridVisibility() {
   if (state.gridHelper) state.gridHelper.visible = state.gridVisible;
+  requestCadFrame();
   if (!el.gridToggle) return;
   el.gridToggle.setAttribute('aria-pressed', String(state.gridVisible));
   el.gridToggle.classList.toggle('is-active', state.gridVisible);
@@ -685,12 +699,26 @@ function resizeRenderer() {
   state.camera.updateProjectionMatrix();
   state.controls?.handleResize?.();
   updateSnapCandidateMarkers();
+  requestCadFrame();
+}
+
+function requestCadFrame() {
+  state.nextIdleRender = 0;
 }
 
 function animate() {
   if (!state.renderer) return;
   requestAnimationFrame(animate);
   state.controls?.update?.();
+  // While OCCT runs, re-drawing the same incomplete scene every frame competes
+  // with the importer on software-rendered devices. Never delay a new part or camera motion.
+  if (state.loadingCad) {
+    const now = performance.now();
+    if (now < state.nextIdleRender) return;
+    // The quick preview is static. Redraw on camera/UI changes rather than
+    // asking a software renderer to compete with the exact CAD worker.
+    state.nextIdleRender = state.stepQuickPreview?.group ? Infinity : now + 250;
+  }
   updateCameraScaledHelpers();
   updateSnapMarkerCameraScale();
   state.renderer.render(state.scene, state.camera);
@@ -796,7 +824,6 @@ function clearParts() {
   state.sourceCadFormat = null;
   invalidateCadRobotSelection();
   if (el.exportStep) el.exportStep.disabled = true;
-  el.result.classList.add('hide');
   renderParts();
 }
 
@@ -884,6 +911,7 @@ function normalizeLargeWorkerMesh(meshDefinition, sourceFile) {
     index: { array: indices },
     brep_faces: Array.isArray(meshDefinition.brepFaces) ? meshDefinition.brepFaces : [],
     stepMass: meshDefinition.stepMass,
+    mergedAtomic: Boolean(meshDefinition.mergedAtomic),
     largeModelChunk: Boolean(meshDefinition.largeModelChunk),
     chunkIndex: meshDefinition.chunkIndex ?? 0,
     chunkCount: meshDefinition.chunkCount ?? 1
@@ -924,10 +952,93 @@ function resetModeDStepImportWorkerSession(session, error = null) {
 }
 
 function cancelModeDStepImports() {
+  stopQuickStepPreview(state.stepQuickPreview);
   [state.stepImportWorkerSession, state.largeStepImportWorkerSession].forEach((session) => {
     if (!session) return;
     if (typeof session.cancelCurrent === 'function') session.cancelCurrent();
   });
+}
+
+function stopQuickStepPreview(session) {
+  if (!session) return;
+  clearTimeout(session.timer);
+  const { worker, group } = session;
+  session.worker = session.group = null;
+  worker?.terminate();
+  group?.removeFromParent();
+  group?.traverse(mesh => {
+    mesh.geometry?.dispose();
+    mesh.material?.dispose();
+  });
+  if (state.stepQuickPreview !== session) return;
+  state.stepQuickPreview = null;
+  state.modelGroup.visible = true;
+  requestCadFrame();
+}
+
+function startQuickStepPreview(file, generation) {
+  // A second WASM heap is worthwhile only on PCs with enough memory and
+  // CPU headroom. Every other device keeps the original single-worker path.
+  const size = file.size;
+  if (!state.renderer || (navigator.deviceMemory || 0) < 16
+    || (navigator.hardwareConcurrency || 0) < 6
+    || size < 16 * 1024 * 1024 || size > 64 * 1024 * 1024) return null;
+
+  let worker;
+  try {
+    worker = new Worker(new URL(STEP_PREVIEW_WORKER_URL, import.meta.url), { type: 'module' });
+  } catch {
+    return null;
+  }
+  const session = { worker, timer: null, group: null };
+  state.stepQuickPreview = session;
+  const onFailed = event => {
+    event?.preventDefault?.();
+    stopQuickStepPreview(session);
+  };
+  worker.onerror = worker.onmessageerror = onFailed;
+  worker.onmessage = ({ data }) => {
+    if (state.stepQuickPreview !== session || !isCurrentCadImport(generation)
+      || !state.loadingCad || data?.type !== 'preview') return stopQuickStepPreview(session);
+    clearTimeout(session.timer);
+    worker.terminate();
+    session.worker = null;
+    try {
+      if (!(data.positions instanceof Float32Array) || data.positions.length < 9
+        || data.positions.length % 3 || !(data.indices instanceof Uint32Array)
+        || data.indices.length < 3 || data.indices.length % 3) throw new Error('Empty STEP preview.');
+      const geometry = createThreeGeometry({
+        attributes: { position: { array: data.positions },
+          ...(data.normals?.length === data.positions.length ? { normal: { array: data.normals } } : {}) },
+        index: { array: data.indices }
+      });
+      const mesh = new THREE.Mesh(geometry,
+        new THREE.MeshLambertMaterial({ color: 0xa9b7c9, side: THREE.DoubleSide }));
+      mesh.name = 'STEP display preview';
+      session.group = new THREE.Group();
+      session.group.name = 'STEP quick preview (display only)';
+      session.group.add(mesh);
+      // The separate preview is not selectable and never becomes a CAD part,
+      // source asset, snap target, mass, report, or saved result.
+      state.modelGroup.visible = false;
+      state.scene.add(session.group);
+      fitCameraToModel(session.group);
+      setStatus(QUICK_STEP_STATUS);
+      requestCadFrame();
+    } catch {
+      stopQuickStepPreview(session);
+    }
+  };
+  session.timer = setTimeout(onFailed, QUICK_STEP_TIMEOUT_MS);
+  try {
+    // Clone only a File reference; the preview decodes it inside the worker.
+    // The exact importer still receives the original byte-for-byte buffer.
+    worker.postMessage({ file });
+    return session;
+  } catch {
+    stopQuickStepPreview(session);
+    return null;
+  }
 }
 
 function getModeDStepImportWorkerSession() {
@@ -996,6 +1107,16 @@ function importStepInWorker(buffer, fileName, onProgress, importOptions = DEFAUL
   });
 }
 
+function largeStepSettings(file, qualityKey, preserveSmallQuality) {
+  // Engine/precision must not change merely because the source was read for hashing.
+  if (!preserveSmallQuality) {
+    return { engine: 'large', parameters: getLargeStepTessellationParameters(file.size, qualityKey) };
+  }
+  return qualityKey === 'ultra-light'
+    ? { engine: 'large', parameters: { linearDeflectionAbsolute: 5, angularDeflection: 1.2 } }
+    : { engine: 'xcaf', parameters: DEFAULT_STEP_IMPORT_OPTIONS };
+}
+
 function importLargeStepInWorker(buffer, sourceFile, qualityKey, onMesh, onProgress, preserveSmallQuality = false) {
   const session = getModeDLargeStepImportWorkerSession();
   if (session.pendingReject) return Promise.reject(new Error('Large STEP import worker is already busy.'));
@@ -1021,6 +1142,10 @@ function importLargeStepInWorker(buffer, sourceFile, qualityKey, onMesh, onProgr
       if (payload.requestId !== requestId) return;
       if (payload.type === 'progress') {
         const phase = payload.phase;
+        if (phase === 'mass') {
+          onProgress?.('질량 특성 계산', phase);
+          return;
+        }
         const message = phase === 'reading'
           ? '대용량 STEP 실제 형상을 읽는 중입니다.'
           : phase === 'tessellating'
@@ -1040,7 +1165,9 @@ function importLargeStepInWorker(buffer, sourceFile, qualityKey, onMesh, onProgr
         return;
       }
       if (payload.type === 'done') {
-        finish(resolve, { success: true, meshCount: Number(payload.meshCount) || 0 });
+        if (payload.failedPartCount > 0) return finish(reject, new Error('Incomplete STEP assembly.'), true);
+        finish(resolve, { success: true, meshCount: Number(payload.meshCount) || 0, partCount: payload.partCount,
+          measurements: payload.measurements });
         return;
       }
       if (payload.type === 'error') {
@@ -1061,12 +1188,8 @@ function importLargeStepInWorker(buffer, sourceFile, qualityKey, onMesh, onProgr
         requestId,
         fileBuffer: buffer,
         fileName: sourceFile.name,
-        // Retain the requested display precision on small topology-sensitive imports.
-        ...(!preserveSmallQuality
-          ? { engine: 'large', parameters: getLargeStepTessellationParameters(sourceFile.size, qualityKey) }
-          : qualityKey === 'ultra-light'
-            ? { engine: 'large', parameters: { linearDeflectionAbsolute: 5, angularDeflection: 1.2 } }
-            : { engine: 'xcaf', parameters: DEFAULT_STEP_IMPORT_OPTIONS })
+        previewBeforeMass: true,
+        ...largeStepSettings(sourceFile, qualityKey, preserveSmallQuality)
       }, [buffer]);
     } catch (error) {
       finish(reject, error, true);
@@ -1164,45 +1287,86 @@ async function importStepWithFallback(file, onProgress, importOptions = DEFAULT_
   }
 }
 
-function canUseModeDStepCache(file, useLargeStepEngine = false) {
+function canUseModeDStepCache(file) {
   try {
-    return !useLargeStepEngine
-      && file?.size > 0
-      && file.size <= MODE_D_STEP_CACHE_MAX_BYTES
-      && typeof window !== 'undefined'
-      && Boolean(window.indexedDB);
+    return file?.size > 0 && file.size <= MODE_D_STEP_CACHE_SOURCE_MAX_BYTES
+      && !!window.indexedDB && !!globalThis.crypto?.subtle;
   } catch {
     return false;
   }
 }
 
-function getModeDStepCacheKey(file, importQuality, digest) {
+function getModeDStepCacheKey(file, quality, digest, large) {
   return JSON.stringify({
-    digest,
     schema: MODE_D_STEP_CACHE_SCHEMA,
     name: file.name,
     size: file.size,
-    lastModified: file.lastModified || 0,
-    quality: importQuality.key,
-    options: importQuality.importOptions
+    digest,
+    quality: quality.key,
+    ...(large
+      ? largeStepSettings(file, quality.key, file.size < LARGE_STEP_ENGINE_MIN_BYTES)
+      : { engine: 'standard', parameters: quality.importOptions })
   });
 }
 
-function openModeDStepCache() {
-  if (!canUseModeDStepCache({ size: 1 })) {
-    return Promise.reject(new Error('IndexedDB is unavailable.'));
+// Sign the complete post-merge assembly, including its native mass tensors,
+// face ranges and ordered part identities. A truncated entry must never become
+// a plausible-looking subtotal. Typed arrays stay binary, not strings of floats.
+async function modeDStepFingerprint(key, meshes) {
+  if (!Array.isArray(meshes) || !meshes.length) return null;
+  const manifest = [];
+  let bytes = 0;
+  for (const mesh of meshes) {
+    const { attributes, index, ...metadata } = mesh;
+    const arrays = [attributes.position.array, index.array, attributes.normal?.array].filter(Boolean);
+    if (!(attributes.position.array instanceof Float32Array) || !index.array?.length
+      || !arrays.every(ArrayBuffer.isView) || mesh.stepMass?.source === 'invalid') return null;
+    for (const array of arrays) bytes += array.buffer.byteLength;
+    if (bytes > MODE_D_STEP_CACHE_MAX_BYTES) return null;
+    const hashes = await Promise.all(arrays.map(stepSourceDigest));
+    if (hashes.some(hash => !hash)) return null;
+    manifest.push([metadata, arrays.map((a, i) => [a.constructor.name, a.length, hashes[i]])]);
   }
+  const metadata = new TextEncoder().encode(JSON.stringify([key, manifest]));
+  if (bytes + metadata.byteLength > MODE_D_STEP_CACHE_MAX_BYTES) return null;
+  return stepSourceDigest(metadata);
+}
+
+function openModeDStepCache() {
   if (state.stepImportCacheDbPromise) return state.stepImportCacheDbPromise;
   state.stepImportCacheDbPromise = new Promise((resolve, reject) => {
-    const request = window.indexedDB.open(MODE_D_STEP_CACHE_DB_NAME, 1);
+    const request = window.indexedDB.open(MODE_D_STEP_CACHE_DB_NAME, 2);
+    let blocked = false;
+    // A previous app version may keep its connection open. Reuse a resolved
+    // miss instead of queuing subsequent opens behind that blocked upgrade.
+    request.onblocked = () => {
+      blocked = true;
+      resolve(null);
+    };
     request.onupgradeneeded = () => {
       const database = request.result;
-      if (!database.objectStoreNames.contains(MODE_D_STEP_CACHE_STORE_NAME)) {
-        database.createObjectStore(MODE_D_STEP_CACHE_STORE_NAME, { keyPath: 'key' });
-      }
+      const store = database.objectStoreNames.contains(MODE_D_STEP_CACHE_STORE_NAME)
+        ? request.transaction.objectStore(MODE_D_STEP_CACHE_STORE_NAME)
+        : database.createObjectStore(MODE_D_STEP_CACHE_STORE_NAME, { keyPath: 'key' });
+      store.createIndex('cachedAt', 'cachedAt');
     };
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error || new Error('STEP cache could not be opened.'));
+    request.onsuccess = () => {
+      const database = request.result;
+      if (blocked) {
+        database.close();
+        state.stepImportCacheDbPromise = null;
+        return;
+      }
+      database.onversionchange = () => {
+        database.close();
+        state.stepImportCacheDbPromise = null;
+      };
+      resolve(database);
+    };
+    request.onerror = () => {
+      if (blocked) state.stepImportCacheDbPromise = null;
+      reject(request.error || new Error('STEP cache could not be opened.'));
+    };
   }).catch((error) => {
     state.stepImportCacheDbPromise = null;
     throw error;
@@ -1212,67 +1376,59 @@ function openModeDStepCache() {
 
 async function readModeDStepCache(key) {
   try {
+    // Also handle an immediate re-open while the completed result is being stored.
+    if (state.pendingStepCache?.key === key) await state.pendingStepCache.promise;
     const database = await openModeDStepCache();
-    return await new Promise((resolve, reject) => {
+    if (!database) return null;
+    const record = await new Promise((resolve, reject) => {
       const transaction = database.transaction(MODE_D_STEP_CACHE_STORE_NAME, 'readonly');
       const request = transaction.objectStore(MODE_D_STEP_CACHE_STORE_NAME).get(key);
-      request.onsuccess = () => resolve(request.result?.result || null);
-      request.onerror = () => reject(request.error || new Error('STEP cache read failed.'));
+      transaction.oncomplete = () => resolve(request.result);
+      transaction.onabort = () => reject(transaction.error || new Error('STEP cache read failed.'));
     });
+    if (record?.key !== key || !record.fingerprint) return null;
+    const meshes = record.result?.meshes;
+    if (record.fingerprint !== await modeDStepFingerprint(key, meshes)) return null;
+    return { success: true, meshes };
   } catch (error) {
     console.warn('STEP import cache read skipped.', error);
     return null;
   }
 }
 
-async function pruneModeDStepCache(database) {
-  await new Promise((resolve, reject) => {
-    const transaction = database.transaction(MODE_D_STEP_CACHE_STORE_NAME, 'readwrite');
-    const store = transaction.objectStore(MODE_D_STEP_CACHE_STORE_NAME);
-    const request = store.getAll();
-    request.onsuccess = () => {
-      const records = request.result || [];
-      records.sort((left, right) => Number(right.cachedAt) - Number(left.cachedAt));
-      records.slice(MODE_D_STEP_CACHE_MAX_ENTRIES).forEach((record) => store.delete(record.key));
-    };
-    request.onerror = () => reject(request.error || new Error('STEP cache index failed.'));
-    transaction.oncomplete = () => resolve();
-    transaction.onerror = () => reject(transaction.error || new Error('STEP cache prune failed.'));
-  });
-}
-
-async function writeModeDStepCache(key, result) {
+async function writeModeDStepCache(key, meshes) {
   try {
     const database = await openModeDStepCache();
-    const cacheResult = {
-      success: true,
-      rootName: result.rootName || 'STEP Assembly',
-      meshes: result.meshes
-    };
+    if (!database) return;
+    const fingerprint = await modeDStepFingerprint(key, meshes);
+    if (!fingerprint) return;
     await new Promise((resolve, reject) => {
       const transaction = database.transaction(MODE_D_STEP_CACHE_STORE_NAME, 'readwrite');
-      transaction.objectStore(MODE_D_STEP_CACHE_STORE_NAME).put({
-        key,
-        cachedAt: Date.now(),
-        result: cacheResult
-      });
+      const store = transaction.objectStore(MODE_D_STEP_CACHE_STORE_NAME);
+      store.put({ key, cachedAt: Date.now(), fingerprint, result: { meshes } });
+      // Evict by timestamp in this transaction without cloning any cached meshes.
+      const request = store.index('cachedAt').openKeyCursor(null, 'prev');
+      let kept = 0;
+      request.onsuccess = () => {
+        const cursor = request.result;
+        if (!cursor) return;
+        if (++kept > MODE_D_STEP_CACHE_MAX_ENTRIES) store.delete(cursor.primaryKey);
+        cursor.continue();
+      };
       transaction.oncomplete = () => resolve();
-      transaction.onerror = () => reject(transaction.error || new Error('STEP cache write failed.'));
       transaction.onabort = () => reject(transaction.error || new Error('STEP cache write aborted.'));
     });
-    await pruneModeDStepCache(database);
   } catch (error) {
     console.warn('STEP import cache write skipped.', error);
   }
 }
 
-function scheduleModeDStepCacheWrite(key, result) {
-  const write = () => { void writeModeDStepCache(key, result); };
-  if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
-    window.requestIdleCallback(write, { timeout: 1500 });
-  } else if (typeof window !== 'undefined') {
-    window.setTimeout(write, 500);
-  }
+function scheduleModeDStepCacheWrite(key, meshes) {
+  const promise = writeModeDStepCache(key, meshes);
+  state.pendingStepCache = { key, promise };
+  promise.finally(() => {
+    if (state.pendingStepCache?.promise === promise) state.pendingStepCache = null;
+  });
 }
 
 function meshTriangleCount(meshDefinition) {
@@ -1368,13 +1524,21 @@ async function runLargeStepImport(file, importQuality, sourceFormat, importGener
   const buffer = source ?? await file.arrayBuffer();
   throwIfCadImportIsStale(importGeneration);
   let received = 0;
-  const requireNativeMass = !!source || file.size >= LARGE_STEP_ENGINE_MIN_BYTES;
+  const smallTopologyImport = !!source && file.size < LARGE_STEP_ENGINE_MIN_BYTES;
+  const requireNativeMass = smallTopologyImport || file.size >= LARGE_STEP_ENGINE_MIN_BYTES;
+  const cacheMeshes = importContext.collectNativeMeshes ? [] : null;
   const pendingChunksByPart = new Map();
+  const pendingMass = new Map();
+  let mergedAtomic = false;
   const completed = new Set();
   const appendSafe = (meshDefinition) => {
     if (requireNativeMass && !meshDefinition.stepMass) throw new Error(uiText('닫힌 솔리드를 확인할 수 없어 부하를 계산하지 않았습니다.'));
     if (completed.has(meshDefinition.partId)) throw new Error('Duplicated STEP part.');
-    appendImportedStepMesh(meshDefinition, completed.size, sourceFormat, importContext);
+    const deferred = meshDefinition.stepMass?.source === 'pending';
+    const partIndex = appendImportedStepMesh(meshDefinition, completed.size, sourceFormat, importContext, deferred);
+    if (deferred) pendingMass.set(meshDefinition.partId, { partIndex, meshDefinition });
+    mergedAtomic ||= meshDefinition.mergedAtomic;
+    cacheMeshes?.push(meshDefinition);
     completed.add(meshDefinition.partId);
   };
   const flushPartChunks = (partKey) => {
@@ -1404,17 +1568,44 @@ async function runLargeStepImport(file, importQuality, sourceFormat, importGener
       }
       appendSafe(meshDefinition);
     },
-    (message) => {
-      if (isCurrentCadImport(importGeneration)) setStatus(message);
+    (message, phase) => {
+      if (!isCurrentCadImport(importGeneration)) return;
+      if (phase === 'mass' && pendingMass.size && !pendingChunksByPart.size && !state.stepQuickPreview?.group) {
+        fitCameraToModel();
+        importContext.framed = true;
+        requestCadFrame();
+      }
+      setStatus(state.stepQuickPreview?.group ? QUICK_STEP_STATUS : message);
     },
-    Boolean(source)
+    smallTopologyImport
   );
   throwIfCadImportIsStale(importGeneration);
-  if (pendingChunksByPart.size || result.meshCount !== received) throw new Error('Incomplete STEP assembly.');
+  if (pendingChunksByPart.size || result.meshCount !== received
+    || (result.partCount != null && !mergedAtomic && result.partCount !== completed.size)) {
+    throw new Error('Incomplete STEP assembly.');
+  }
+  // Geometry may be visible before exact closed-solid properties arrive. Match
+  // by identity, never by position, and never accept partial or approximate mass.
+  if (pendingMass.size || result.measurements) {
+    if (!pendingMass.size || pendingMass.size !== completed.size
+      || !Array.isArray(result.measurements) || result.measurements.length !== pendingMass.size) {
+      throw new Error('Incomplete STEP measurements.');
+    }
+    const byId = new Map(result.measurements);
+    for (const [partId, { partIndex, meshDefinition }] of pendingMass) {
+      const mass = byId.get(partId);
+      if (!mass || mass.source === 'pending') throw new Error('Missing STEP solid properties.');
+      meshDefinition.stepMass = mass;
+      assignImportedMass(partIndex, meshDefinition, sourceFormat, importContext);
+    }
+  }
+  // Atomic CAD imports can combine several source slots. Only persist results
+  // where the worker also confirms one output for each logical assembly part.
+  if (cacheMeshes && result.partCount === completed.size) result.cacheMeshes = cacheMeshes;
   return result;
 }
 
-function appendImportedStepMesh(meshDefinition, index, sourceFormat, context) {
+function assignImportedMass(partIndex, meshDefinition, sourceFormat, context) {
   const invalidMass = meshDefinition.stepMass?.source === 'invalid';
   const geometryProperties = invalidMass ? null : sourceFormat === 'STEP' ? measureStepGeometry([{
     ...meshDefinition,
@@ -1427,7 +1618,18 @@ function appendImportedStepMesh(meshDefinition, index, sourceFormat, context) {
     'on-demand-face-analysis'
   ) : { candidates: [], stats: { triangleCount: meshTriangleCount(meshDefinition), candidateCount: 0 } };
   if (geometryProperties) context.simplifiedSnapPartCount += 1;
+  const part = state.parts[partIndex];
+  part.invalidMass = invalidMass;
+  part.geometry = geometryProperties;
+  part.snapStats = snapData.stats;
+  state.snapCandidates.push(...snapData.candidates.map((candidate) => ({
+    ...candidate,
+    point: new THREE.Vector3(...candidate.point),
+    partIndex
+  })));
+}
 
+function appendImportedStepMesh(meshDefinition, index, sourceFormat, context, deferred = false) {
   const geometry = createThreeGeometry(meshDefinition);
   const MaterialClass = context.largeModel ? THREE.MeshLambertMaterial : THREE.MeshStandardMaterial;
   const material = new MaterialClass({
@@ -1442,6 +1644,7 @@ function appendImportedStepMesh(meshDefinition, index, sourceFormat, context) {
   mesh.userData.largeModelChunkIndex = Number(meshDefinition.chunkIndex) || 0;
   mesh.userData.largeModelChunkCount = Number(meshDefinition.chunkCount) || 1;
   state.modelGroup.add(mesh);
+  requestCadFrame();
 
   const partIndex = state.parts.length;
   mesh.userData.modeDPartIndex = partIndex;
@@ -1450,21 +1653,17 @@ function appendImportedStepMesh(meshDefinition, index, sourceFormat, context) {
     cadPartKey: meshDefinition.partId || `cad-mesh-${index}`,
     cadPartName: meshDefinition.partName || mesh.name,
     mesh,
-    invalidMass,
-    geometry: geometryProperties,
+    invalidMass: true,
+    geometry: null,
     brepFaces: Array.isArray(meshDefinition.brep_faces) ? meshDefinition.brep_faces : [],
-    snapStats: snapData.stats,
+    snapStats: null,
     sourceColorHex: cadColorToHex(meshDefinition.color),
     materialKey: 'aluminum',
     densityKgPerMm3: MATERIALS.aluminum.density,
     enabled: true
   });
-  state.snapCandidates.push(...snapData.candidates.map((candidate) => ({
-    ...candidate,
-    point: new THREE.Vector3(...candidate.point),
-    partIndex
-  })));
-  if (context.largeModel && state.parts.length === 1) fitCameraToModel();
+  if (!deferred) assignImportedMass(partIndex, meshDefinition, sourceFormat, context);
+  if (context.largeModel && state.parts.length === 1 && !state.stepQuickPreview?.group) fitCameraToModel();
   return partIndex;
 }
 
@@ -1479,6 +1678,7 @@ function throwIfCadImportIsStale(generation) {
 async function loadCadFile(file) {
   const extension = file.name.split('.').pop()?.toLowerCase();
   if (!['step', 'stp', 'stl'].includes(extension)) {
+    invalidateCadRobotSelection();
     setStatus('STEP/STP/STL 파일만 선택할 수 있습니다.', 'error');
     el.fileInput.value = '';
     return;
@@ -1486,6 +1686,8 @@ async function loadCadFile(file) {
 
   const importGeneration = ++state.cadImportGeneration;
   cancelModeDStepImports();
+  state.loadingCad = true;
+  requestCadFrame();
   const sourceFormat = extension === 'stl' ? 'STL' : 'STEP';
   const importQuality = getSelectedStepImportQuality();
   setStatus(() => uiFormat('{format} {quality} 품질로 불러오는 중입니다.', {
@@ -1499,14 +1701,21 @@ async function loadCadFile(file) {
   state.sourceStepFile = file;
   state.sourceCadFormat = sourceFormat;
 
+  let quickPreview = null;
   try {
-    const source = sourceFormat === 'STEP' && file.size < LARGE_STEP_ENGINE_MIN_BYTES ? await file.arrayBuffer() : null;
-    const useLargeStepEngine = sourceFormat === 'STEP' && (!source || requiresStepTopology(source));
-    const digest = source && canUseModeDStepCache(file, useLargeStepEngine) ? await stepSourceDigest(source) : null;
-    const cacheKey = digest ? getModeDStepCacheKey(file, importQuality, digest) : null;
+    const cacheable = sourceFormat === 'STEP' && canUseModeDStepCache(file);
+    const largeFile = file.size >= LARGE_STEP_ENGINE_MIN_BYTES;
+    const source = sourceFormat === 'STEP' && (!largeFile || cacheable) ? await file.arrayBuffer() : null;
+    throwIfCadImportIsStale(importGeneration);
+    const digestPromise = cacheable ? stepSourceDigest(source) : null;
+    const useLargeStepEngine = sourceFormat === 'STEP' && (largeFile || requiresStepTopology(source));
+    const digest = await digestPromise;
+    const cacheKey = digest ? getModeDStepCacheKey(file, importQuality, digest, useLargeStepEngine) : null;
     throwIfCadImportIsStale(importGeneration);
     let result;
+    let cacheHit = false;
     const importContext = {
+      collectNativeMeshes: Boolean(cacheKey && useLargeStepEngine),
       simplifiedSnapPartCount: 0,
       largeModel: useLargeStepEngine
     };
@@ -1515,11 +1724,12 @@ async function loadCadFile(file) {
       result = { success: true, meshes: [await createStlMeshDefinition(file)] };
     } else {
       if (cacheKey) {
-        const cachedResult = await readModeDStepCache(cacheKey);
-        result = cachedResult?.success && Array.isArray(cachedResult.meshes) ? cachedResult : null;
+        result = await readModeDStepCache(cacheKey);
+        cacheHit = Boolean(result);
       }
       throwIfCadImportIsStale(importGeneration);
       if (!result && useLargeStepEngine) {
+        quickPreview = startQuickStepPreview(file, importGeneration);
         result = await runLargeStepImport(file, importQuality, sourceFormat, importGeneration, importContext, source);
       } else if (!result) {
         try {
@@ -1544,10 +1754,13 @@ async function loadCadFile(file) {
       throw new Error('CAD file could not be read.');
     }
 
+    let nextYield = performance.now() + 12;
     for (let index = 0; index < (result.meshes?.length || 0); index += 1) {
       throwIfCadImportIsStale(importGeneration);
       try {
-        appendImportedStepMesh(result.meshes[index], index, sourceFormat, importContext);
+        const mesh = result.meshes[index];
+        if (useLargeStepEngine && !mesh.stepMass) throw new Error('Missing STEP solid properties.');
+        appendImportedStepMesh(mesh, index, sourceFormat, importContext);
       } catch (error) {
         if (sourceFormat !== 'STEP') throw error;
         // Never keep a plausible-looking subtotal from a partial import.
@@ -1557,7 +1770,7 @@ async function loadCadFile(file) {
         importContext.simplifiedSnapPartCount = 0;
         break;
       }
-      if (index > 0 && index % 20 === 0) {
+      if (index + 1 < result.meshes.length && performance.now() >= nextYield) {
         if (isCurrentCadImport(importGeneration)) {
           setStatus(() => uiFormat('{format} 파일을 불러오는 중입니다. ({index}/{total})', {
             format: sourceFormat,
@@ -1565,27 +1778,32 @@ async function loadCadFile(file) {
             total: result.meshes.length
           }));
         }
-        await new Promise((resolve) => requestAnimationFrame(resolve));
+        await new Promise((resolve) => window.setTimeout(resolve, 0));
+        nextYield = performance.now() + 12;
       }
     }
 
     throwIfCadImportIsStale(importGeneration);
-    if (sourceFormat === 'STEP' && !usedLargeStepEngine && !state.parts.length) {
-      console.warn('Standard STEP importer returned no valid solid meshes; retrying with the large STEP engine.');
+    if (sourceFormat === 'STEP' && !state.parts.length && (!usedLargeStepEngine || cacheHit)) {
+      console.warn('STEP importer returned no valid solid meshes; retrying with the large STEP engine.');
+      cacheHit = false;
       usedLargeStepEngine = true;
       importContext.largeModel = true;
-      result = await runLargeStepImport(file, importQuality, sourceFormat, importGeneration, importContext);
+      result = await runLargeStepImport(file, importQuality, sourceFormat, importGeneration, importContext,
+        useLargeStepEngine ? source : null);
       throwIfCadImportIsStale(importGeneration);
     }
-    if (cacheKey && !usedLargeStepEngine && state.parts.length && result?.success && Array.isArray(result.meshes)) {
-      scheduleModeDStepCacheWrite(cacheKey, result);
-    }
     if (!state.parts.length) throw new Error(uiText('계산 가능한 솔리드가 없습니다.'));
+    // Both paths use the source coordinate system. Keep the view already
+    // framed on the preview instead of resetting the user's pan or zoom.
+    if (quickPreview?.group) importContext.framed = true;
+    stopQuickStepPreview(quickPreview);
+    quickPreview = null;
     state.sourceStepFile = extension === 'stl' ? null : file;
     state.sourceCadFormat = sourceFormat;
     renderParts();
     syncPartOutlines();
-    fitCameraToModel();
+    if (!importContext.framed) fitCameraToModel();
     el.calculate.disabled = !state.parts.some(part => part.geometry);
     el.exportStep.disabled = extension === 'stl';
     if (state.parts.some(part => part.invalidMass)) {
@@ -1595,6 +1813,10 @@ async function loadCadFile(file) {
     if (el.calculate.disabled) {
       setStatus('계산 가능한 솔리드가 없습니다.', 'error');
       return;
+    }
+    if (cacheKey && !cacheHit) {
+      const meshes = usedLargeStepEngine ? result.cacheMeshes : result.meshes;
+      if (meshes?.length === state.parts.length) scheduleModeDStepCacheWrite(cacheKey, meshes);
     }
     setSnapReadout(() => `${uiText('스냅 후보')} ${state.snapCandidates.length.toLocaleString()}${uiText('개가 준비되었습니다.')}`);
     const simplifiedNote = importContext.simplifiedSnapPartCount
@@ -1614,11 +1836,14 @@ async function loadCadFile(file) {
       format: sourceFormat,
       message: error.message
     }), 'error');
+  } finally {
+    stopQuickStepPreview(quickPreview);
+    if (isCurrentCadImport(importGeneration)) state.loadingCad = false;
   }
 }
 
-function fitCameraToModel() {
-  const bounds = new THREE.Box3().setFromObject(state.modelGroup);
+function fitCameraToModel(group = state.modelGroup) {
+  const bounds = new THREE.Box3().setFromObject(group);
   if (bounds.isEmpty()) return;
   const size = bounds.getSize(new THREE.Vector3());
   const center = bounds.getCenter(new THREE.Vector3());
@@ -1740,7 +1965,7 @@ function renderParts() {
 }
 
 function selectPart(index) {
-  if (!Number.isInteger(index) || !getPartGroups()[index]) return;
+  if (state.loadingCad || !Number.isInteger(index) || !getPartGroups()[index]) return;
   state.selectedPartIndex = index;
   el.parts.querySelectorAll('[data-part-index]').forEach((row, rowIndex) => {
     const selected = rowIndex === index;
@@ -1783,13 +2008,11 @@ function updatePartFromControl(control) {
     });
     row.querySelector('[data-part-material]').value = 'custom';
   }
-  el.result.classList.add('hide');
   invalidateCadRobotSelection();
-  if (state.centerMarker) state.centerMarker.visible = false;
 }
 
 function readVectorInputs(group) {
-  return ['x', 'y', 'z'].map((axis) => Number(el.mode.querySelector(`[data-vector="${group}"][data-axis="${axis}"]`).value));
+  return ['x', 'y', 'z'].map((axis) => el.mode.querySelector(`[data-vector="${group}"][data-axis="${axis}"]`).valueAsNumber);
 }
 
 function writeVectorInputs(group, vector) {
@@ -2114,7 +2337,7 @@ function isSnapCandidateVisible(candidate, projected, enabledMeshes) {
 }
 
 function findSnapAtPointer(pointerEvent) {
-  if (!state.parts.length || !state.camera || !state.renderer || !state.scene) return null;
+  if (state.loadingCad || !state.parts.length || !state.camera || !state.renderer || !state.scene) return null;
   state.camera.updateMatrixWorld(true);
   state.scene.updateMatrixWorld(true);
   const bounds = state.renderer.domElement.getBoundingClientRect();
@@ -2194,6 +2417,7 @@ function showSnapMarker(snap) {
 }
 
 function setPickMode(mode) {
+  if (state.loadingCad && mode) return;
   const nextPickMode = state.pickMode === mode ? null : mode;
   if (nextPickMode !== state.pickMode) resetMultiPoints();
   clearSnapFaceSelection();
@@ -2232,9 +2456,7 @@ function commitSnapPoint(point, selectedLabelKey) {
   setPickMode(null);
   setStatus(() => `${uiText(selectedLabelKey)} ${uiText('스냅 선택')} · ${selectedPoint}`, 'ok');
   setSnapReadout(() => `${uiText(selectedLabelKey)} · ${selectedPoint}`);
-  el.result.classList.add('hide');
   invalidateCadRobotSelection();
-  if (state.centerMarker) state.centerMarker.visible = false;
 }
 
 function addMultiPoint(snap) {
@@ -2349,11 +2571,14 @@ function updateCadRobotSelectionAvailability() {
 }
 
 function hideCadRobotResult() {
+  el.robotView.report(null);
   el.robotResult.hidden = true;
   renderWristChart(el.robotView.chart, getSelectedCadRobot());
 }
 
 function invalidateCadRobotSelection() {
+  el.result.classList.add('hide');
+  if (state.centerMarker) state.centerMarker.visible = false;
   state.massProperties = null;
   updateCadRobotSelectionAvailability();
 }
@@ -2384,16 +2609,19 @@ function calculateCadRobotSuitability() {
   if (!robot || !massProperties) return hideCadRobotResult();
 
   const view = el.robotView;
+  view.report(null);
   const [Cx, Cy, Cz] = massProperties.centerOfMassToolMm;
   const inertia = massProperties.inertiaCenterKgM2;
   const offset = el.robotJ5Offset.valueAsNumber;
   try {
     if (robot.type !== 'scara' && !(offset > 0)) throw new RangeError('J5 거리는 0보다 커야 합니다.');
-    renderToolSelection(view, robot, offset, {
+    const selection = renderToolSelection(view, robot, offset, {
+      cadOrigin: state.origin.lengthSq() === 0,
       M: massProperties.massKg, Cx, Cy, Cz,
       Ixx: inertia[0][0], Iyy: inertia[1][1], Izz: inertia[2][2], Ixy: inertia[0][1]
     });
     view.table.closest('table').hidden = false;
+    view.report({ mode: 'cad', ...selection, ...massProperties.report });
   } catch (error) {
     if (!(error instanceof RangeError)) throw error;
     view.table.closest('table').hidden = true;
@@ -2406,6 +2634,7 @@ function calculateCadRobotSuitability() {
 }
 
 function calculateMassProperties() {
+  if (state.loadingCad) return;
   try {
     invalidateCadRobotSelection();
     if (!state.parts.length) throw new Error(uiText('CAD 파일을 먼저 불러오세요.'));
@@ -2443,13 +2672,20 @@ function calculateMassProperties() {
     state.massProperties = {
       massKg: result.massKg,
       centerOfMassToolMm: [...result.centerOfMassToolMm],
-      inertiaCenterKgM2: result.inertiaCenterKgM2.map((row) => [...row])
+      inertiaCenterKgM2: result.inertiaCenterKgM2.map((row) => [...row]),
+      report: {
+        format: state.sourceCadFormat,
+        originInertia: result.inertiaOriginKgM2.map((row, i) => row[i]),
+        count: new Set(solids.map(part => part.cadPartKey)).size,
+        densities: [...new Set(solids.map(part => part.densityKgPerMm3 / KG_PER_MM3_PER_G_PER_CM3))],
+        mesh: state.sourceCadFormat === 'STL' || solids.some(part => part.geometry.source === 'closed-mesh')
+      }
     };
     updateCadRobotSelectionAvailability();
     calculateCadRobotSuitability();
     el.result.classList.remove('hide');
-    setStatus(solids.some(part => part.geometry.source === 'closed-mesh')
-      ? '닫힌 메시로 계산한 근삿값입니다.' : '계산이 완료되었습니다.', 'ok');
+    const meshNote = state.sourceCadFormat === 'STL' ? '메시로 계산한 근삿값입니다.' : '닫힌 메시로 계산한 근삿값입니다.';
+    setStatus(state.massProperties.report.mesh ? meshNote : '계산이 완료되었습니다.', 'ok');
     el.result.scrollIntoView({ behavior: 'smooth', block: 'start' });
   } catch (error) {
     console.error('Mode D calculation failed:', error);
@@ -2498,7 +2734,7 @@ function downloadStepBuffer(buffer, fileName) {
 }
 
 async function exportStepWithToolFrame() {
-  if (!state.sourceStepFile || state.exportingStep) return;
+  if (state.loadingCad || !state.sourceStepFile || state.exportingStep) return;
   try {
     readCoordinateInputs();
     const exportParts = getExportCadParts();
@@ -2525,7 +2761,7 @@ async function exportStepWithToolFrame() {
     setStatus(uiText('STEP 파일을 내보낼 수 없습니다.'), 'error');
   } finally {
     state.exportingStep = false;
-    el.exportStep.disabled = !state.sourceStepFile;
+    el.exportStep.disabled = state.loadingCad || !state.sourceStepFile;
   }
 }
 
@@ -2542,6 +2778,10 @@ function bindEvents() {
     selectPart(Number(row?.dataset.partIndex));
   });
   el.parts.addEventListener('change', (event) => updatePartFromControl(event.target));
+  // Do not offer the last valid result while an edited number is blank or not committed yet.
+  el.mode.addEventListener('input', event => {
+    if (state.massProperties && event.target.matches('[data-vector], [data-part-density]')) invalidateCadRobotSelection();
+  });
   el.mode.querySelectorAll('[data-pick]').forEach((button) => button.addEventListener('click', () => setPickMode(button.dataset.pick)));
   el.snapType.addEventListener('change', () => {
     state.snapType = el.snapType.value;
@@ -2558,6 +2798,13 @@ function bindEvents() {
     setSnapReadout(multiCenterInstruction);
   });
   el.rotationHandlerToggle.addEventListener('change', updateRotationHandlerVisibility);
+  document.querySelectorAll('.tab').forEach(tab => {
+    tab.addEventListener('click', () => {
+      if (!state.massProperties) return;
+      if (tab.dataset.mode === 'cad') calculateCadRobotSuitability();
+      else hideCadRobotResult();
+    });
+  });
   el.robot?.addEventListener('change', () => {
     updateCadRobotSpec();
     calculateCadRobotSuitability();
@@ -2571,9 +2818,7 @@ function bindEvents() {
       if (input.value === '') return;
       try {
         readCoordinateInputs();
-        el.result.classList.add('hide');
         invalidateCadRobotSelection();
-        if (state.centerMarker) state.centerMarker.visible = false;
       } catch {
         setStatus('좌표계 방향이 올바르지 않습니다.', 'error');
       }
@@ -2585,7 +2830,7 @@ function bindEvents() {
 }
 
 function refreshDynamicLanguage() {
-  renderParts();
+  if (!state.loadingCad) renderParts();
   if (el.robot) {
     const [articulated] = el.robot.querySelectorAll('optgroup');
     if (articulated) articulated.label = uiText('다관절로봇');
@@ -2632,6 +2877,7 @@ function init() {
     loadFile: loadCadFile,
     reset() {
       state.cadImportGeneration += 1;
+      state.loadingCad = false;
       cancelModeDStepImports();
       clearParts();
       resetCoordinateValues();

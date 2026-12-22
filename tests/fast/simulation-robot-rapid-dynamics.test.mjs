@@ -136,3 +136,10 @@ test('repeated planning never reuses limits from a different load, speed, pose o
     assert.notEqual(build({...base,stopJerkPercent:10}).stopJerkTiming.transitionTimeMilliseconds,first.stopJerkTiming.transitionTimeMilliseconds);
     assert.throws(()=>build({...base,speedPercent:NaN}),/finite/);
 });
+
+test('valid SetAcc 120/115 does not abort native-dynamics moves or relax the speed limit',()=>{
+    const opts=options('IR-R7H-90');
+    const result=build({...opts,accelerationPercent:120,decelerationPercent:115});
+    assert.ok(Number.isFinite(result.estimatedDurationSeconds)&&result.estimatedDurationSeconds>0);
+    assert.throws(()=>build({...opts,speedPercent:120}), /speedPercent/);
+});

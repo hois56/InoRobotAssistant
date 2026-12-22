@@ -973,7 +973,8 @@ function getXcafRootDeflections(kernel, document, ratio) {
 async function parseLargeStepFile(message, requestId, preparedStep = null) {
     const startedAt = performance.now();
     const kernel = await ensureLargeOcctKernel();
-    const timings = { engineInitMs: performance.now() - startedAt, preparingMs: 0, readingMs: 0, tessellationMs: 0, packingMs: 0 };
+    const timings = { engineInitMs: performance.now() - startedAt, preparingMs: 0, readingMs: 0,
+        tessellationMs: 0, colorsMs: 0, massMs: 0, packingMs: 0 };
     let completed = false;
     let shape = null;
     let document = null;
@@ -1011,9 +1012,19 @@ async function parseLargeStepFile(message, requestId, preparedStep = null) {
             }
         }
         if (parts.length) {
+            const sourceBytes = sourceBuffer.byteLength;
             sourceBuffer = null;
             self.postMessage({ type: 'progress', requestId, phase: 'tessellating', partIndex: 0, partCount: parts.length });
             let meshCount = 0, emptyPartCount = 0;
+            // Interactive viewers can opt into provisional geometry. Nested
+            // workers and non-opt-in callers still receive complete metadata.
+            const deferred = [];
+            // Keep the original low-memory path for large/repetitive assemblies:
+            // every deferred occurrence otherwise retains a second native B-rep.
+            const streamPreview = message.previewBeforeMass && !message.partition
+                && sourceBytes <= 64 * 1024 * 1024 && parts.length <= 32
+                && (!self.navigator?.deviceMemory || self.navigator.deviceMemory >= 4)
+                && typeof kernel.copy === 'function' && !parts.some(part => part.mergedAtomic);
             const atomicEntries = new Map(), atomicRemaining = new Map();
             for (const part of parts) if (part.mergedAtomic)
                 atomicRemaining.set(part.partId, (atomicRemaining.get(part.partId) || 0) + 1);
@@ -1024,7 +1035,25 @@ async function parseLargeStepFile(message, requestId, preparedStep = null) {
                 let placedShape = null;
                 try {
                     if (part.placement) placedShape = kernel.located(part.shapeHandle, part.placement);
-                    part.stepMass = measureStepSolids(kernel, placedShape ?? part.shapeHandle);
+                    const shapeToMesh = placedShape ?? part.shapeHandle;
+                    // OCCT triangulation mutates the original B-rep, including
+                    // tolerances checked by isValid(). Isolate mass validation
+                    // from triangulation while keeping XCAF face IDs untouched.
+                    let measurementShape = null;
+                    if (streamPreview) {
+                        try {
+                            measurementShape = measureStepPhase(timings, 'massMs', () => kernel.copy(shapeToMesh));
+                        } catch {
+                            // A preview is optional; fall back to validating the
+                            // original before meshShape rather than lose a part.
+                        }
+                    }
+                    // A single copy failure must not mix inline and deferred
+                    // mass protocols. Measure that occurrence now, but send
+                    // every occurrence together to both interactive viewers.
+                    const measured = measurementShape == null
+                        ? measureStepPhase(timings, 'massMs', () => measureStepSolids(kernel, shapeToMesh)) : null;
+                    part.stepMass = streamPreview ? { source: 'pending' } : measured;
                     const mesh = measureStepPhase(timings, 'tessellationMs', () => kernel.meshShape(placedShape ?? part.shapeHandle, {
                         linearDeflection: rootDeflections?.get(part.rootLabel) ?? (Number(message.parameters?.linearDeflectionAbsolute) || 1),
                         angularDeflection: Number(message.parameters?.angularDeflection) || 0.8
@@ -1035,13 +1064,15 @@ async function parseLargeStepFile(message, requestId, preparedStep = null) {
                         && kernel.getShapeType?.(part.shapeHandle) === 'compound'
                         && ['face', 'edge', 'vertex'].every(type =>
                             kernel.subShapeHashes?.(part.shapeHandle, type, 2147483647)?.length === 0)) {
+                        if (measurementShape != null) kernel.release(measurementShape);
                         emptyPartCount++;
                         continue;
                     }
                     if (!mesh?.positions?.length || !mesh?.indices?.length || (relative && !getCompleteLargeMeshFaceRanges(mesh))) {
                         throw new Error('STEP part contains no triangulated mesh: ' + part.partName);
                     }
-                    const coloredPart = resolveXcafFaceColors(kernel, document, mesh, part, placedShape ?? part.shapeHandle);
+                    const coloredPart = measureStepPhase(timings, 'colorsMs',
+                        () => resolveXcafFaceColors(kernel, document, mesh, part, placedShape ?? part.shapeHandle));
                     meshCount += measureStepPhase(timings, 'packingMs', () => {
                         if (!part.mergedAtomic) return postLargeMeshChunks(mesh, message, requestId, coloredPart);
                         const entries = atomicEntries.get(part.partId) || [];
@@ -1054,13 +1085,25 @@ async function parseLargeStepFile(message, requestId, preparedStep = null) {
                         atomicRemaining.delete(part.partId);
                         return postAtomicMergedStep(entries, coloredPart, requestId);
                     });
+                    if (streamPreview) deferred.push({ partId: part.partId, shape: measurementShape, measured });
                 } finally {
                     if (placedShape != null) kernel.release(placedShape);
                     kernel.release(part.shapeHandle);
                 }
             }
             if (!meshCount) throw new Error('The STEP file contains no triangulated mesh.');
+            const measurements = [];
+            if (deferred.length) {
+                if (deferred.some(entry => entry.shape != null))
+                    self.postMessage({ type: 'progress', requestId, phase: 'mass' });
+                for (const { partId, shape, measured } of deferred) {
+                    measurements.push([partId, shape == null ? measured
+                        : measureStepPhase(timings, 'massMs', () => measureStepSolids(kernel, shape))]);
+                    if (shape != null) kernel.release(shape);
+                }
+            }
             self.postMessage({ type: 'done', requestId, engine: message.engine, rootName: message.fileName || 'STEP Assembly',
+                ...(measurements.length ? { measurements } : {}),
                 meshCount, partCount: parts.length - emptyPartCount, emptyPartCount, failedPartCount: 0, segmented: true,
                 ...(message.partition ? { slots: parts.map(part => [
                     part.partId, part.placement, part.partName, part.assemblyPath
@@ -1081,7 +1124,7 @@ async function parseLargeStepFile(message, requestId, preparedStep = null) {
         sourceBuffer = null;
 
         self.postMessage({ type: 'progress', requestId, phase: 'tessellating' });
-        const stepMass = measureStepSolids(kernel, shape);
+        const stepMass = measureStepPhase(timings, 'massMs', () => measureStepSolids(kernel, shape));
         const mesh = measureStepPhase(timings, 'tessellationMs', () => kernel.meshShape(shape, {
             linearDeflection: Number(message.parameters?.linearDeflectionAbsolute) || 1,
             angularDeflection: Number(message.parameters?.angularDeflection) || 0.8

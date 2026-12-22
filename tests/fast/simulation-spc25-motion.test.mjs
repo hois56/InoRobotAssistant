@@ -94,3 +94,16 @@ test('source resolution rejects unrelated, missing and ambiguous program variant
     assert.equal(motionPolicy(null), null);
 });
 
+
+test('SetAcc accepts the full 1..120% range; ordinary joint and Cartesian strokes distinguish 1,10,20%', () => {
+    const folder = 'IR-R7H-90', model = variants[catalog[folder].defaultVariantId], row = robots.find(r => r.folder === folder);
+    const joints = row.jointSpeeds.map((maxSpeed,i)=>({maxSpeed,maxAcceleration:row.jointAccelerations[i],maxDeceleration:row.jointDecelerations[i]}));
+    for (const profile of [
+        opts=>planPlaybackJoint(model, start, target, 100, joints, opts),
+        opts=>planPlaybackLinear(model,100,0,900,row.cartesianMotion,opts,[target.map((x,i)=>x-start[i])])
+    ]) {
+        const at=p=>profile({rapidMove:{ptp:false},acceleration:p,deceleration:p}).duration;
+        const [one,ten,twenty,full,boost]=[1,10,20,100,120].map(at);
+        assert.ok(one>ten && ten>twenty && twenty>full && full>=boost, JSON.stringify({one,ten,twenty,full,boost}));
+    }
+});

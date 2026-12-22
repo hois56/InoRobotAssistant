@@ -7,11 +7,6 @@
 .olp-socket-response input { flex: 1; min-width: 0; }
 .olp-socket-sent { overflow-wrap: anywhere; opacity: .8; }
 
-.program-panel.olp-mode-active .olp-workspace {
-    grid-template-rows: auto minmax(140px, 1fr) auto minmax(35px, 95px) auto;
-    overflow: auto;
-}
-
 /* Per-move times of the last OLP run (simulation clock). */
 .olp-tact-panel { display: grid; gap: .35rem; min-width: 0; padding: .45rem .5rem; border: 1px solid var(--border, #3d4655); border-radius: 6px; background: var(--inset); }
 .olp-tact-header { display: flex; align-items: center; gap: .45rem; min-width: 0; }
