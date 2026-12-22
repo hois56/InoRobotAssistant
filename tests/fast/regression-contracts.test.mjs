@@ -131,6 +131,22 @@ test('주요 화면의 로컬 스크립트와 스타일 경로가 실제 파일�
   }
 });
 
+function zipEntries(zip, href) {
+  const end = zip.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
+  assert.ok(end >= 0, href);
+  const entryCount = zip.readUInt16LE(end + 10);
+  let record = zip.readUInt32LE(end + 16);
+  const entries = new Map();
+  for (let i = 0; i < entryCount; i++) {
+    assert.equal(zip.readUInt32LE(record), 0x02014b50, href);
+    const nameLength = zip.readUInt16LE(record + 28);
+    const name = zip.toString('utf8', record + 46, record + 46 + nameLength);
+    entries.set(name, record);
+    record += 46 + nameLength + zip.readUInt16LE(record + 30) + zip.readUInt16LE(record + 32);
+  }
+  return entries;
+}
+
 test('디버깅 도구 카드는 최신 Windows x64 실행 파일을 ZIP으로 제공한다', () => {
   const directory = path.join(repoRoot, '7_DebuggingTool');
   const html = fs.readFileSync(path.join(directory, 'index.html'), 'utf8');
@@ -145,24 +161,12 @@ test('디버깅 도구 카드는 최신 Windows x64 실행 파일을 ZIP으로 �
     assert.ok(href.endsWith(`_V${version}.zip`), href);
     const file = path.join(directory, href);
     const zip = fs.readFileSync(file);
-    const end = zip.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
-    assert.ok(end >= 0, href);
-    const entryCount = zip.readUInt16LE(end + 10);
-    let record = zip.readUInt32LE(end + 16);
-    const entries = new Map();
-    for (let i = 0; i < entryCount; i++) {
-      assert.equal(zip.readUInt32LE(record), 0x02014b50, href);
-      const nameLength = zip.readUInt16LE(record + 28);
-      const name = zip.toString('utf8', record + 46, record + 46 + nameLength);
-      entries.set(name, record);
-      record += 46 + nameLength + zip.readUInt16LE(record + 30) + zip.readUInt16LE(record + 32);
-    }
+    const entries = zipEntries(zip, href);
     const base = path.basename(file, '.zip');
     const folders = ['', `${base}/`].filter(folder => entries.has(`${folder}${base}.exe`));
     assert.equal(folders.length, 1, `${href}에서 ${base}.exe가 정확히 한 곳에 있어야 합니다.`);
     const [folder] = folders;
     const exeRecord = entries.get(`${folder}${base}.exe`);
-    if (key === 'trace') assert.ok(entries.has(`${folder}IMC100API.dll`), href);
     const local = zip.readUInt32LE(exeRecord + 42);
     assert.equal(zip.readUInt32LE(local), 0x04034b50, href);
     const dataOffset = local + 30 + zip.readUInt16LE(local + 26) + zip.readUInt16LE(local + 28);
@@ -170,6 +174,12 @@ test('디버깅 도구 카드는 최신 Windows x64 실행 파일을 ZIP으로 �
     const method = zip.readUInt16LE(exeRecord + 10);
     assert.ok(method === 0 || method === 8, href);
     const exe = method === 8 ? inflateRawSync(data) : data;
+    if (key === 'trace') {
+      const embedded = zipEntries(exe, href);
+      for (const dll of ['IMC100API.dll', 'MSVCR120.dll', 'WebView2Loader.dll']) {
+        assert.ok(embedded.has(dll) && exe.readUInt32LE(embedded.get(dll) + 24) > 0, href + ' ' + dll);
+      }
+    }
     assert.equal(exe.readUInt16LE(0), 0x5a4d, href);
     const pe = exe.readUInt32LE(0x3c);
     assert.equal(exe.readUInt32LE(pe), 0x4550, href);

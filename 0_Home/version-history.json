@@ -1531,6 +1531,15 @@
             "title": "Debugging Tool",
             "versions": [
               {
+                "title": "Ver 26.12.22",
+                "items": [
+                  "`[개선]` Communication Tester V5.0.1 — HMI에서 PLC 래더의 병렬 분기를 편집하고 복원에 실패한 출력을 주소별로 다시 복원할 수 있습니다.",
+                  "`[개선]` Label Generator V2.0.1 — Excel에서 주소가 겹치는 라벨을 다시 불러와도 누락되지 않으며 추가 라벨은 Extra_Labels 시트에서 편집할 수 있습니다.",
+                  "`[개선]` Trace V2.0.1 — 수집을 재개해도 시간축이 뒤로 가지 않고 측정 중에는 선택한 구간을 유지합니다.",
+                  "`[개선]` Project Compare V3.0.1 — 파일명과 차이 여부로 비교 대상을 좁히고 포인트의 자세와 외부축 차이를 셀별로 확인할 수 있습니다."
+                ]
+              },
+              {
                 "title": "Ver 26.12.21",
                 "items": [
                   "`[개선]` 로그 분석기 V2.2.2에서 날짜별 부팅 시각과 알람·경고를 확인하고 발생 위치와 원문으로 바로 이동할 수 있습니다."
@@ -1540,6 +1549,12 @@
                 "title": "Ver 26.12.20",
                 "items": [
                   "`[개선]` 로그 분석기 V2.2.1에 연쇄 알람 검색과 자동 업데이트를 추가하고 중복 기록과 반복 알람 집계를 바로잡았습니다."
+                ]
+              },
+              {
+                "title": "Ver 26.12.18",
+                "items": [
+                  "`[업데이트]` CAD Lightweight를 `V2.0 → V2.0.1`로 업데이트했습니다. 부품 합치기·영점 변경·일부 숨김 후 STEP 저장 시 용량 증가를 막고, 앱 내 자동 업데이트 알림과 재실행을 추가했습니다."
                 ]
               },
               {
@@ -1738,6 +1753,12 @@
             "title": "communicationTester",
             "versions": [
               {
+                "title": "Ver 5.0.1 (2026.12.22)",
+                "items": [
+                  "`[개선]` HMI에서 PLC 래더의 병렬 분기를 편집하고 복원에 실패한 출력을 주소별로 다시 복원할 수 있습니다."
+                ]
+              },
+              {
                 "title": "Ver 5.0 (2026.11.21)",
                 "items": [
                   "`[개선]` Windows용 Rust 버전으로 전환하고, 로봇 통신·HMI·프레임 모니터 화면을 파란색 계열로 정리했습니다."
@@ -1870,6 +1891,12 @@
             "title": "labelGenerator",
             "versions": [
               {
+                "title": "Ver 2.0.1 (2026.12.22)",
+                "items": [
+                  "`[개선]` Excel에서 주소가 겹치는 라벨을 다시 불러와도 누락되지 않으며 추가 라벨은 Extra_Labels 시트에서 편집할 수 있습니다."
+                ]
+              },
+              {
                 "title": "Ver 2.0 (2026.11.21)",
                 "items": [
                   "`[개선]` Windows용 Rust 버전으로 전환했습니다. Excel과 JSN을 변환하고, 네 가지 라벨 양식에서 저장 전 라벨을 확인·편집할 수 있습니다."
@@ -1924,6 +1951,12 @@
           {
             "title": "trace",
             "versions": [
+              {
+                "title": "Ver 2.0.1 (2026.12.22)",
+                "items": [
+                  "`[개선]` 수집을 재개해도 시간축이 뒤로 가지 않고 측정 중에는 선택한 구간을 유지합니다."
+                ]
+              },
               {
                 "title": "Ver 2.0 (2026.11.21)",
                 "items": [
@@ -1989,6 +2022,12 @@
           {
             "title": "projectCompare",
             "versions": [
+              {
+                "title": "Ver 3.0.1 (2026.12.22)",
+                "items": [
+                  "`[개선]` 파일명과 차이 여부로 비교 대상을 좁히고 포인트의 자세와 외부축 차이를 셀별로 확인할 수 있습니다."
+                ]
+              },
               {
                 "title": "Ver 3.0 (2026.11.21)",
                 "items": [
@@ -2077,6 +2116,15 @@
           {
             "title": "cadLightweight",
             "versions": [
+              {
+                "title": "Ver 2.0.1 (2026.12.18)",
+                "items": [
+                  "`[추가]` 새 정식 버전이 배포되면 앱 창 중앙 모달로 변경 내용을 안내하고, 지금 설치하고 다시 열기(또는 종료 시 자동 설치) 후 업데이트 완료 창을 표시합니다.",
+                  "`[개선]` 조립품 부품 합치기, 영점·좌표계 변경, 일부 부품 숨김, 이름·그룹 변경 후 STEP으로 저장할 때 원본 형상과 반복 인스턴스를 유지해 파일 용량이 커지지 않도록 개선했습니다.",
+                  "`[개선]` 면이 많은 대형 STEP 모델의 첫 화면 열기 속도를 높이고, 삼각형 수와 색상을 유지하면서 GLB 저장 용량을 줄였습니다.",
+                  "`[수정]` 본체 색상이 면 색상을 덮어쓰거나 반복 부품 이름을 바꾼 뒤 STEP 저장에 실패하던 문제를 수정했습니다."
+                ]
+              },
               {
                 "title": "Ver 2.0 (2026.11.21)",
                 "items": [
@@ -3628,6 +3676,15 @@
             "title": "Debugging Tool",
             "versions": [
               {
+                "title": "Ver 26.12.22",
+                "items": [
+                  "`[Improved]` Communication Tester V5.0.1 — Edit parallel PLC ladder branches in the HMI and retry failed output restoration by address.",
+                  "`[Improved]` Label Generator V2.0.1 — Labels with overlapping addresses survive Excel imports. Edit additional labels in Extra_Labels.",
+                  "`[Improved]` Trace V2.0.1 — Time stays chronological after a restart and the selected interval stays visible during measurement.",
+                  "`[Improved]` Project Compare V3.0.1 — Filter by filename or differences and inspect pose and external axis changes by cell."
+                ]
+              },
+              {
                 "title": "Ver 26.12.21",
                 "items": [
                   "`[Improved]` Log Analyzer V2.2.2 shows daily boot times, alarms and warnings with links to event locations and original records."
@@ -3637,6 +3694,12 @@
                 "title": "Ver 26.12.20",
                 "items": [
                   "`[Improved]` Log Analyzer V2.2.1 adds alarm search within chains and automatic updates, removes duplicate records and corrects repeat counts."
+                ]
+              },
+              {
+                "title": "Ver 26.12.18",
+                "items": [
+                  "`[Updated]` Updated CAD Lightweight from `V2.0` to `V2.0.1`, preventing STEP file size growth after merging, origin changes, or hiding parts, and adding in-app auto-update alerts with relaunch."
                 ]
               },
               {
@@ -3835,6 +3898,12 @@
             "title": "communicationTester",
             "versions": [
               {
+                "title": "Ver 5.0.1 (2026.12.22)",
+                "items": [
+                  "`[Improved]` Edit parallel PLC ladder branches in the HMI and retry failed output restoration by address."
+                ]
+              },
+              {
                 "title": "Ver 5.0 (2026.11.21)",
                 "items": [
                   "`[Improved]` Moved to Rust for Windows and applied a blue theme to the robot communication, HMI, and frame monitor views."
@@ -3967,6 +4036,12 @@
             "title": "labelGenerator",
             "versions": [
               {
+                "title": "Ver 2.0.1 (2026.12.22)",
+                "items": [
+                  "`[Improved]` Labels with overlapping addresses survive Excel imports. Edit additional labels in Extra_Labels."
+                ]
+              },
+              {
                 "title": "Ver 2.0 (2026.11.21)",
                 "items": [
                   "`[Improved]` Moved to Rust for Windows. Convert between Excel and JSN and review or edit labels before saving in any of the four layouts."
@@ -4021,6 +4096,12 @@
           {
             "title": "trace",
             "versions": [
+              {
+                "title": "Ver 2.0.1 (2026.12.22)",
+                "items": [
+                  "`[Improved]` Time stays chronological after a restart and the selected interval stays visible during measurement."
+                ]
+              },
               {
                 "title": "Ver 2.0 (2026.11.21)",
                 "items": [
@@ -4086,6 +4167,12 @@
           {
             "title": "projectCompare",
             "versions": [
+              {
+                "title": "Ver 3.0.1 (2026.12.22)",
+                "items": [
+                  "`[Improved]` Filter by filename or differences and inspect pose and external axis changes by cell."
+                ]
+              },
               {
                 "title": "Ver 3.0 (2026.11.21)",
                 "items": [
@@ -4173,6 +4260,15 @@
           {
             "title": "cadLightweight",
             "versions": [
+              {
+                "title": "Ver 2.0.1 (2026.12.18)",
+                "items": [
+                  "`[Added]` Shows release notes in a centered in-app modal when a new stable version is ready, supports install-and-reopen (or install on exit), and displays an update-complete notice.",
+                  "`[Improved]` Preserves original STEP geometry and shared repeated instances when merging assembly parts, changing origin/axes, hiding parts, or renaming/grouping so exported STEP files do not grow in size.",
+                  "`[Improved]` Speeds up initial preview opening for high-face STEP models and reduces GLB file size while keeping triangle counts and colors.",
+                  "`[Fixed]` Fixed body colors overwriting face colors and STEP export failures after renaming repeated components."
+                ]
+              },
               {
                 "title": "Ver 2.0 (2026.11.21)",
                 "items": [
@@ -5724,6 +5820,15 @@
             "title": "Debugging Tool",
             "versions": [
               {
+                "title": "Ver 26.12.22",
+                "items": [
+                  "`[改进]` Communication Tester V5.0.1 — 可在 HMI 中编辑 PLC 梯形图并联分支，并按地址重试恢复失败的输出。",
+                  "`[改进]` Label Generator V2.0.1 — 从 Excel 导入时不再遗漏地址重叠的标签，可在 Extra_Labels 中编辑附加标签。",
+                  "`[改进]` Trace V2.0.1 — 恢复采集后时间轴不再回退，测量时保留所选区间。",
+                  "`[改进]` Project Compare V3.0.1 — 可按文件名或差异筛选，并逐格查看点位姿态和外部轴差异。"
+                ]
+              },
+              {
                 "title": "Ver 26.12.21",
                 "items": [
                   "`[改进]` 日志分析器 V2.2.2 按日期显示启动时间、报警和警告，可直接查看事件位置和原始记录。"
@@ -5733,6 +5838,12 @@
                 "title": "Ver 26.12.20",
                 "items": [
                   "`[改进]` 日志分析器 V2.2.1 新增报警链内搜索和自动更新，修复了重复记录和报警次数统计问题。"
+                ]
+              },
+              {
+                "title": "Ver 26.12.18",
+                "items": [
+                  "`[更新]` 将 CAD Lightweight 从 `V2.0` 更新至 `V2.0.1`，解决了合并零件、更改原点或隐藏零件后 STEP 文件体积增大的问题，并新增应用内自动更新弹窗与重启功能。"
                 ]
               },
               {
@@ -5931,6 +6042,12 @@
             "title": "communicationTester",
             "versions": [
               {
+                "title": "Ver 5.0.1 (2026.12.22)",
+                "items": [
+                  "`[改进]` 可在 HMI 中编辑 PLC 梯形图并联分支，并按地址重试恢复失败的输出。"
+                ]
+              },
+              {
                 "title": "Ver 5.0 (2026.11.21)",
                 "items": [
                   "`[改进]` 切换到 Windows Rust 版本，并为机器人通信、HMI 和帧监视界面应用了蓝色主题。"
@@ -6063,6 +6180,12 @@
             "title": "labelGenerator",
             "versions": [
               {
+                "title": "Ver 2.0.1 (2026.12.22)",
+                "items": [
+                  "`[改进]` 从 Excel 导入时不再遗漏地址重叠的标签，可在 Extra_Labels 中编辑附加标签。"
+                ]
+              },
+              {
                 "title": "Ver 2.0 (2026.11.21)",
                 "items": [
                   "`[改进]` 切换到 Windows Rust 版本。支持 Excel 和 JSN 互转，并可在保存前检查和编辑四种格式的标签。"
@@ -6117,6 +6240,12 @@
           {
             "title": "trace",
             "versions": [
+              {
+                "title": "Ver 2.0.1 (2026.12.22)",
+                "items": [
+                  "`[改进]` 恢复采集后时间轴不再回退，测量时保留所选区间。"
+                ]
+              },
               {
                 "title": "Ver 2.0 (2026.11.21)",
                 "items": [
@@ -6182,6 +6311,12 @@
           {
             "title": "projectCompare",
             "versions": [
+              {
+                "title": "Ver 3.0.1 (2026.12.22)",
+                "items": [
+                  "`[改进]` 可按文件名或差异筛选，并逐格查看点位姿态和外部轴差异。"
+                ]
+              },
               {
                 "title": "Ver 3.0 (2026.11.21)",
                 "items": [
@@ -6269,6 +6404,15 @@
           {
             "title": "cadLightweight",
             "versions": [
+              {
+                "title": "Ver 2.0.1 (2026.12.18)",
+                "items": [
+                  "`[新增]` 发现新正式版时在窗口中央弹窗显示更新内容，支持立即安装并重新打开（或退出时自动安装）以及更新完成提示。",
+                  "`[改进]` 在合并装配体零件、更改原点与坐标系、隐藏部分零件或重命名/分组后导出 STEP 时，保留原始几何与重复实例共享，避免文件体积增大。",
+                  "`[改进]` 提升了多面大型 STEP 模型的首屏打开速度，并在保持三角形数量与颜色的同时减小了 GLB 文件体积。",
+                  "`[修复]` 修复了本体颜色覆盖面颜色以及重命名重复零件后 STEP 保存失败的问题。"
+                ]
+              },
               {
                 "title": "Ver 2.0 (2026.11.21)",
                 "items": [
@@ -7820,6 +7964,15 @@
             "title": "Debugging Tool",
             "versions": [
               {
+                "title": "Ver 26.12.22",
+                "items": [
+                  "`[Cải tiến]` Communication Tester V5.0.1 — Chỉnh sửa nhánh song song của sơ đồ thang PLC trên HMI và thử khôi phục lại đầu ra theo địa chỉ.",
+                  "`[Cải tiến]` Label Generator V2.0.1 — Nhãn trùng địa chỉ được giữ khi nhập Excel. Có thể sửa nhãn bổ sung trong Extra_Labels.",
+                  "`[Cải tiến]` Trace V2.0.1 — Thời gian không lùi khi tiếp tục thu thập và khoảng đã chọn được giữ khi đo.",
+                  "`[Cải tiến]` Project Compare V3.0.1 — Lọc theo tên tệp hoặc khác biệt và xem thay đổi tư thế điểm và trục ngoài theo từng ô."
+                ]
+              },
+              {
                 "title": "Ver 26.12.21",
                 "items": [
                   "`[Cải tiến]` Log Analyzer V2.2.2 hiển thị giờ khởi động, báo động và cảnh báo theo ngày, kèm liên kết đến vị trí xảy ra và bản ghi gốc."
@@ -7829,6 +7982,12 @@
                 "title": "Ver 26.12.20",
                 "items": [
                   "`[Cải tiến]` Log Analyzer V2.2.1 hỗ trợ tìm trong chuỗi cảnh báo và tự động cập nhật, loại bỏ bản ghi trùng và sửa số lần cảnh báo lặp lại."
+                ]
+              },
+              {
+                "title": "Ver 26.12.18",
+                "items": [
+                  "`[Cập nhật]` Đã cập nhật CAD Lightweight từ `V2.0` lên `V2.0.1`, ngăn tăng dung lượng STEP khi gộp chi tiết, đổi gốc tọa độ hoặc ẩn chi tiết, đồng thời thêm thông báo tự động cập nhật và khởi động lại."
                 ]
               },
               {
@@ -8027,6 +8186,12 @@
             "title": "communicationTester",
             "versions": [
               {
+                "title": "Ver 5.0.1 (2026.12.22)",
+                "items": [
+                  "`[Cải tiến]` Chỉnh sửa nhánh song song của sơ đồ thang PLC trên HMI và thử khôi phục lại đầu ra theo địa chỉ."
+                ]
+              },
+              {
                 "title": "Ver 5.0 (2026.11.21)",
                 "items": [
                   "`[Cải tiến]` Chuyển sang phiên bản Rust cho Windows và áp dụng giao diện xanh dương cho các màn hình truyền thông robot, HMI và giám sát khung dữ liệu."
@@ -8159,6 +8324,12 @@
             "title": "labelGenerator",
             "versions": [
               {
+                "title": "Ver 2.0.1 (2026.12.22)",
+                "items": [
+                  "`[Cải tiến]` Nhãn trùng địa chỉ được giữ khi nhập Excel. Có thể sửa nhãn bổ sung trong Extra_Labels."
+                ]
+              },
+              {
                 "title": "Ver 2.0 (2026.11.21)",
                 "items": [
                   "`[Cải tiến]` Chuyển sang phiên bản Rust cho Windows. Có thể chuyển đổi giữa Excel và JSN, đồng thời xem và sửa nhãn trước khi lưu theo một trong bốn mẫu."
@@ -8213,6 +8384,12 @@
           {
             "title": "trace",
             "versions": [
+              {
+                "title": "Ver 2.0.1 (2026.12.22)",
+                "items": [
+                  "`[Cải tiến]` Thời gian không lùi khi tiếp tục thu thập và khoảng đã chọn được giữ khi đo."
+                ]
+              },
               {
                 "title": "Ver 2.0 (2026.11.21)",
                 "items": [
@@ -8278,6 +8455,12 @@
           {
             "title": "projectCompare",
             "versions": [
+              {
+                "title": "Ver 3.0.1 (2026.12.22)",
+                "items": [
+                  "`[Cải tiến]` Lọc theo tên tệp hoặc khác biệt và xem thay đổi tư thế điểm và trục ngoài theo từng ô."
+                ]
+              },
               {
                 "title": "Ver 3.0 (2026.11.21)",
                 "items": [
@@ -8365,6 +8548,15 @@
           {
             "title": "cadLightweight",
             "versions": [
+              {
+                "title": "Ver 2.0.1 (2026.12.18)",
+                "items": [
+                  "`[Thêm]` Hiển thị nội dung thay đổi trong hộp thoại giữa cửa sổ khi có bản chính thức mới, hỗ trợ cài đặt và mở lại ngay (hoặc tự cài khi thoát) cùng thông báo hoàn tất cập nhật.",
+                  "`[Cải thiện]` Giữ nguyên hình học STEP gốc và chia sẻ các bản sao lặp lại khi gộp chi tiết, đổi gốc tọa độ, ẩn chi tiết hoặc đổi tên/nhóm để dung lượng STEP không bị phình to.",
+                  "`[Cải thiện]` Tăng tốc mở xem trước ban đầu cho mô hình STEP nhiều mặt và giảm dung lượng GLB mà vẫn giữ nguyên số tam giác và màu sắc.",
+                  "`[Sửa lỗi]` Khắc phục lỗi màu khối ghi đè màu mặt và lỗi lưu STEP sau khi đổi tên chi tiết lặp lại."
+                ]
+              },
               {
                 "title": "Ver 2.0 (2026.11.21)",
                 "items": [
@@ -9916,6 +10108,15 @@
             "title": "Debugging Tool",
             "versions": [
               {
+                "title": "Ver 26.12.22",
+                "items": [
+                  "`[İyileştirme]` Communication Tester V5.0.1 — HMI üzerinden PLC merdiven şemasındaki paralel dalları düzenleyebilir ve geri yüklenemeyen çıkışları adres bazında yeniden deneyebilirsiniz.",
+                  "`[İyileştirme]` Label Generator V2.0.1 — Excel aktarımında adresleri çakışan etiketler korunur. Ek etiketler Extra_Labels sayfasında düzenlenebilir.",
+                  "`[İyileştirme]` Trace V2.0.1 — Veri toplama sürdürülünce zaman geri gitmez ve ölçüm sırasında seçilen aralık korunur.",
+                  "`[İyileştirme]` Project Compare V3.0.1 — Dosya adına veya farklara göre filtreleyip nokta duruşu ve harici eksen farklarını hücre bazında görebilirsiniz."
+                ]
+              },
+              {
                 "title": "Ver 26.12.21",
                 "items": [
                   "`[İyileştirme]` Log Analyzer V2.2.2, açılış saatlerini, alarmları ve uyarıları tarihe göre gösterir. Olay konumlarına ve özgün kayıtlara doğrudan ulaşabilirsiniz."
@@ -9925,6 +10126,12 @@
                 "title": "Ver 26.12.20",
                 "items": [
                   "`[İyileştirildi]` Log Analyzer V2.2.1, alarm zincirlerinde arama ve otomatik güncelleme sunar. Yinelenen kayıtlar ve alarm sayıları düzeltildi."
+                ]
+              },
+              {
+                "title": "Ver 26.12.18",
+                "items": [
+                  "`[Güncellendi]` CAD Lightweight `V2.0` sürümünden `V2.0.1` sürümüne güncellendi; parça birleştirme, orijin değiştirme veya gizleme sonrası STEP boyut artışı önlendi ve uygulama içi otomatik güncelleme bildirimi eklendi."
                 ]
               },
               {
@@ -10123,6 +10330,12 @@
             "title": "communicationTester",
             "versions": [
               {
+                "title": "Ver 5.0.1 (2026.12.22)",
+                "items": [
+                  "`[İyileştirme]` HMI üzerinden PLC merdiven şemasındaki paralel dalları düzenleyebilir ve geri yüklenemeyen çıkışları adres bazında yeniden deneyebilirsiniz."
+                ]
+              },
+              {
                 "title": "Ver 5.0 (2026.11.21)",
                 "items": [
                   "`[İyileştirildi]` Windows için Rust sürümüne geçildi. Robot iletişimi, HMI ve çerçeve izleme ekranlarına mavi tema uygulandı."
@@ -10255,6 +10468,12 @@
             "title": "labelGenerator",
             "versions": [
               {
+                "title": "Ver 2.0.1 (2026.12.22)",
+                "items": [
+                  "`[İyileştirme]` Excel aktarımında adresleri çakışan etiketler korunur. Ek etiketler Extra_Labels sayfasında düzenlenebilir."
+                ]
+              },
+              {
                 "title": "Ver 2.0 (2026.11.21)",
                 "items": [
                   "`[İyileştirildi]` Windows için Rust sürümüne geçildi. Excel ile JSN arasında dönüştürme yapılabilir ve dört şablondaki etiketler kaydetmeden önce incelenip düzenlenebilir."
@@ -10309,6 +10528,12 @@
           {
             "title": "trace",
             "versions": [
+              {
+                "title": "Ver 2.0.1 (2026.12.22)",
+                "items": [
+                  "`[İyileştirme]` Veri toplama sürdürülünce zaman geri gitmez ve ölçüm sırasında seçilen aralık korunur."
+                ]
+              },
               {
                 "title": "Ver 2.0 (2026.11.21)",
                 "items": [
@@ -10374,6 +10599,12 @@
           {
             "title": "projectCompare",
             "versions": [
+              {
+                "title": "Ver 3.0.1 (2026.12.22)",
+                "items": [
+                  "`[İyileştirme]` Dosya adına veya farklara göre filtreleyip nokta duruşu ve harici eksen farklarını hücre bazında görebilirsiniz."
+                ]
+              },
               {
                 "title": "Ver 3.0 (2026.11.21)",
                 "items": [
@@ -10461,6 +10692,15 @@
           {
             "title": "cadLightweight",
             "versions": [
+              {
+                "title": "Ver 2.0.1 (2026.12.18)",
+                "items": [
+                  "`[Eklendi]` Yeni kararlı sürüm hazır olduğunda değişiklik notlarını pencere ortasında gösterir, hemen kurup yeniden açmayı (veya çıkışta otomatik kurulumu) ve güncelleme tamamlandı bildirimini destekler.",
+                  "`[İyileştirildi]` Montaj parçalarını birleştirme, orijin/eksen değiştirme, parça gizleme veya yeniden adlandırma/gruplama sonrasında özgün STEP geometrisini ve yinelenen örnekleri koruyarak dosya boyutunun büyümesini önler.",
+                  "`[İyileştirildi]` Çok yüzeyli büyük STEP modellerinin ilk açılışını hızlandırır ve üçgen sayısı ile renkleri koruyarak GLB boyutunu küçültür.",
+                  "`[Düzeltildi]` Gövde renginin yüzey rengini ezmesi ve yinelenen parçalar yeniden adlandırıldıktan sonra STEP kaydının başarısız olması düzeltildi."
+                ]
+              },
               {
                 "title": "Ver 2.0 (2026.11.21)",
                 "items": [
@@ -12012,6 +12252,15 @@
             "title": "Debugging Tool",
             "versions": [
               {
+                "title": "Ver 26.12.22",
+                "items": [
+                  "`[Улучшено]` Communication Tester V5.0.1 — В HMI можно редактировать параллельные ветви лестничной схемы ПЛК и повторять восстановление выходов по адресу.",
+                  "`[Улучшено]` Label Generator V2.0.1 — При импорте Excel сохраняются метки с пересекающимися адресами. Дополнительные метки можно редактировать в Extra_Labels.",
+                  "`[Улучшено]` Trace V2.0.1 — При возобновлении сбора время не идёт назад, а при измерении сохраняется выбранный интервал.",
+                  "`[Улучшено]` Project Compare V3.0.1 — Можно отбирать файлы по имени или различиям и видеть изменения ориентации точек и внешних осей по ячейкам."
+                ]
+              },
+              {
                 "title": "Ver 26.12.21",
                 "items": [
                   "`[Улучшено]` В Log Analyzer V2.2.2 время запуска, аварии и предупреждения сгруппированы по датам. Из события можно перейти к месту возникновения и исходной записи."
@@ -12021,6 +12270,12 @@
                 "title": "Ver 26.12.20",
                 "items": [
                   "`[Улучшено]` В Log Analyzer V2.2.1 добавлены поиск по цепочкам аварий и автоматическое обновление. Устранены дубликаты и исправлен подсчёт повторов."
+                ]
+              },
+              {
+                "title": "Ver 26.12.18",
+                "items": [
+                  "`[Обновлено]` CAD Lightweight обновлён с `V2.0` до `V2.0.1`: устранено увеличение размера STEP при объединении деталей, смене начала координат и скрытии деталей, добавлены уведомления об автообновлении с перезапуском."
                 ]
               },
               {
@@ -12219,6 +12474,12 @@
             "title": "communicationTester",
             "versions": [
               {
+                "title": "Ver 5.0.1 (2026.12.22)",
+                "items": [
+                  "`[Улучшено]` В HMI можно редактировать параллельные ветви лестничной схемы ПЛК и повторять восстановление выходов по адресу."
+                ]
+              },
+              {
                 "title": "Ver 5.0 (2026.11.21)",
                 "items": [
                   "`[Улучшено]` Выпущена версия для Windows на Rust. Экраны связи с роботом, HMI и монитора кадров оформлены в синей цветовой гамме."
@@ -12351,6 +12612,12 @@
             "title": "labelGenerator",
             "versions": [
               {
+                "title": "Ver 2.0.1 (2026.12.22)",
+                "items": [
+                  "`[Улучшено]` При импорте Excel сохраняются метки с пересекающимися адресами. Дополнительные метки можно редактировать в Extra_Labels."
+                ]
+              },
+              {
                 "title": "Ver 2.0 (2026.11.21)",
                 "items": [
                   "`[Улучшено]` Выпущена версия для Windows на Rust. Поддерживается преобразование Excel и JSN, а метки можно просматривать и редактировать перед сохранением в любом из четырёх шаблонов."
@@ -12405,6 +12672,12 @@
           {
             "title": "trace",
             "versions": [
+              {
+                "title": "Ver 2.0.1 (2026.12.22)",
+                "items": [
+                  "`[Улучшено]` При возобновлении сбора время не идёт назад, а при измерении сохраняется выбранный интервал."
+                ]
+              },
               {
                 "title": "Ver 2.0 (2026.11.21)",
                 "items": [
@@ -12470,6 +12743,12 @@
           {
             "title": "projectCompare",
             "versions": [
+              {
+                "title": "Ver 3.0.1 (2026.12.22)",
+                "items": [
+                  "`[Улучшено]` Можно отбирать файлы по имени или различиям и видеть изменения ориентации точек и внешних осей по ячейкам."
+                ]
+              },
               {
                 "title": "Ver 3.0 (2026.11.21)",
                 "items": [
@@ -12557,6 +12836,15 @@
           {
             "title": "cadLightweight",
             "versions": [
+              {
+                "title": "Ver 2.0.1 (2026.12.18)",
+                "items": [
+                  "`[Добавлено]` При выходе новой стабильной версии показывает список изменений в окне по центру, поддерживает установку с перезапуском (или установку при выходе) и уведомление о завершении обновления.",
+                  "`[Улучшено]` Сохраняет исходную геометрию STEP и общие повторяющиеся экземпляры при объединении деталей, смене начала координат, скрытии деталей и переименовании/группировке, предотвращая рост размера файла.",
+                  "`[Улучшено]` Ускорено первичное открытие крупных STEP-моделей с большим числом граней и уменьшен размер GLB при сохранении числа треугольников и цветов.",
+                  "`[Исправлено]` Исправлено перекрытие цвета граней цветом тела и ошибки экспорта STEP после переименования повторяющихся компонентов."
+                ]
+              },
               {
                 "title": "Ver 2.0 (2026.11.21)",
                 "items": [

@@ -86,9 +86,9 @@ for (const fallback of [false, true]) {
         await expect(body).toBeVisible();
         await expect(body).toContainText('Ver 3.1');
         await expect(body).toContainText('Ver 4.0 (2026.11.04)');
-        await expect(body).toContainText('Ver 5.0 (2026.11.21)');
-        await expect(page.locator('[data-debug-history="communicationTester"]')).toHaveAttribute('data-current-version', 'V5.0');
-        await expect(page.locator('a[href="CommunicationTester/InoRobot_Comm_Test_V5.0.zip"]')).toHaveCount(1);
+        await expect(body).toContainText('Ver 5.0.1 (2026.12.22)');
+        await expect(page.locator('[data-debug-history="communicationTester"]')).toHaveAttribute('data-current-version', 'V5.0.1');
+        await expect(page.locator('a[href="CommunicationTester/InoRobot_Comm_Test_V5.0.1.zip"]')).toHaveCount(1);
         await expectGroupedHistory(body);
     });
 }
