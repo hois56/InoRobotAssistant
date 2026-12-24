@@ -1,15 +1,15 @@
 [
   {
     "productId": "InoRobotLab",
-    "version": "시뮬레이션 버전 (SPC25K16)",
+    "version": "시뮬레이션 버전 (SPC25K17)",
     "isLocked": false,
     "downloads": [
       {
         "label": "Download Portable",
         "type": "portable",
-        "path": "InoRobotLab/Simulation/InoRobotLab_TP_SPC25K16_MultiVC.zip",
+        "path": "InoRobotLab/Simulation/InoRobotLab_TP_SPC25K17_MultiVC.zip",
         "assetId": null,
-        "url": "https://github.com/hois56/InoRobotAssistant/releases/download/inorobotlab-simulation-k16-20261216/InoRobotLab_TP_SPC25K16_MultiVC.zip"
+        "url": "https://github.com/hois56/InoRobotAssistant/releases/download/inorobotlab-simulation-k17-20261223/InoRobotLab_TP_SPC25K17_MultiVC.zip"
       }
     ]
   },

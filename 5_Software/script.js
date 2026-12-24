@@ -10,11 +10,11 @@ const softwareGroups = [
         icon: "monitor",
         versions: [
             {
-                tagName: "시뮬레이션 버전 (SPC25K16)",
+                tagName: "시뮬레이션 버전 (SPC25K17)",
                 description: "가상 컨트롤러 시뮬레이션용 InoRobotLab·펜던트 통합 포터블 버전",
-                date: "2026-12-16",
+                date: "2026-12-23",
                 downloads: [
-                    { label: "Download Portable", type: "portable", size: "563MB", path: "InoRobotLab/Simulation/InoRobotLab_TP_SPC25K16_MultiVC.zip", url: "https://github.com/hois56/InoRobotAssistant/releases/download/inorobotlab-simulation-k16-20261216/InoRobotLab_TP_SPC25K16_MultiVC.zip" }
+                    { label: "Download Portable", type: "portable", size: "590MB", path: "InoRobotLab/Simulation/InoRobotLab_TP_SPC25K17_MultiVC.zip", url: "https://github.com/hois56/InoRobotAssistant/releases/download/inorobotlab-simulation-k17-20261223/InoRobotLab_TP_SPC25K17_MultiVC.zip" }
                 ]
             },
             {
