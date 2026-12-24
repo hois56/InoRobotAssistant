@@ -22,7 +22,7 @@ test('S25 normal is default; capacity rated and max are different',()=>{
   const src=ask('S25 가반하중?'); assert.deepEqual(pages('S25 가반하중?'),[24]);
   assert.match(src[0].body,/rated load 10 kg; maximum load 25 kg/);
   assert.doesNotMatch(src[0].body,/Z36C|IR-S35-/u);
-  assert.match(decodeURIComponent(src[0].url),/6_Document\/Hardware_manual\/SCARA\/IR-S25&S35-INT Series User Guide - Manipulator.pdf#page=24$/u);
+  assert.match(decodeURIComponent(src[0].url),/6_Document\/Hardware_manual\/SCARA\/EN\/IR-S25&S35-INT Series User Guide - Manipulator.pdf#page=24$/u);
 });
 test('S25/S35 clean strokes are not interchangeable',()=>{
   assert.match(body('S25 클린형 스트로크'),/360 mm/);

@@ -1,5 +1,5 @@
-import { FPS, recordingSize, selectFormat, encodeVideo } from './recording-video.mjs?v=20261215-record-1';
-import { indexRecording, copyClips, recordingDecoder } from './recording-webm.mjs?v=20261215-record-1';
+import { FPS, recordingSize, selectFormat, encodeVideo } from './recording-video.mjs?v=20261223b1';
+import { indexRecording, copyClips, recordingDecoder } from './recording-webm.mjs?v=20261223b1';
 import { RecordingCuts, timecode } from './recording-cuts.mjs?v=20261120-5';
 import { createRecordingTimeline } from './recording-timeline.mjs?v=20261120-5';
 import { uiText, uiFormat } from './ui-language.mjs';
@@ -52,7 +52,7 @@ function frameTime(video, index) {
 async function openFrameReader(source, signal, recording) {
     let decoder, video;
     if (recording && globalThis.VideoDecoder) {
-        try { decoder = recordingDecoder(recording, signal); }
+        try { decoder = recordingDecoder(recording, signal, source.colorSpace); }
         catch { /* The native media element may still support the file. */ }
     }
     if (!decoder) video = await openVideo(source.url, signal);
@@ -117,8 +117,9 @@ async function exportEdit(source, cuts, progress, signal) {
     }
     const reader = source.createReader ? source.createReader(height) : await openFrameReader(source, signal, recording);
     try {
-        const limit = file ? file.size * 8 * FPS / cuts.sourceLength * 0.9 : Infinity;
-        const config = await selectFormat(width, height, limit);
+        // A long still image can make the source average bitrate arbitrarily low.
+        // Give re-encoded frames the same quality budget as the first export.
+        const config = await selectFormat(width, height);
         let context, previousElapsed;
         return await encodeVideo({ width, height, config, count, progress, signal,
             async draw(frame, acceptsVideoFrame) {
@@ -384,7 +385,17 @@ export function createRecordingEditor(dialog, download) {
             const video = await openVideo(url, job.signal);
             if (job.signal.aborted) { releaseVideo(video); job.signal.throwIfAborted(); }
             const old = file;
-            file = { video, url, blob, name, height: video.videoHeight, frames: Math.max(1, Math.round(video.duration * FPS)) };
+            let colorSpace;
+            if (globalThis.VideoFrame) {
+                // Use the same color interpretation as the native preview, including
+                // browser defaults for older recordings with incomplete metadata.
+                try {
+                    const sample = new VideoFrame(video);
+                    try { colorSpace = sample.colorSpace.toJSON(); }
+                    finally { sample.close(); }
+                } catch { /* Fall back to the container metadata. */ }
+            }
+            file = { video, url, blob, name, colorSpace, height: video.videoHeight, frames: Math.max(1, Math.round(video.duration * FPS)) };
             select(file);
             if (old) { releaseVideo(old.video); URL.revokeObjectURL(old.url); }
             controls.status.textContent = '';

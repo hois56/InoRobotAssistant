@@ -334,7 +334,7 @@ export class SceneRecording {
         this.serial++;
     }
 
-    sample(scene, camera, time, models = [], discontinuous = false, highQuality = false) {
+    sample(scene, camera, time, models = [], discontinuous = false, highQuality = false, capture = false) {
         this.previousTime = this.time;
         this.hold(time);
         if (this.lastHighQuality !== highQuality) {
@@ -343,6 +343,20 @@ export class SceneRecording {
         }
         this.discontinuous = discontinuous;
         const sceneCopy = this.visit(scene, null);
+        if (this.sourceScene !== scene || this.lastBackground !== scene.background || this.lastCapture !== capture) {
+            // A background change is a cut. Seeking backwards must restore the
+            // prior backdrop, exposure and studio rendering mode together.
+            const background = this.sourceScene === scene ? scene.background?.clone() ?? null : sceneCopy.background;
+            const exposureScale = capture ? scene.background?.userData?.exposureScale ?? 1 : 1;
+            if (background?.isTexture) this.resources.push(background);
+            this.lastBackground = scene.background;
+            this.lastCapture = capture;
+            this.event(() => {
+                sceneCopy.background = background;
+                this.capture = capture;
+                this.exposureScale = exposureScale;
+            });
+        }
         if (this.sourceScene !== scene) {
             this.sourceScene = scene;
             this.event(() => { this.scene = sceneCopy; });
@@ -394,7 +408,7 @@ export class SceneRecording {
         this.nodes.clear();
         this.materials.clear();
         this.geometries.clear();
-        this.sourceScene = this.sourceCamera = this.getBeltAnimation = null;
+        this.sourceScene = this.sourceCamera = this.getBeltAnimation = this.lastBackground = null;
     }
 
     play(time) {

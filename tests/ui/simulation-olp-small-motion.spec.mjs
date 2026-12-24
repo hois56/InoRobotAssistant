@@ -99,6 +99,28 @@ test('MOVL holds its pose on pause and resumes without consuming paused time', a
     expect(errors).toEqual([]);
 });
 
+test('a pause and resume between two display frames do not advance the MOVL clock', async ({page}) => {
+    const errors = await openRobot(page, 'IR-S7-60Z20');
+    await startLinearMotion(page);
+    const held = await page.evaluate(() => {
+        const playback = window.__motionPause.linearPlayback;
+        // Model a slow paint without blocking the browser or delaying the test.
+        // No motion callback observes runtime.paused during this interval.
+        const now = performance.now.bind(performance);
+        playback.runtime.togglePause();
+        performance.now = () => now() + 600;
+        playback.awaitingResume = true;
+        playback.runtime.togglePause();
+        return playback.elapsed;
+    });
+    await expect.poll(async () => (await readLinearMotion(page)).firstResumedElapsed).toBeDefined();
+    const resumed = await readLinearMotion(page);
+    expect(resumed.firstResumedElapsed - held).toBeLessThan(0.25);
+    await expect.poll(async () => (await readLinearMotion(page)).status, { timeout: 15_000 }).toBe('finished');
+    expect((await readLinearMotion(page)).endpointError).toBeLessThan(0.02);
+    expect(errors).toEqual([]);
+});
+
 test('MOVL completes when the rendering document is hidden and animation frames stop', async ({page}) => {
     const errors = await openRobot(page, 'IR-S7-60Z20');
     await startLinearMotion(page);

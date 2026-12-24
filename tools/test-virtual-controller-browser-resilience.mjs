@@ -40,11 +40,11 @@ const messageHandlerSource = sourceBetween(
 );
 const socketSource = sourceBetween(
     'function openVirtualControllerSocket(',
-    '\nfunction endVirtualControllerSessionForSourceExit('
+    '\nfunction handleVirtualControllerBridgeExit('
 );
 const disconnectSource = sourceBetween(
     'function closeVirtualControllerSocket(',
-    '\nfunction isVirtualControllerSourceLive('
+    '\nfunction applyVirtualControllerIo('
 );
 
 {
@@ -55,7 +55,7 @@ const disconnectSource = sourceBetween(
         bridgeHealthCheckSequence: 0,
         bridgeToken: 'original-token',
         core: {
-            getVirtualControllerSource: () => ({ healthUrl: 'http://bridge.test/api/health' })
+            VIRTUAL_CONTROLLER_BRIDGE_HEALTH_URL: 'http://bridge.test/api/health'
         }
     };
     const context = vm.createContext({
@@ -104,6 +104,9 @@ const disconnectSource = sourceBetween(
         performance: { now: () => 1_000 },
         setVirtualControllerStatus: (...args) => { statuses.push(args); },
         getVirtualControllerTargetRobot: () => null,
+        clearVirtualControllerIo: () => {},
+        standardInputClient: { message: () => false },
+        conveyorTrackingApp: { message: () => false },
         uiText: (value) => value,
         console: { warn: (...args) => { warnings.push(args); } }
     });
@@ -136,7 +139,7 @@ const disconnectSource = sourceBetween(
         bridgeHealthFailureCount: 0,
         bridgeToken: 'current-token',
         core: {
-            getVirtualControllerSource: () => ({ healthUrl: 'http://bridge.test/api/health' })
+            VIRTUAL_CONTROLLER_BRIDGE_HEALTH_URL: 'http://bridge.test/api/health'
         }
     };
     const context = vm.createContext({
@@ -180,8 +183,7 @@ const disconnectSource = sourceBetween(
             controller.bridgeHealthTimer = null;
             controller.bridgeHealthMonitorGeneration += 1;
         },
-        getVirtualControllerSourceConfig: () => ({ id: 'bridge' }),
-        endVirtualControllerSessionForSourceExit: () => {
+        handleVirtualControllerBridgeExit: () => {
             sourceExitCount += 1;
         },
         setVirtualControllerStatus: () => {},
@@ -233,8 +235,7 @@ const disconnectSource = sourceBetween(
             controller.bridgeHealthTimer = null;
             controller.bridgeHealthMonitorGeneration += 1;
         },
-        getVirtualControllerSourceConfig: () => ({ id: 'bridge' }),
-        endVirtualControllerSessionForSourceExit: () => {
+        handleVirtualControllerBridgeExit: () => {
             sourceExitCount += 1;
         },
         setVirtualControllerStatus: () => {},
@@ -294,7 +295,7 @@ const disconnectSource = sourceBetween(
         reconnectTimer: null,
         socket: null,
         socketGeneration: 0,
-        core: { VIRTUAL_CONTROLLER_HOST: '127.0.0.1', VIRTUAL_CONTROLLER_TARGET_PORT: 2222 },
+        core: { VIRTUAL_CONTROLLER_HOST: '127.0.0.1', VIRTUAL_CONTROLLER_TARGET_PORT: 2222, VIRTUAL_CONTROLLER_BRIDGE_URL: 'ws://bridge.test/ws' },
         bridgeToken: 'pairing-token',
         bridgeRunning: true,
         ipAddress: '127.0.0.1',
@@ -309,9 +310,8 @@ const disconnectSource = sourceBetween(
         state: { virtualController: controller },
         WebSocket: FakeWebSocket,
         getVirtualControllerTargetRobot: () => null,
-        getVirtualControllerSourceConfig: () => ({ id: 'bridge', socketUrl: 'ws://bridge.test/ws' }),
+        clearVirtualControllerIo: () => {},
         setVirtualControllerStatus: (status) => { statuses.push(status); },
-        getVirtualControllerUnavailableMessage: () => 'unavailable',
         refreshVirtualControllerUi: () => {},
         sendVirtualControllerCommand: () => true,
         handleVirtualControllerMessage: () => {},
@@ -383,9 +383,8 @@ const disconnectSource = sourceBetween(
         state: { virtualController: controller },
         WebSocket: { OPEN: 1 },
         getVirtualControllerTargetRobot: () => null,
-        getVirtualControllerSourceConfig: () => ({ stopCommand: 'stopStream' }),
-        resetControllerGripInference: () => {},
-        removeVirtualControllerSession: () => {},
+        clearVirtualControllerIo: () => {},
+        restoreControllerToolFrame: () => {},
         clearVirtualControllerStreamWatchdog: () => { watchdogClearCount += 1; },
         setVirtualControllerStatus: (status) => { statuses.push(status); },
         refreshViewPresetsUi: () => {},

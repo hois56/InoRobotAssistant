@@ -373,8 +373,8 @@ expectedToolFolders.forEach(folder => {
     assert(!fs.existsSync(path.join(root, oldPath)), 'Obsolete root path still exists: ' + oldPath + '.');
 });
 assert(!fs.existsSync(path.join(root, 'index.html')), 'The generated Korean index must live under Language/ko.');
-const simulationTraceArchive = path.join(root, '2_3DSimulation', 'trace-compat', 'InoRobotTrace_V1.5.zip');
-assert(fs.existsSync(simulationTraceArchive) && fs.statSync(simulationTraceArchive).size > 0, 'The simulation Trace archive is missing.');
+const simulationBridge = path.join(root, '2_3DSimulation', 'bridge', 'InoRobotVirtualControllerBridge.zip');
+assert(fs.existsSync(simulationBridge) && fs.statSync(simulationBridge).size > 0, 'The simulation Bridge archive is missing.');
 const traceV14Archive = path.join(root, '7_DebuggingTool', 'Trace', 'InoRobotTrace_V1.4.zip');
 assert(!fs.existsSync(traceV14Archive), 'The retired Trace V1.4 download archive is still present.');
 const debuggingHtml = read('7_DebuggingTool/index.html');
@@ -389,8 +389,9 @@ debugCards.forEach(([, key, version, href]) => {
     assert(fs.existsSync(archive) && fs.statSync(archive).size > 0, key + ' download archive is missing.');
 });
 const simulationHtml = read('2_3DSimulation/index.html');
-assert(simulationHtml.includes('./trace-compat/InoRobotTrace_V1.5.zip')
-    && !simulationHtml.includes('InoRobotTrace_V1.4.zip'), '3D Simulation does not link the current Trace archive.');
+assert(simulationHtml.includes('./bridge/InoRobotVirtualControllerBridge.zip')
+    && simulationHtml.includes('data-panel-toggle="trace-panel"')
+    && !simulationHtml.includes('InoRobotTrace_V'), '3D Simulation must use the Bridge download and built-in Trace panel.');
 const documentScript = read('6_Document/script.js');
 assert(documentScript.includes('IR-TS Series User Guide - Mechanical.pdf')
     && !documentScript.includes('IR-TS Series User Guide - Manipulator.pdf'), 'Document catalog contains an invalid IR-TS manual link.');

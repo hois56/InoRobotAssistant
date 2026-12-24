@@ -8,7 +8,7 @@ import { createDefaultInterferenceZone, getInterferenceZoneBounds, pointInsideBo
 const threeSource = readFileSync(new URL('../../3_ToolSelector/vendor/three/three.module.js', import.meta.url), 'utf8');
 const THREE = await import(`data:text/javascript;base64,${Buffer.from(threeSource).toString('base64')}`);
 const source = readFileSync(new URL('../../2_3DSimulation/main.js', import.meta.url), 'utf8');
-const names = ['serializeInterferenceProbe', 'sweptProbeInInterferenceRegion', 'sweptBoxIntersectsBounds',
+const names = ['serializeInterferenceProbe', 'sweptProbeInInterferenceRegion', 'sweptBoxIntersectsBounds', 'rotatingBoxViolatesBounds',
   'probeInInterferenceRegion', 'probeIntersectsBounds', 'probeInsideBounds', 'obbIntersectsBounds', 'boxContainedInBounds'];
 const functions = names.map(name => source.match(new RegExp(`function ${name}\\([^]*?\\n\\}`))?.[0] || '').join('\n');
 const context = vm.createContext({ THREE, getInterferenceZoneBounds, pointInsideBounds,
@@ -78,4 +78,32 @@ test('stationary sweep agrees with current box intersection for different 3D ori
     box.axes.forEach(axis => axis.applyQuaternion(rotation));
     assert.equal(sweep(box, box), context.probeInInterferenceRegion(box, zone()), `orientation ${index}`);
   }
+});
+
+test('rotating a box above the region or inside its allowed volume does not use its bounding sphere', () => {
+  for (const degrees of [0.001, 1, 30, 45, 90, 180]) {
+    const box = probe(0, 0, 150, degrees * Math.PI / 180);
+    const allowed = zone();
+    allowed.insideOutside = 'outside';
+    allowed.geometry.p1 = [-250, -250, 50];
+    allowed.geometry.p2 = [250, 250, 250];
+    assert.equal(sweep(probe(), box), false, 'inside ' + degrees);
+    assert.equal(sweep(probe(), box, allowed), false, 'outside ' + degrees);
+  }
+});
+
+test('rotation can reach a region or leave the allowed volume only between samples', () => {
+  const start = probe(), end = probe(0,0,150,Math.PI/2);
+  const area = zone();
+  area.geometry.p1 = [177, -1, 125];
+  area.geometry.p2 = [179, 1, 175];
+  assert.equal(context.probeInInterferenceRegion(start, area), false);
+  assert.equal(context.probeInInterferenceRegion(end, area), false);
+  assert.equal(sweep(start, end, area), true);
+  area.insideOutside = 'outside';
+  area.geometry.p1 = [-160,-160,75];
+  area.geometry.p2 = [160,160,225];
+  assert.equal(context.probeInInterferenceRegion(start, area), false);
+  assert.equal(context.probeInInterferenceRegion(end, area), false);
+  assert.equal(sweep(start, end, area), true);
 });

@@ -64,7 +64,7 @@ for (const motion of ['MovJ', 'MovL']) {
                         expect(ticks).toBeCloseTo(Math.round(ticks), 8);
                     }
                     const {seconds, wallSeconds} = result.cycles[1];
-                    expect(result.timer).toBeCloseTo(wallSeconds, 6);
+                    expect(result.timer).toBeCloseTo(seconds, 6);
                     const error = Math.abs(seconds / vc - 1);
                     rows.push({motion, name, kg, vc, seconds, wallSeconds, timer: result.timer, error, moves: moves.map(m => m.seconds)});
                     // Browser scheduling is diagnostic. The OLP cycle table is independent of rendering load.

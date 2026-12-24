@@ -13,8 +13,10 @@ export function createCurveTrajectoryApp(api) {
     const sameCurve = (a, b) => a?.model === b?.model && a?.index === b?.index;
     const text = key => api.text(key);
     const field = id => panel.querySelector(`#trajectory-${id}`);
+    let statusText = () => '';
     const status = (message, error = false) => {
-        field('status').textContent = text(message);
+        statusText = typeof message === 'function' ? message : () => text(message);
+        field('status').textContent = statusText();
         field('status').classList.toggle('error', error);
     };
     const clearVisual = () => {
@@ -257,8 +259,9 @@ export function createCurveTrajectoryApp(api) {
             field('preview').classList.remove('hidden');
             draw(points);
             field('apply').disabled = false;
-            field('status').textContent = `P[${records[0].index}] ~ P[${records.at(-1).index}] · ${text('{count}개 포인트').replace('{count}', points.length)} · ${result.length.toFixed(1)} mm`;
-            field('status').classList.remove('error');
+            const range = `P[${records[0].index}] ~ P[${records.at(-1).index}]`;
+            const count = points.length, length = result.length.toFixed(1);
+            status(() => `${range} · ${text('{count}개 포인트').replace('{count}', count)} · ${length} mm`);
             field('preview').scrollIntoView({ block: 'nearest' });
             return preview;
         } catch (error) { preview = null; draw(); status(error.message, true); return null; }
@@ -289,6 +292,12 @@ export function createCurveTrajectoryApp(api) {
         panel.querySelectorAll('[data-trajectory-text]').forEach(node => { node.textContent = text(node.dataset.trajectoryText); });
         field('close').setAttribute('aria-label', text('닫기'));
     }
+    function localize() {
+        if (!panel || panel.classList.contains('hidden')) return;
+        refreshLabels();
+        renderSelection();
+        field('status').textContent = statusText();
+    }
     function refresh() {
         if (!panel || panel.classList.contains('hidden') || busy) return;
         const context = api.context();
@@ -318,7 +327,7 @@ export function createCurveTrajectoryApp(api) {
         field('context').textContent = api.context();
         refreshLabels();
         selected = []; hovered = []; cache.clear(); renderSelection(); invalidate();
-        panel.scrollTop = 0;
+        field('body').scrollTop = 0;
         api.bringToFront();
     }
     function init() {
@@ -326,6 +335,7 @@ export function createCurveTrajectoryApp(api) {
         const label = value => `<span data-trajectory-text="${value}">${text(value)}</span>`;
         const number = (id, name, value, min, max, step = 'any') => `<label>${label(name)}<input id="trajectory-${id}" type="number" value="${value}" min="${min}" max="${max}" step="${step}"></label>`;
         panel.innerHTML = `<div class="auto-path-heading"><strong>${label('자동 궤적 생성')}</strong><button id="trajectory-close" type="button" aria-label="${text('닫기')}">×</button></div>
+            <div id="trajectory-body">
             <p>${label('곡선을 따라 X/Y/Z/A/B/C 위치값을 만듭니다. 생성한 위치는 P.pts에서 확인하고 내보낼 수 있습니다.')}</p>
             <p id="trajectory-context"></p>
             <h3>${label('1. 곡선 선택')}</h3>
@@ -347,6 +357,7 @@ export function createCurveTrajectoryApp(api) {
                 <p>${label('앞 10개 위치를 표시합니다. 전체 위치는 P.pts에 추가한 뒤 확인할 수 있습니다.')}</p></section>
             <p>${label('위치 데이터만 저장합니다. 이동은 P.pts의 위치로 이동에서 별도로 실행합니다.')}</p>
             <p id="trajectory-status" class="auto-path-status" role="status" aria-live="polite"></p>
+            </div>
             <div class="auto-path-actions"><button id="trajectory-generate" type="button" class="primary">${label('위치 미리보기')}</button><button id="trajectory-apply" type="button" disabled>${label('P.pts에 추가')}</button></div>`;
         field('close').addEventListener('click', close);
         field('clear').addEventListener('click', () => { selected = []; renderSelection(); invalidate(); });
@@ -356,5 +367,5 @@ export function createCurveTrajectoryApp(api) {
         document.addEventListener('inorobot:languagechange', refreshLabels);
         bindCanvas(api.canvas(), api.camera);
     }
-    return { open, close, refresh, generate, apply, bindCanvas, isPicking, get busy() { return busy; } };
+    return { open, close, refresh, localize, generate, apply, bindCanvas, isPicking, get busy() { return busy; } };
 }

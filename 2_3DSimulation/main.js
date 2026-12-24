@@ -16,7 +16,7 @@ import {
 
 import * as THREE from 'three';
 import { configureJogHandles } from './jog-handles.mjs?v=20261213-axis-focus-1';
-import { createCurveTrajectoryApp } from './curve-trajectory-app.mjs?v=20261123-live-settings';
+import { createCurveTrajectoryApp } from './curve-trajectory-app.mjs?v=20261223b1';
 import { curveSegmentKeys, orderConnectedCurves, planarFaceTriangleRanges } from './curve-trajectory-selection.mjs?v=20261117-selection-1';
 import {OlpSocketService} from './olp-socket-service.mjs?v=20261107-vision-1';
 import {evaluateOlpHomeStatus} from './olp-home-status.mjs?v=20261102-generator-2';
@@ -28,7 +28,7 @@ import { motionPolicy, projectMotionSource, planAdaptiveJoint, planPlaybackJoint
 import { createPositionPointsUi, nextPositionPointMetadata } from './position-points-ui.mjs?v=20261123-live-settings';
 import { normalizeToolLoad, buildToolParamFile, buildWobjParamFile, combineToolLoads } from './tool-data-core.mjs?v=20261102-dat-export-1';
 import { VIEW_PRESET_COUNT } from './view-preset-core.mjs';
-import { createViewRecording } from './view-recording.mjs?v=20261216-quality-1';
+import { createViewRecording } from './view-recording.mjs?v=20261223b1';
 import { disposeContactAO, holdStandardBatches } from './contact-ambient-occlusion.mjs?v=20261216-quality-1';
 import { createBackdrop, renderStandard, renderStudio, suspendStudio, disposeStudio, prepareStepSurfaces } from './studio-rendering.mjs?v=20261220-ports-1';
 import { shareStepGeometry, stepOutlinePositions } from './step-geometry.mjs?v=20261216-large-2';
@@ -124,6 +124,9 @@ import {
 } from './motion-program-core.mjs?v=20261218-setacc-1';
 import {
     INTERFERENCE_ZONE_COUNT,
+    INTERFERENCE_SIGNAL_COUNT,
+    normalizeInterferenceReference,
+    createDefaultInterferenceZone,
     INTERFERENCE_COORDINATE_MIN,
     INTERFERENCE_COORDINATE_MAX,
     INTERFERENCE_SAFETY_DISTANCE_MAX,
@@ -133,7 +136,7 @@ import {
     pointInsideBounds,
     segmentIntersectsInterferenceRegion,
     validateInterferenceZone
-} from './interference-zone-core.mjs';
+} from './interference-zone-core.mjs?v=20261223b1';
 import {
     WOBJ_WORLD_INDEX,
     WOBJ_MAX_INDEX,
@@ -164,10 +167,10 @@ import {
     refreshOlpProjectDerivedData,
     updateOlpFileText
 } from './olp-project-core.mjs?v=20261102-generator-2';
-import { createEquipmentApp } from './equipment-app.mjs?v=20261217-rotary-copy-1';
+import { createEquipmentApp } from './equipment-app.mjs?v=20261223b1';
 import { createVisionApp } from './vision-app.mjs?v=20261126-native-vision&labCamera=20261126-readiness';
 import { EQUIPMENT_TYPES, EQUIPMENT_IO_TYPES, EQUIPMENT_LABELS, normalizeEquipmentDefinition, equipmentMotionGroups, equipmentReferences, equipmentCommandOptions } from './equipment-core.mjs?v=20261217-rotary-copy-1';
-import { equipmentObjectRef } from './equipment-scene.mjs?v=20261217-rotary-copy-1';
+import { equipmentObjectRef } from './equipment-scene.mjs?v=20261223b1';
 import { normalizeModelGroupTree, walkModelGroups, modelGroupPath, modelGroupAtPath, dissolveModelGroup, moveModelsToGroup } from './model-group-tree-core.mjs';
 import { conveyorSensorLayout } from './conveyor-sensor-preview.mjs?v=20261123-sensor-light';
 import { conveyorElapsedSeconds } from './conveyor-core.mjs?v=20261117-run-1';
@@ -237,7 +240,7 @@ import {
     formatOlpTactCsv,
     olpTactMovesForCycle,
     normalizeAddress as normalizeOlpAddress
-} from './olp-project-runtime.mjs?v=20261218-setacc-source-1';
+} from './olp-project-runtime.mjs?v=20261223b1';
 import {
     COLLABORATION_STATE_INTERVAL_MS,
     MAX_COLLABORATION_MESSAGE_BYTES,
@@ -266,18 +269,8 @@ import {
     normalizeIoFunctionMapping,
     normalizeIoFunctionMappings
 } from './io-function-mapping-core.mjs?v=20261107-object-home-1';
-import {
-    TRACE_INTERVALS,
-    TRACE_MAX_POINTS,
-    TRACE_CHANNELS,
-    createTraceChannelKey,
-    getTraceChannel,
-    isTraceChannelAvailable,
-    normalizedTraceInterval,
-    parseTraceCsv,
-    serializeTraceCsv,
-    splitTraceChannelKey
-} from './trace-core.mjs';
+import { TRACE_CHANNELS, TRACE_IO_COUNT, addTraceMotionSignals } from './trace-core.mjs?v=20261223b2';
+import { createTracePanel } from './trace-panel.mjs?v=20261223b2';
 
 const THREE_ADDON_LOADER_IMPORTS = Object.freeze({
     fbx: 'three/addons/loaders/FBXLoader.js',
@@ -340,6 +333,12 @@ function isNumericInputValue(value) {
         || value === '.'
         || value === '-.'
         || /^-?(?:\d+\.?\d*|\.\d+)$/.test(value);
+}
+
+function readNumericInputValue(input) {
+    // While focused the numeric editor uses type="text" for caret selection.
+    if (input.type === 'number') return input.valueAsNumber;
+    return input.value && isNumericInputValue(input.value) ? Number(input.value) : NaN;
 }
 
 function getNumericInputCandidateValue(input, insertedText) {
@@ -689,52 +688,7 @@ const state = {
         stale: false,
         statusMessage: 'P1 선택'
     },
-    trace: {
-        running: false,
-        paused: false,
-        intervalMs: 4,
-        points: [],
-        clockSec: 0,
-        lastSampleAt: 0,
-        lastRenderAt: 0,
-        robotCache: new Map(),
-        previousValues: new Map(),
-        captureStartAt: 0,
-        lastRobotSignature: '',
-        lastSelectorRenderAt: 0,
-        importedChannelKeys: new Set(),
-        selectedRobotIds: new Set(),
-        selectedChannelKeys: new Set(),
-        selectionInitialized: false,
-        selectedChannelKey: null,
-        expandedGroups: new Set([
-            'Speed', 'Joint Speed', 'Joint Position', 'Current Position', 'Error',
-            'Line Monitor', 'System', 'Tool Number', 'B Var', 'R Var', 'D Var', 'DI', 'DO', 'OLP', 'Controller'
-        ]),
-        channelOffsets: new Map(),
-        navMode: 'pan',
-        showDots: false,
-        independentScale: false,
-        independentValueZoom: 1,
-        independentValueZoomCenter: 0.5,
-        drag: { active: false, startX: 0, startY: 0, currentX: 0, currentY: 0 },
-        move: { active: false, startY: 0, startOffset: 0 },
-        cursorDrag: null,
-        cursorTime: null,
-        cursorTimeB: null,
-        hoverTime: null,
-        measuring: false,
-        showLog: false,
-        logs: [],
-        chart: {
-            tMin: 0,
-            tMax: 5,
-            vMin: -10,
-            vMax: 10,
-            auto: true,
-            zoomed: false
-        }
-    },
+    trace: null,
     placement: {
         active: false,
         model: null,
@@ -862,8 +816,8 @@ const state = {
         draft: null
     },
     simulationIo: {
-        inputs: Array.from({ length: 16 }, () => false),
-        outputs: Array.from({ length: 16 }, () => false)
+        inputs: Array(INTERFERENCE_SIGNAL_COUNT).fill(false),
+        outputs: Array(INTERFERENCE_SIGNAL_COUNT).fill(false)
     },
     ioSimulator: {
         direction: IO_SIMULATOR_DIRECTIONS.INPUT,
@@ -1178,6 +1132,15 @@ const MODEL_UNIT_SCALE_FIX = {
     'IR-R25-178S-INT_3D.fbx': 25.4
 };
 
+function controllerFbxUnitScale(file, object) {
+    // The supplied Highpower FBXs are in inches. Their matching STEP assemblies
+    // measure 139 x 360 x 409.045 mm. Leave re-exported metric files alone.
+    if (!/^IRCB501-(?:6-axis|SCARA)-Highpower\.fbx$/i.test(file)) return 1;
+    const sizes = new THREE.Box3().setFromObject(object).getSize(new THREE.Vector3())
+        .toArray().sort((a, b) => a - b);
+    return [139, 360, 409.045].every((mm, i) => Math.abs(sizes[i] * 25.4 - mm) < 0.1) ? 25.4 : 1;
+}
+
 const el = {
     modelSelect:     document.getElementById('model-select'),
     btnResetSimulation: document.getElementById('btn-reset-simulation'),
@@ -1271,44 +1234,6 @@ const el = {
     modelBrowserPanel: document.getElementById('model-browser-panel'),
     measurementPanel: document.getElementById('measurement-panel'),
     tracePanel: document.getElementById('trace-panel'),
-    traceRobotList: document.getElementById('trace-robot-list'),
-    traceChannelList: document.getElementById('trace-channel-list'),
-    traceCanvas: document.getElementById('trace-canvas'),
-    traceStatus: document.getElementById('trace-status'),
-    tracePointCount: document.getElementById('trace-point-count'),
-    traceInterval: document.getElementById('trace-interval'),
-    traceStart: document.getElementById('trace-start'),
-    traceStop: document.getElementById('trace-stop'),
-    traceReset: document.getElementById('trace-reset'),
-    traceSave: document.getElementById('trace-save'),
-    traceLoad: document.getElementById('trace-load'),
-    traceFileInput: document.getElementById('trace-file-input'),
-    traceMeasure: document.getElementById('trace-measure'),
-    traceAutoScale: document.getElementById('trace-auto-scale'),
-    traceStatusBadge: document.getElementById('trace-status-badge'),
-    traceModeMove: document.getElementById('trace-mode-move'),
-    traceModePan: document.getElementById('trace-mode-pan'),
-    traceModeZoom: document.getElementById('trace-mode-zoom'),
-    traceModeScale: document.getElementById('trace-mode-scale'),
-    traceModeMeasure: document.getElementById('trace-mode-measure'),
-    traceToggleDots: document.getElementById('trace-toggle-dots'),
-    traceToggleLog: document.getElementById('trace-toggle-log'),
-    traceResetChannels: document.getElementById('trace-reset-channels'),
-    traceChannelCount: document.getElementById('trace-channel-count'),
-    traceFooterInterval: document.getElementById('trace-footer-interval'),
-    traceFooterChannelCount: document.getElementById('trace-footer-channel-count'),
-    traceFooterSource: document.getElementById('trace-footer-source'),
-    traceToggleChannels: document.getElementById('trace-toggle-channels'),
-    traceChartContainer: document.getElementById('trace-chart-container'),
-    traceChartEmpty: document.getElementById('trace-chart-empty'),
-    traceMeasurePanel: document.getElementById('trace-measure-panel'),
-    traceCloseMeasure: document.getElementById('trace-close-measure'),
-    traceDeltaTime: document.getElementById('trace-delta-time'),
-    traceMeasureBody: document.getElementById('trace-measure-body'),
-    traceCursorReadout: document.getElementById('trace-cursor-readout'),
-    traceLogPanel: document.getElementById('trace-log-panel'),
-    traceLogBody: document.getElementById('trace-log-body'),
-    traceClearLog: document.getElementById('trace-clear-log'),
     shapePanel: document.getElementById('shape-panel'),
     btnShapePanel: document.querySelector('[data-panel-toggle="shape-panel"]'),
     shapeType: document.getElementById('shape-type'),
@@ -1799,7 +1724,6 @@ const el = {
     viewWindowGrid: document.getElementById('view-window-grid'),
     virtualControllerConnections: document.getElementById('virtual-controller-connections'),
     btnVirtualControllerAdd: document.getElementById('virtual-controller-add'),
-    virtualControllerSource: document.getElementById('virtual-controller-source'),
     virtualControllerKind: document.getElementById('virtual-controller-kind'),
     virtualControllerIp: document.getElementById('virtual-controller-ip'),
     virtualControllerRobot: document.getElementById('virtual-controller-robot'),
@@ -1889,8 +1813,15 @@ const SIMULATION_TOOLTIP_DELAY_MS = 200;
 const TCP_PROFILE_COUNT = 16;
 const WOBJ_AXES_LOCAL_SIZE = 110;
 const WOBJ_AXES_SCREEN_PIXELS = 75;
-const TRACE_SOURCE_LIVENESS_TIMEOUT_MS = 2500;
 const VIRTUAL_CONTROLLER_STREAM_STALL_MS = 750;
+const VIRTUAL_CONTROLLER_STATUS_LABELS = Object.freeze({
+    disconnected: '연결 안 됨',
+    connecting: '연결 중',
+    connected: '연결됨',
+    streaming: '위치 동기화 중',
+    reconnecting: '재연결 중',
+    error: '가상 컨트롤러 연결 실패'
+});
 const VIRTUAL_CONTROLLER_STREAM_WATCHDOG_MS = 250;
 const VIRTUAL_CONTROLLER_BRIDGE_HEALTH_FAILURE_LIMIT = 3;
 const SUPPORTED_IMPORT_EXTENSIONS = new Set(['stl', 'fbx', 'obj', 'glb', 'gltf', 'stp', 'step', 'dxf', 'sldprt', 'sldasm']);
@@ -2067,32 +1998,33 @@ function endMonitoringCoordinateInputs(pointKey) {
 function ensureEndMonitoringUi() {
     if (!el.interferenceZoneMonitoringObject && el.interferenceZoneTargetRobot) {
         const field = document.createElement('label');
-        field.innerHTML = `<span>${uiText('감지 대상')}</span><select id="interference-zone-monitoring-object"></select>`;
+        field.innerHTML = `<span>감지 대상</span><select id="interference-zone-monitoring-object"></select>`;
         el.interferenceZoneTargetRobot.closest('label')?.insertAdjacentElement('afterend', field);
         el.interferenceZoneMonitoringObject = field.querySelector('select');
     }
     if (el.endMonitoringDialog) return;
 
+    // apply() below must see stable source strings so a language switch can retranslate the open form.
     const diagonal = `
         <div id="end-monitoring-cuboid-diagonal" class="end-monitoring-cuboid-method">
             <div class="interference-point-block">
-                <div class="interference-point-heading"><strong>${uiText('Point 1 (mm)')}</strong><button type="button" data-end-monitoring-get-point="p1">${uiText('Get point')}</button></div>
+                <div class="interference-point-heading"><strong>Point 1 (mm)</strong><button type="button" data-end-monitoring-get-point="p1">Get point</button></div>
                 <div class="interference-coordinate-grid">${endMonitoringCoordinateInputs('p1')}</div>
-                <div class="interference-point-heading"><strong>${uiText('Point 2 (mm)')}</strong><button type="button" data-end-monitoring-get-point="p2">${uiText('Get point')}</button></div>
+                <div class="interference-point-heading"><strong>Point 2 (mm)</strong><button type="button" data-end-monitoring-get-point="p2">Get point</button></div>
                 <div class="interference-coordinate-grid">${endMonitoringCoordinateInputs('p2')}</div>
             </div>
         </div>`;
     const datum = `
         <div id="end-monitoring-cuboid-datum" class="end-monitoring-cuboid-method hidden">
             <div class="interference-point-block">
-                <div class="interference-point-heading"><strong>${uiText('Datum point (mm)')}</strong><button type="button" data-end-monitoring-get-point="datum">${uiText('Get datum point')}</button></div>
+                <div class="interference-point-heading"><strong>Datum point (mm)</strong><button type="button" data-end-monitoring-get-point="datum">Get datum point</button></div>
                 <div class="interference-coordinate-grid">${endMonitoringCoordinateInputs('datum')}</div>
-                <div class="interference-point-heading"><strong>${uiText('Offset (mm)')}</strong></div>
+                <div class="interference-point-heading"><strong>Offset (mm)</strong></div>
                 <div class="interference-coordinate-grid">${endMonitoringCoordinateInputs('offset')}</div>
             </div>
         </div>`;
     const fourPoints = Array.from({ length: 4 }, (_, index) => `
-        <div><strong>P${index + 1}</strong><button type="button" data-end-monitoring-get-point="point${index}">${uiText('Get')}</button>
+        <div><strong>P${index + 1}</strong><button type="button" data-end-monitoring-get-point="point${index}">Get</button>
             <div class="interference-coordinate-grid">${endMonitoringCoordinateInputs(`point${index}`)}</div>
         </div>`).join('');
     const dialog = document.createElement('dialog');
@@ -2102,46 +2034,46 @@ function ensureEndMonitoringUi() {
     dialog.innerHTML = `
         <form method="dialog">
             <div class="interference-zone-dialog-header">
-                <div><span>${uiText('END MONITORING OBJECT')}</span><h2 id="end-monitoring-dialog-title">${uiText('TCP 감지 범위 설정')}</h2></div>
-                <button id="end-monitoring-close" type="button" aria-label="${uiText('닫기')}"><i class="fa-solid fa-xmark"></i></button>
+                <div><span>END MONITORING OBJECT</span><h2 id="end-monitoring-dialog-title">TCP 감지 범위 설정</h2></div>
+                <button id="end-monitoring-close" type="button" aria-label="닫기"><i class="fa-solid fa-xmark"></i></button>
             </div>
             <section class="interference-zone-step">
                 <div class="interference-zone-field-grid">
-                    <label class="wide"><span>${uiText('Remarks')}</span><input id="end-monitoring-remarks" type="text" maxlength="120" autocomplete="off"></label>
-                    <label class="wide"><span>${uiText('감지 타입')}</span><select id="end-monitoring-type"><option value="mtcp">MTCP</option><option value="sphere">${uiText('Sphere')}</option><option value="cuboid">${uiText('Cuboid bounding box')}</option></select></label>
+                    <label class="wide"><span>Remarks</span><input id="end-monitoring-remarks" type="text" maxlength="120" autocomplete="off"></label>
+                    <label class="wide"><span>감지 타입</span><select id="end-monitoring-type"><option value="mtcp">MTCP</option><option value="sphere">Sphere</option><option value="cuboid">Cuboid bounding box</option></select></label>
                 </div>
                 <div id="end-monitoring-mtcp-fields" class="end-monitoring-type-fields">
-                    <p class="interference-zone-note">${uiText('선택한 TCP 중 하나라도 간섭영역 조건에 도달하면 감지합니다.')}</p>
+                    <p class="interference-zone-note">선택한 TCP 중 하나라도 간섭영역 조건에 도달하면 감지합니다.</p>
                     <div class="end-monitoring-tcp-grid">
                         <label><input type="checkbox" data-end-monitoring-mtcp="tool0"> Tool0</label>
-                        <label><input type="checkbox" data-end-monitoring-mtcp="tcp0"> ${uiText('TCP 1')}</label>
-                        <label><input type="checkbox" data-end-monitoring-mtcp="tcp1"> ${uiText('TCP 2')}</label>
-                        <label><input type="checkbox" data-end-monitoring-mtcp="tcp2"> ${uiText('TCP 3')}</label>
+                        <label><input type="checkbox" data-end-monitoring-mtcp="tcp0"> TCP 1</label>
+                        <label><input type="checkbox" data-end-monitoring-mtcp="tcp1"> TCP 2</label>
+                        <label><input type="checkbox" data-end-monitoring-mtcp="tcp2"> TCP 3</label>
                     </div>
                 </div>
                 <div id="end-monitoring-sphere-fields" class="end-monitoring-type-fields hidden">
                     <div class="interference-zone-field-grid">
-                        <label><span>${uiText('Center Z')}</span><input id="end-monitoring-sphere-center-z" type="number" min="-10000" max="10000" step="0.001"><small>mm</small></label>
-                        <label><span>${uiText('Radius R')}</span><input id="end-monitoring-sphere-radius" type="number" min="0" max="10000" step="0.001"><small>mm</small></label>
+                        <label><span>Center Z</span><input id="end-monitoring-sphere-center-z" type="number" min="-10000" max="10000" step="0.001"><small>mm</small></label>
+                        <label><span>Radius R</span><input id="end-monitoring-sphere-radius" type="number" min="0" max="10000" step="0.001"><small>mm</small></label>
                     </div>
-                    <p class="interference-zone-note">${uiText('구 중심은 Tool0의 로컬 Z 방향으로 오프셋됩니다.')}</p>
+                    <p class="interference-zone-note">구 중심은 Tool0의 로컬 Z 방향으로 오프셋됩니다.</p>
                 </div>
                 <div id="end-monitoring-cuboid-fields" class="end-monitoring-type-fields hidden">
-                    <label class="interference-zone-method"><span>${uiText('Type')}</span><select id="end-monitoring-cuboid-method"><option value="diagonal">${uiText('Diagonal point')}</option><option value="datumOffset">${uiText('Datum point + offset')}</option><option value="fourPointsHeight">${uiText('Four points + height')}</option></select></label>
+                    <label class="interference-zone-method"><span>Type</span><select id="end-monitoring-cuboid-method"><option value="diagonal">Diagonal point</option><option value="datumOffset">Datum point + offset</option><option value="fourPointsHeight">Four points + height</option></select></label>
                     ${diagonal}
                     ${datum}
                     <div id="end-monitoring-cuboid-four-point" class="end-monitoring-cuboid-method hidden"><div class="interference-point-block">
-                        <div class="interference-point-heading"><strong>${uiText('Bottom points (mm)')}</strong><span>${uiText('Tool0 기준')}</span></div>
+                        <div class="interference-point-heading"><strong>Bottom points (mm)</strong><span>Tool0 기준</span></div>
                         <div class="end-monitoring-four-point-grid">${fourPoints}</div>
-                        <label class="end-monitoring-height"><span>${uiText('Height (Tool0 Z)')}</span><input data-end-monitoring-height type="number" min="0.001" max="10000" step="0.001"><small>mm</small></label>
+                        <label class="end-monitoring-height"><span>Height (Tool0 Z)</span><input data-end-monitoring-height type="number" min="0.001" max="10000" step="0.001"><small>mm</small></label>
                     </div></div>
                 </div>
-                <p id="end-monitoring-validation" class="interference-zone-validation" role="alert"></p>
             </section>
-            <div class="interference-zone-dialog-actions"><button id="end-monitoring-done" type="button" class="primary">${uiText('Done')}</button></div>
+            <p id="end-monitoring-validation" class="interference-zone-validation" role="alert"></p>
+            <div class="interference-zone-dialog-actions"><button id="end-monitoring-done" type="button" class="primary">Done</button></div>
         </form>`;
     document.body.append(dialog);
-    window.InoRobotI18n?.apply(dialog);
+    window.InoRobotI18n?.refresh?.(dialog);
     Object.assign(el, {
         endMonitoringDialog: dialog,
         endMonitoringDialogTitle: dialog.querySelector('#end-monitoring-dialog-title'),
@@ -2339,6 +2271,12 @@ function setupSimulationTooltips() {
     });
 }
 
+function syncPopupLocale(popup) {
+    const root = popup.document.documentElement;
+    root.lang = document.documentElement.lang || 'ko';
+    root.dataset.locale = document.documentElement.dataset.locale || root.lang;
+}
+
 function setupPopupSimulationTooltips(popup) {
     const popupDocument = popup?.document;
     if (!popupDocument?.body || popupDocument.body.dataset.simulationTooltipBound === 'true') return;
@@ -2474,6 +2412,10 @@ function setupUI() {
     state.virtualController.ipAddress = controllerSettings.ipAddresses[controllerSettings.controllerKind];
     state.virtualController.ipAddresses = { ...controllerSettings.ipAddresses };
     ensureEndMonitoringUi();
+    // The generated form originally placed all warnings inside the geometry step.
+    // Keep validation visible when the basic step rejects input as well.
+    el.interferenceZoneDialog?.querySelector('.interference-zone-dialog-actions')
+        ?.before(el.interferenceZoneValidation);
     loadViewConfiguration();
     if (!IS_MANUAL_GUIDE_EMBED && window.matchMedia('(max-width: 768px)').matches) {
         for (const panel of [el.modelBrowserPanel, el.jogPanel]) {
@@ -2752,12 +2694,18 @@ function resolveRobotModelChoice(action) {
     void loadModelFromServer(pending.modelDefinition, { append: true });
 }
 
-function openRobotModelChoiceDialog(modelDefinition) {
+function refreshRobotModelChoiceDialog() {
+    if (el.robotModelChoiceTitle) el.robotModelChoiceTitle.textContent = uiText('로봇 모델 선택');
+    if (el.robotModelChoiceSelectedLabel) el.robotModelChoiceSelectedLabel.textContent = uiText('선택한 로봇');
+    if (el.btnCancelRobotModelChoice) el.btnCancelRobotModelChoice.textContent = uiText('취소');
+    if (el.btnAddRobotModelChoice) el.btnAddRobotModelChoice.textContent = uiText('로봇 추가');
+    if (el.btnReplaceRobotModelChoice) el.btnReplaceRobotModelChoice.textContent = uiText('로봇 변경');
+    if (el.robotModelChoiceDescription && !state.pendingRobotModelChoice) {
+        el.robotModelChoiceDescription.textContent = uiText('로봇 모델을 변경하거나 추가할 수 있습니다. 아래에서 작업을 선택하세요.');
+    }
+    if (!state.pendingRobotModelChoice) return;
+    const { modelDefinition, selectedRobot } = state.pendingRobotModelChoice;
     const robotCount = getArticulatedRobots().length;
-    const previousValue = getCurrentRobotCatalogKey();
-    const selectedRobot = getSelectedRobotModel();
-    state.pendingRobotModelChoice = { modelDefinition, previousValue, selectedRobot };
-
     const selectionNote = selectedRobot
         ? ''
         : ' ' + uiText('선택된 로봇이 없어 로봇 변경을 사용할 수 없습니다. 로봇 추가를 선택하세요.');
@@ -2765,8 +2713,6 @@ function openRobotModelChoiceDialog(modelDefinition) {
     const motionNote = motionLocked
         ? ` ${uiText('모션 실행 중에는 로봇 변경을 선택할 수 없습니다. 로봇 추가만 가능합니다.')}`
         : '';
-    if (el.robotModelChoiceTitle) el.robotModelChoiceTitle.textContent = uiText('로봇 모델 선택');
-    if (el.robotModelChoiceSelectedLabel) el.robotModelChoiceSelectedLabel.textContent = uiText('선택한 로봇');
     if (el.robotModelChoiceName) el.robotModelChoiceName.textContent = modelDefinition.name || '-';
     if (el.robotModelChoiceDescription) {
         el.robotModelChoiceDescription.textContent = uiFormat(
@@ -2774,12 +2720,19 @@ function openRobotModelChoiceDialog(modelDefinition) {
             { count: robotCount, name: modelDefinition.name || '-' }
         ) + selectionNote + motionNote;
     }
-    if (el.btnCancelRobotModelChoice) el.btnCancelRobotModelChoice.textContent = uiText('취소');
-    if (el.btnAddRobotModelChoice) el.btnAddRobotModelChoice.textContent = uiText('로봇 추가');
     if (el.btnReplaceRobotModelChoice) {
-        el.btnReplaceRobotModelChoice.textContent = uiText('로봇 변경');
         el.btnReplaceRobotModelChoice.disabled = motionLocked || !selectedRobot;
     }
+}
+
+function openRobotModelChoiceDialog(modelDefinition) {
+    const robotCount = getArticulatedRobots().length;
+    const previousValue = getCurrentRobotCatalogKey();
+    const selectedRobot = getSelectedRobotModel();
+    state.pendingRobotModelChoice = { modelDefinition, previousValue, selectedRobot };
+
+    refreshRobotModelChoiceDialog();
+    const motionLocked = isRobotMotionActive();
 
     if (typeof el.robotModelChoiceDialog?.showModal === 'function') {
         el.modelSelect.value = '';
@@ -2848,8 +2801,7 @@ async function deleteStepImportCacheDatabase() {
 async function resetSimulation() {
     if (state.resetInProgress) return;
     const workspaceWasReady = state.workspaceRecovery.ready;
-    const olpProjectWasDirty = state.olp.projectDirty
-        || [...(state.olp.projectDirtyByRobot?.values() || [])].some(Boolean);
+    const olpProjectWasDirty = hasUnsavedOlpChanges();
     state.resetInProgress = true;
     closeSimulationResetDialog();
     if (el.btnResetSimulation) el.btnResetSimulation.disabled = true;
@@ -2967,7 +2919,29 @@ function refreshInterferenceZoneDialogRobotOptions() {
 }
 
 function getInterferenceZoneWorkObjectReference(zone, fallbackRobot = null) {
-    return resolveWorkObjectReference(zone?.coordinateReference, fallbackRobot);
+    const reference = zone?.coordinateReference;
+    if (reference?.workObjectIndex === WOBJ_WORLD_INDEX && reference.robotId) {
+        const robot = getWorkObjectRobotById(reference.robotId) || fallbackRobot;
+        if (robot) {
+            const frame = getRobotControllerBaseFrame(robot);
+            return {
+                robot, index: WOBJ_WORLD_INDEX,
+                position: frame.getWorldPosition(new THREE.Vector3()),
+                quaternion: frame.getWorldQuaternion(new THREE.Quaternion())
+            };
+        }
+    }
+    return resolveWorkObjectReference(reference, fallbackRobot);
+}
+
+function getInterferenceBoxReference(zone, robot) {
+    const frame = getInterferenceZoneWorkObjectReference(zone, robot);
+    const axes = zone.geometry.axes;
+    if (axes) {
+        const matrix = new THREE.Matrix4().makeBasis(...axes.map(axis => new THREE.Vector3().fromArray(axis)));
+        frame.quaternion.multiply(new THREE.Quaternion().setFromRotationMatrix(matrix)).normalize();
+    }
+    return frame;
 }
 
 function getInterferenceZoneReferenceFallbackRobot(zone) {
@@ -2987,7 +2961,7 @@ function worldPointToInterferenceZonePoint(zone, point, fallbackRobot = null) {
 
 function transformInterferenceProbeToZoneFrame(probe, zone, fallbackRobot = null) {
     if (!probe?.center?.clone) return probe;
-    const reference = getInterferenceZoneWorkObjectReference(zone, fallbackRobot);
+    const reference = getInterferenceBoxReference(zone, fallbackRobot);
     const inverse = reference.quaternion.clone().invert();
     const transformed = {
         ...probe,
@@ -3005,29 +2979,22 @@ function transformInterferenceProbesToZoneFrame(probes, zone, fallbackRobot = nu
 
 function preserveInterferenceZoneGeometryOnCoordinateChange(draft, previousReference) {
     if (!draft?.geometry || !previousReference) return;
-    const fallbackRobot = getInterferenceZoneReferenceFallbackRobot(draft);
-    const previous = resolveWorkObjectReference(previousReference, fallbackRobot);
-    const next = getInterferenceZoneWorkObjectReference(draft, fallbackRobot);
-    const nextInverse = next.quaternion.clone().invert();
-    const localToWorld = (values) => new THREE.Vector3().fromArray(values)
-        .applyQuaternion(previous.quaternion)
-        .add(previous.position);
-    const worldToLocal = (point) => point.clone()
-        .sub(next.position)
-        .applyQuaternion(nextInverse)
-        .toArray()
-        .map((value) => Number(value.toFixed(3)));
-    ['p1', 'p2', 'datum'].forEach((key) => {
-        if (Array.isArray(draft.geometry[key]) && draft.geometry[key].length === 3) {
-            draft.geometry[key] = worldToLocal(localToWorld(draft.geometry[key]));
-        }
-    });
-    if (Array.isArray(draft.geometry.offset) && draft.geometry.offset.length === 3) {
-        draft.geometry.offset = new THREE.Vector3().fromArray(draft.geometry.offset)
-            .applyQuaternion(previous.quaternion)
-            .applyQuaternion(nextInverse)
-            .toArray()
-            .map((value) => Number(value.toFixed(3)));
+    const fallback = getInterferenceZoneReferenceFallbackRobot(draft);
+    const previous = getInterferenceZoneWorkObjectReference({ coordinateReference: previousReference }, fallback);
+    const next = getInterferenceZoneWorkObjectReference(draft, fallback);
+    const inverse = next.quaternion.clone().invert();
+    const rotation = inverse.clone().multiply(previous.quaternion).normalize();
+    const shift = previous.position.clone().sub(next.position).applyQuaternion(inverse);
+    const { geometry } = draft;
+    const basis = geometry.axes || [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+    const axes = basis.map(axis => new THREE.Vector3().fromArray(axis).applyQuaternion(rotation).toArray());
+    // Two opposite points alone cannot preserve an oriented box in a rotated Wobj.
+    geometry.axes = axes.every(axis => axis.some(v => Math.abs(v) > 1 - 1e-12)) ? null : axes;
+    for (const key of ['p1', 'p2', 'datum', 'offset']) {
+        if (!geometry[key].every(Number.isFinite)) continue;
+        const vector = new THREE.Vector3().fromArray(geometry[key]).applyQuaternion(rotation);
+        if (key !== 'offset') vector.add(shift);
+        geometry[key] = vector.toArray().map(v => Number(v.toFixed(6)));
     }
 }
 
@@ -3068,11 +3035,9 @@ function refreshInterferenceZoneCoordinateOptions() {
         option.disabled = workObject.index > 0 && !workObject.defined;
         return option;
     }));
-    el.interferenceZoneCoordinateWobj.value = String(
-        workObjects[selectedIndex]?.defined || selectedIndex === WOBJ_WORLD_INDEX
-            ? selectedIndex
-            : WOBJ_WORLD_INDEX
-    );
+    // The controller can reference a numbered Wobj before its definition is loaded.
+    // Keep that selection for display and editing, even while the option is disabled.
+    el.interferenceZoneCoordinateWobj.value = String(selectedIndex);
     updateInterferenceZoneCoordinateLabels();
 }
 
@@ -3086,13 +3051,13 @@ function updateInterferenceZoneCoordinateLabels() {
     const label = index === WOBJ_WORLD_INDEX ? 'Wobj 0' : `Wobj[${index}] ${workObject.name}`;
     el.interferenceZonePointTitles.forEach((title) => {
         const key = title.dataset.interferencePointTitle;
-        title.textContent = key === 'datum' ? `Datum point (${label} mm)` : `${key.toUpperCase()} (${label} mm)`;
+        title.textContent = key === 'datum' ? `${uiText('Datum point (mm)')} · ${label}` : `${key.toUpperCase()} (${label} mm)`;
     });
 }
 
 function endMonitoringObjectLabel(object) {
     const type = object.type === 'sphere' ? 'Sphere' : object.type === 'cuboid' ? 'Cuboid' : 'MTCP';
-    return `#${object.id} ${object.remarks || type}`;
+    return `#${object.id} ${object.remarks || uiText(type)}`;
 }
 
 function refreshInterferenceZoneMonitoringObjectOptions() {
@@ -3151,8 +3116,8 @@ function readEndMonitoringDraft() {
         : el.endMonitoringType?.value === 'cuboid' ? 'cuboid' : 'mtcp';
     draft.mtcpToolIds = [...el.endMonitoringDialog.querySelectorAll('[data-end-monitoring-mtcp]:checked')]
         .map((input) => input.dataset.endMonitoringMtcp);
-    draft.sphere.centerZ = Number(el.endMonitoringSphereCenterZ?.value);
-    draft.sphere.radius = Number(el.endMonitoringSphereRadius?.value);
+    draft.sphere.centerZ = readNumericInputValue(el.endMonitoringSphereCenterZ);
+    draft.sphere.radius = readNumericInputValue(el.endMonitoringSphereRadius);
     draft.cuboid.method = el.endMonitoringCuboidMethod?.value === 'datumOffset'
         ? 'datumOffset'
         : el.endMonitoringCuboidMethod?.value === 'fourPointsHeight' ? 'fourPointsHeight' : 'diagonal';
@@ -3160,18 +3125,29 @@ function readEndMonitoringDraft() {
         const key = input.dataset.endMonitoringPoint;
         const axis = Number(input.dataset.axis);
         const pointIndex = /^point(\d)$/.exec(key || '');
-        if (pointIndex) draft.cuboid.points[Number(pointIndex[1])][axis] = Number(input.value);
-        else if (draft.cuboid[key] && Number.isInteger(axis)) draft.cuboid[key][axis] = Number(input.value);
+        if (pointIndex) draft.cuboid.points[Number(pointIndex[1])][axis] = readNumericInputValue(input);
+        else if (draft.cuboid[key] && Number.isInteger(axis)) draft.cuboid[key][axis] = readNumericInputValue(input);
     });
     const height = el.endMonitoringDialog.querySelector('[data-end-monitoring-height]');
-    draft.cuboid.height = Number(height?.value);
+    draft.cuboid.height = readNumericInputValue(height);
     return draft;
+}
+
+function refreshInterferenceEditorTitles() {
+    const zone = state.interferenceEditor.draft;
+    const target = state.endMonitoringEditor.draft;
+    if (zone && el.interferenceZoneDialogTitle) {
+        el.interferenceZoneDialogTitle.textContent = uiFormat('간섭영역 {id} 설정', { id: zone.id });
+    }
+    if (target && el.endMonitoringDialogTitle) {
+        el.endMonitoringDialogTitle.textContent = uiFormat('TCP 감지 범위 {id} 설정', { id: target.id });
+    }
 }
 
 function writeEndMonitoringDraft() {
     const draft = state.endMonitoringEditor.draft;
     if (!draft || !el.endMonitoringDialog) return;
-    if (el.endMonitoringDialogTitle) el.endMonitoringDialogTitle.textContent = uiFormat('TCP 감지 범위 {id} 설정', { id: draft.id });
+    refreshInterferenceEditorTitles();
     if (el.endMonitoringRemarks) el.endMonitoringRemarks.value = draft.remarks;
     if (el.endMonitoringType) el.endMonitoringType.value = draft.type;
     if (el.endMonitoringSphereCenterZ) el.endMonitoringSphereCenterZ.value = String(draft.sphere.centerZ);
@@ -3216,30 +3192,32 @@ function validateEndMonitoringDraft() {
     const draft = readEndMonitoringDraft();
     if (!draft) return { valid: false, errors: ['설정값이 없습니다.'] };
     const result = validateEndMonitoringObject(draft);
-    const allCoordinates = [
-        draft.cuboid.p1, draft.cuboid.p2, draft.cuboid.datum, draft.cuboid.offset,
-        ...draft.cuboid.points
-    ];
-    if (!allCoordinates.every((point) => point.every((value) => Number.isFinite(value)
+    const { cuboid } = draft;
+    const coordinates = cuboid.method === 'diagonal' ? [cuboid.p1, cuboid.p2]
+        : cuboid.method === 'datumOffset' ? [cuboid.datum, cuboid.offset] : cuboid.points;
+    if (draft.type === 'cuboid' && !coordinates.every((point) => point.every((value) => Number.isFinite(value)
         && value >= END_MONITORING_COORDINATE_MIN && value <= END_MONITORING_COORDINATE_MAX))) {
         result.errors.push(uiFormat('좌표는 {min}~{max} mm 범위여야 합니다.', {
             min: END_MONITORING_COORDINATE_MIN,
             max: END_MONITORING_COORDINATE_MAX
         }));
     }
-    if (!Number.isFinite(draft.sphere.centerZ)
+    if (draft.type === 'sphere' && (!Number.isFinite(draft.sphere.centerZ)
         || draft.sphere.centerZ < END_MONITORING_COORDINATE_MIN
-        || draft.sphere.centerZ > END_MONITORING_COORDINATE_MAX) {
+        || draft.sphere.centerZ > END_MONITORING_COORDINATE_MAX)) {
         result.errors.push(uiText('Sphere center Z 범위가 올바르지 않습니다.'));
     }
-    if (!Number.isFinite(draft.sphere.radius) || draft.sphere.radius < 0 || draft.sphere.radius > END_MONITORING_RADIUS_MAX) {
+    if (draft.type === 'sphere' && (!Number.isFinite(draft.sphere.radius)
+        || draft.sphere.radius < 0 || draft.sphere.radius > END_MONITORING_RADIUS_MAX)) {
         result.errors.push(uiFormat('Sphere radius는 0~{max} mm 범위여야 합니다.', { max: END_MONITORING_RADIUS_MAX }));
     }
-    if (!Number.isFinite(draft.cuboid.height) || draft.cuboid.height < 0 || draft.cuboid.height > END_MONITORING_HEIGHT_MAX) {
+    if (draft.type === 'cuboid' && cuboid.method === 'fourPointsHeight'
+        && (!Number.isFinite(cuboid.height) || cuboid.height > END_MONITORING_HEIGHT_MAX)) {
         result.errors.push(uiFormat('Height는 0~{max} mm 범위여야 합니다.', { max: END_MONITORING_HEIGHT_MAX }));
     }
+    result.valid = result.errors.length === 0;
     if (el.endMonitoringValidation) {
-        el.endMonitoringValidation.textContent = result.errors.join(' ');
+        el.endMonitoringValidation.textContent = result.errors.map(uiText).join(' ');
         el.endMonitoringValidation.classList.toggle('visible', result.errors.length > 0);
     }
     return result;
@@ -3283,11 +3261,21 @@ function setEndMonitoringDialogPoint(key) {
     writeEndMonitoringDraft();
 }
 
+function interferenceSignalIndices(field) {
+    const ids = new Set(Array.from({ length: 16 }, (_, index) => index));
+    for (const zone of state.interferenceZones) {
+        if (zone[field] >= 16 && zone[field] < INTERFERENCE_SIGNAL_COUNT) ids.add(zone[field]);
+    }
+    return [...ids].sort((a, b) => a - b);
+}
+
 function renderInterferenceZoneIo() {
     if (el.interferenceInputList) {
         const inputNodes = [...el.interferenceInputList.querySelectorAll('[data-interference-input]')];
-        if (inputNodes.length !== state.simulationIo.inputs.length) {
-            el.interferenceInputList.replaceChildren(...state.simulationIo.inputs.map((value, index) => {
+        const indices = interferenceSignalIndices('inSignal');
+        if (inputNodes.length !== indices.length || inputNodes.some((node, i) => Number(node.dataset.interferenceInput) !== indices[i])) {
+            el.interferenceInputList.replaceChildren(...indices.map(index => {
+                const value = state.simulationIo.inputs[index];
                 const label = document.createElement('label');
                 label.className = 'interference-io-chip';
                 label.innerHTML = `<input type="checkbox" data-interference-input="${index}"><span>IN${index}</span>`;
@@ -3302,8 +3290,10 @@ function renderInterferenceZoneIo() {
     }
     if (el.interferenceOutputList) {
         const outputNodes = [...el.interferenceOutputList.querySelectorAll('[data-interference-output]')];
-        if (outputNodes.length !== state.simulationIo.outputs.length) {
-            el.interferenceOutputList.replaceChildren(...state.simulationIo.outputs.map((value, index) => {
+        const indices = interferenceSignalIndices('outSignal');
+        if (outputNodes.length !== indices.length || outputNodes.some((node, i) => Number(node.dataset.interferenceOutput) !== indices[i])) {
+            el.interferenceOutputList.replaceChildren(...indices.map(index => {
+                const value = state.simulationIo.outputs[index];
                 const label = document.createElement('span');
                 label.dataset.interferenceOutput = String(index);
                 label.dataset.interferenceOutputValue = value ? '1' : '0';
@@ -3355,7 +3345,7 @@ function renderInterferenceZonePanel() {
 }
 
 function canReadInterferenceZoneFromController(controller = state.virtualController) {
-    return controller.source !== 'trace'
+    return controller.source === 'bridge'
         && controller.wanted
         && ['connected', 'streaming'].includes(controller.status)
         && controller.socket?.readyState === WebSocket.OPEN;
@@ -3415,7 +3405,7 @@ function applyInterferenceZoneControllerResult(result, controller = state.virtua
     const before = captureSceneSnapshot();
     const diagonal = Array.isArray(source.diagonal) ? source.diagonal.map(Number) : [];
     const pointL = Array.isArray(source.pointL) ? source.pointL.map(Number) : [];
-    const geometry = { ...current.geometry };
+    const geometry = { ...current.geometry, axes: null };
     if (Number(source.setType) === 1) {
         geometry.method = 'datumOffset';
         if (pointL.length >= 6) {
@@ -3429,8 +3419,29 @@ function applyInterferenceZoneControllerResult(result, controller = state.virtua
             geometry.p2 = diagonal.slice(3, 6);
         }
     }
+    const robot = getVirtualControllerTargetRobot(controller);
+    const robotId = robot?.userData.motionInstanceId;
+    const wobj = Number(source.wobjNum);
+    const coordinateReference = {
+        robotId: robotId || current.coordinateReference.robotId,
+        workObjectIndex: Number.isInteger(wobj) && wobj >= 0 && wobj <= WOBJ_MAX_INDEX
+            ? wobj : current.coordinateReference.workObjectIndex
+    };
+    // The bridge reports zones and tool volumes separately. The zone slot is
+    // independent of the active tool number. Keep manually linked tool slots.
+    const manuallyLinked = Number.isInteger(current.monitoringObjectId)
+        && current.monitoringObjectId !== current.controllerToolId;
+    const toolId = Number.isInteger(source.monitoringObjectId) ? source.monitoringObjectId
+        : robot?.userData.activeTcpProfileIndex ?? 0;
+    const linkControllerTool = !manuallyLinked && robot && Number.isInteger(toolId)
+        && toolId >= 0 && toolId < END_MONITORING_OBJECT_COUNT;
+    const monitoringObjectId = linkControllerTool ? toolId : current.monitoringObjectId;
     state.interferenceZones[zoneId] = normalizeInterferenceZones([{
         ...current,
+        targetRobotId: robotId || current.targetRobotId,
+        coordinateReference,
+        monitoringObjectId,
+        controllerToolId: linkControllerTool ? toolId : undefined,
         inSignal: Number(source.input),
         outSignal: Number(source.output),
         insideOutside: Number(source.scope) === 0 ? 'inside' : 'outside',
@@ -3442,6 +3453,9 @@ function applyInterferenceZoneControllerResult(result, controller = state.virtua
     updateInterferenceZoneVisuals();
     renderInterferenceZonePanel();
     recordHistory('컨트롤러 간섭영역 설정 가져오기', before, captureSceneSnapshot());
+    if (linkControllerTool && canReadInterferenceZoneFromController(controller)) {
+        readInterferenceToolFromController(monitoringObjectId, controller);
+    }
     setStatus('간섭영역 {id} 설정을 컨트롤러에서 가져왔습니다.', '#22c55e', { id: zoneId });
 }
 
@@ -3527,7 +3541,7 @@ function applyInterferenceToolControllerResult(result, controller = state.virtua
     state.endMonitoringObjects[toolId] = normalizeEndMonitoringObjects([{
         ...current,
         type: objectType,
-        mtcpToolIds: END_MONITORING_MTPC_TOOL_IDS.filter((_, index) => Number(isUse[index]) !== 0),
+        mtcpToolIds: END_MONITORING_MTPC_TOOL_IDS.filter((_, index) => isUse[index] === 1),
         sphere: {
             ...current.sphere,
             centerZ: Number(source.zPos),
@@ -3586,10 +3600,8 @@ function readInterferenceZoneDialogDraft() {
     draft.remarks = el.interferenceZoneRemarks?.value || '';
     draft.targetRobotId = el.interferenceZoneTargetRobot?.value || 'all';
     const coordinateIndex = resolveWorkObjectIndex(el.interferenceZoneCoordinateWobj?.value);
-    draft.coordinateReference = normalizeWorkObjectReference({
-        robotId: coordinateIndex === WOBJ_WORLD_INDEX
-            ? null
-            : el.interferenceZoneCoordinateRobot?.value || null,
+    draft.coordinateReference = normalizeInterferenceReference({
+        robotId: el.interferenceZoneCoordinateRobot?.value || null,
         workObjectIndex: coordinateIndex
     });
     draft.monitoringObjectId = el.interferenceZoneMonitoringObject?.value === 'currentTcp'
@@ -3597,14 +3609,14 @@ function readInterferenceZoneDialogDraft() {
         : Number(el.interferenceZoneMonitoringObject?.value);
     draft.insideOutside = el.interferenceZoneInsideOutside?.value === 'outside' ? 'outside' : 'inside';
     draft.triggerAlarmAndStop = el.interferenceZoneTrigger?.value !== 'no';
-    draft.safetyDistance = Number(el.interferenceZoneSafety?.value);
-    draft.inSignal = el.interferenceZoneInEnabled?.checked ? Number(el.interferenceZoneInSignal?.value) : -1;
-    draft.outSignal = el.interferenceZoneOutEnabled?.checked ? Number(el.interferenceZoneOutSignal?.value) : -1;
+    draft.safetyDistance = readNumericInputValue(el.interferenceZoneSafety);
+    draft.inSignal = el.interferenceZoneInEnabled.checked ? readNumericInputValue(el.interferenceZoneInSignal) : -1;
+    draft.outSignal = el.interferenceZoneOutEnabled.checked ? readNumericInputValue(el.interferenceZoneOutSignal) : -1;
     draft.geometry.method = el.interferenceZoneMethod?.value === 'datumOffset' ? 'datumOffset' : 'diagonal';
     el.interferenceZoneDialog?.querySelectorAll('[data-interference-point]').forEach((input) => {
         const key = input.dataset.interferencePoint;
         const axis = Number(input.dataset.axis);
-        if (draft.geometry[key] && Number.isInteger(axis)) draft.geometry[key][axis] = Number(input.value);
+        if (draft.geometry[key] && Number.isInteger(axis)) draft.geometry[key][axis] = readNumericInputValue(input);
     });
     return draft;
 }
@@ -3612,9 +3624,7 @@ function readInterferenceZoneDialogDraft() {
 function writeInterferenceZoneDialogDraft() {
     const draft = state.interferenceEditor.draft;
     if (!draft) return;
-    if (el.interferenceZoneDialogTitle) {
-        el.interferenceZoneDialogTitle.textContent = uiFormat('간섭영역 {id} 설정', { id: draft.id });
-    }
+    refreshInterferenceEditorTitles();
     if (el.interferenceZoneRemarks) el.interferenceZoneRemarks.value = draft.remarks;
     refreshInterferenceZoneDialogRobotOptions();
     if (el.interferenceZoneTargetRobot) el.interferenceZoneTargetRobot.value = draft.targetRobotId;
@@ -3638,10 +3648,10 @@ function writeInterferenceZoneDialogDraft() {
     if (el.interferenceZoneInsideOutside) el.interferenceZoneInsideOutside.value = draft.insideOutside;
     if (el.interferenceZoneTrigger) el.interferenceZoneTrigger.value = draft.triggerAlarmAndStop ? 'yes' : 'no';
     if (el.interferenceZoneSafety) el.interferenceZoneSafety.value = String(draft.safetyDistance);
-    if (el.interferenceZoneInEnabled) el.interferenceZoneInEnabled.checked = draft.inSignal >= 0;
-    if (el.interferenceZoneInSignal) el.interferenceZoneInSignal.value = String(Math.max(0, draft.inSignal));
-    if (el.interferenceZoneOutEnabled) el.interferenceZoneOutEnabled.checked = draft.outSignal >= 0;
-    if (el.interferenceZoneOutSignal) el.interferenceZoneOutSignal.value = String(Math.max(0, draft.outSignal));
+    if (el.interferenceZoneInEnabled) el.interferenceZoneInEnabled.checked = draft.inSignal !== -1;
+    if (el.interferenceZoneInSignal) el.interferenceZoneInSignal.value = draft.inSignal === -1 ? '0' : String(draft.inSignal);
+    if (el.interferenceZoneOutEnabled) el.interferenceZoneOutEnabled.checked = draft.outSignal !== -1;
+    if (el.interferenceZoneOutSignal) el.interferenceZoneOutSignal.value = draft.outSignal === -1 ? '0' : String(draft.outSignal);
     if (el.interferenceZoneMethod) el.interferenceZoneMethod.value = draft.geometry.method;
     el.interferenceZoneDialog?.querySelectorAll('[data-interference-point]').forEach((input) => {
         const values = draft.geometry[input.dataset.interferencePoint];
@@ -3660,6 +3670,10 @@ function updateInterferenceZoneGeometryFields() {
 
 function setInterferenceZoneDialogStep(step) {
     state.interferenceEditor.step = step === 'geometry' ? 'geometry' : 'basic';
+    if (el.interferenceZoneValidation) {
+        el.interferenceZoneValidation.classList.remove('visible');
+        el.interferenceZoneValidation.textContent = '';
+    }
     el.interferenceZoneDialog?.querySelectorAll('[data-interference-step]').forEach((section) => {
         section.classList.toggle('hidden', section.dataset.interferenceStep !== state.interferenceEditor.step);
     });
@@ -3675,7 +3689,16 @@ function openInterferenceZoneEditor(zoneId) {
     const zone = state.interferenceZones[zoneId];
     if (!zone) return;
     state.interferenceEditor.zoneId = zoneId;
-    state.interferenceEditor.draft = cloneInterferenceZones([zone])[0];
+    const draft = cloneInterferenceZones([zone])[0];
+    state.interferenceEditor.draft = draft;
+    if (!draft.coordinateReference.robotId) {
+        const reference = { ...draft.coordinateReference };
+        const robot = getInterferenceZoneReferenceFallbackRobot(draft);
+        draft.coordinateReference.robotId = robot?.userData.motionInstanceId || null;
+        if (zone.activate || JSON.stringify(zone.geometry) !== JSON.stringify(createDefaultInterferenceZone().geometry)) {
+            preserveInterferenceZoneGeometryOnCoordinateChange(draft, reference);
+        }
+    }
     updateInterferenceSnapUi();
     writeInterferenceZoneDialogDraft();
     setInterferenceZoneDialogStep('basic');
@@ -3695,27 +3718,20 @@ function closeInterferenceZoneEditor() {
     updatePanelStack();
 }
 
-function getActiveRobotWorldTcpPoint() {
-    const robot = state.activeArticulatedModel;
-    const tcpFrame = robot?.userData?.tcpFrame;
-    if (!robot || !tcpFrame) return null;
-    robot.updateMatrixWorld(true);
-    return tcpFrame.getWorldPosition(new THREE.Vector3()).toArray();
-}
-
 function setInterferenceDialogPoint(pointKey) {
-    const point = getActiveRobotWorldTcpPoint();
-    if (!point || !state.interferenceEditor.draft) {
+    const draft = readInterferenceZoneDialogDraft();
+    if (!draft) return;
+    const robot = draft.targetRobotId === 'all'
+        ? getWorkObjectRobotById(draft.coordinateReference.robotId) || state.activeArticulatedModel
+        : getWorkObjectRobotById(draft.targetRobotId);
+    const point = getRobotWorldTcpPoint(robot);
+    if (!point) {
         setStatus('현재 TCP를 읽을 로봇을 선택하세요.', '#f59e0b');
         return;
     }
-    const draft = readInterferenceZoneDialogDraft();
-    const localPoint = worldPointToInterferenceZonePoint(
-        draft,
-        point,
-        getInterferenceZoneReferenceFallbackRobot(draft)
-    );
-    draft.geometry[pointKey] = localPoint.map((value) => Number(value.toFixed(3)));
+    const localPoint = worldPointToInterferenceZonePoint(draft, point, robot);
+    draft.geometry.axes = null;
+    draft.geometry[pointKey] = localPoint.map(value => Number(value.toFixed(3)));
     writeInterferenceZoneDialogDraft();
 }
 
@@ -3788,6 +3804,7 @@ function handleInterferenceSnapSelection(snap) {
         [snap.worldPoint.x, snap.worldPoint.y, snap.worldPoint.z],
         getInterferenceZoneReferenceFallbackRobot(draft)
     );
+    draft.geometry.axes = null;
     draft.geometry[pointKey] = localPoint.map((value) => Number(value.toFixed(3)));
     writeInterferenceZoneDialogDraft();
     setInterferenceSnapMode(false);
@@ -3795,29 +3812,41 @@ function handleInterferenceSnapSelection(snap) {
     return true;
 }
 
-function validateInterferenceZoneDraft() {
+function refreshVisibleInterferenceWarnings() {
+    if (el.interferenceZoneDialog?.open && el.interferenceZoneValidation?.classList.contains('visible')) {
+        validateInterferenceZoneDraft(state.interferenceEditor.step === 'basic');
+    }
+    if (el.endMonitoringDialog?.open && el.endMonitoringValidation?.classList.contains('visible')) {
+        validateEndMonitoringDraft();
+    }
+}
+
+function validateInterferenceZoneDraft(basicOnly = false) {
     const draft = readInterferenceZoneDialogDraft();
     if (!draft) return { valid: false, errors: [uiText('설정값이 없습니다.')] };
-    const result = validateInterferenceZone(draft);
+    const result = basicOnly ? { errors: [] } : validateInterferenceZone(draft);
     const geometryKeys = draft.geometry.method === 'datumOffset' ? ['datum', 'offset'] : ['p1', 'p2'];
     const geometryInputsValid = geometryKeys.every((key) => (
         draft.geometry[key].every((value) => Number.isFinite(value)
             && value >= INTERFERENCE_COORDINATE_MIN
             && value <= INTERFERENCE_COORDINATE_MAX)
     ));
-    if (!geometryInputsValid) {
+    if (!basicOnly && !geometryInputsValid) {
         result.errors.push(uiFormat('좌표는 {min}~{max} mm 범위의 숫자여야 합니다.', {
             min: INTERFERENCE_COORDINATE_MIN,
             max: INTERFERENCE_COORDINATE_MAX
         }));
     }
-    const signalsValid = [draft.inSignal, draft.outSignal].every((value) => Number.isInteger(value) && value >= -1 && value <= 255);
+    const signalsValid = [[el.interferenceZoneInEnabled, draft.inSignal], [el.interferenceZoneOutEnabled, draft.outSignal]]
+        .every(([enabled, value]) => !enabled.checked
+            || (Number.isInteger(value) && value >= 0 && value < INTERFERENCE_SIGNAL_COUNT));
     if (!signalsValid) result.errors.push(uiText('I/O 신호 번호는 -1 또는 0~255여야 합니다.'));
     if (!Number.isFinite(draft.safetyDistance) || draft.safetyDistance < 0 || draft.safetyDistance > INTERFERENCE_SAFETY_DISTANCE_MAX) {
         result.errors.push(uiFormat('Safety distance는 0~{max} mm여야 합니다.', { max: INTERFERENCE_SAFETY_DISTANCE_MAX }));
     }
+    result.valid = result.errors.length === 0;
     if (el.interferenceZoneValidation) {
-        el.interferenceZoneValidation.textContent = result.errors.join(' ');
+        el.interferenceZoneValidation.textContent = result.errors.map(uiText).join(' ');
         el.interferenceZoneValidation.classList.toggle('visible', result.errors.length > 0);
     }
     return result;
@@ -4306,13 +4335,15 @@ function createPointProbe(point) {
     return { kind: 'point', center: point.clone(), radius: 0 };
 }
 
-function getMtcpProfileWorldPoint(robot, toolTransform, profileIndex) {
-    const profiles = ensureRobotTcpProfiles(robot);
-    const profile = profileIndex + 1 === robot.userData.activeTcpProfileIndex && robot.userData.tcpLiveProfile
-        ? robot.userData.tcpLiveProfile
-        : profiles[profileIndex + 1];
-    if (!profile) return null;
-    return profile.position.clone().applyQuaternion(toolTransform.quaternion).add(toolTransform.position);
+function getMtcpProfilePosition(robot, toolId) {
+    if (toolId === 'tool0') return new THREE.Vector3();
+    const index = Number(toolId.slice(3)) + 1;
+    const data = robot.userData;
+    if (index === data.activeTcpProfileIndex && data.tcpLiveProfile) return data.tcpLiveProfile.position;
+    // Reuse the normalized profiles while the moving marker and its probe are updated.
+    const profiles = data.tcpProfiles?.length === TCP_PROFILE_COUNT && data.tcpProfiles[index]?.position?.isVector3
+        ? data.tcpProfiles : ensureRobotTcpProfiles(robot);
+    return profiles[index]?.position || null;
 }
 
 function getInterferenceZoneProbes(zone, robot) {
@@ -4337,12 +4368,9 @@ function getInterferenceZoneProbes(zone, robot) {
     }
     if (monitoring.type === 'mtcp') {
         return transformInterferenceProbesToZoneFrame(monitoring.mtcpToolIds.map((toolId) => {
-            if (toolId === 'tool0') return createPointProbe(toolTransform.position);
-            const profileIndex = Number(toolId.slice(3));
-            const point = Number.isInteger(profileIndex)
-                ? getMtcpProfileWorldPoint(robot, toolTransform, profileIndex)
-                : null;
-            return point ? createPointProbe(point) : null;
+            const position = getMtcpProfilePosition(robot, toolId);
+            return position ? createPointProbe(position.clone().applyQuaternion(toolTransform.quaternion)
+                .add(toolTransform.position)) : null;
         }).filter(Boolean), zone, robot);
     }
     if (monitoring.type === 'sphere') {
@@ -4501,6 +4529,53 @@ function sweptBoxIntersectsBounds(previous, current, bounds) {
     return true;
 }
 
+// For a turn, bound the motion of each corner around the mid-orientation.
+// Subdivide only intervals whose swept envelope can still touch a boundary.
+function rotatingBoxViolatesBounds(previous, current, bounds, outside) {
+    if (!previous.axes || !previous.halfSizes) return false;
+    const orientation = axes => {
+        const [x, y] = axes;
+        // A clockwise four-point definition also describes a right-handed OBB
+        // after flipping its third axis (the box is symmetric about its centre).
+        const z = new THREE.Vector3().crossVectors(x, y).normalize();
+        return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z)).normalize();
+    };
+    const start = new THREE.Vector3().fromArray(previous.center);
+    const from = orientation(previous.axes.map(axis => new THREE.Vector3().fromArray(axis)));
+    const to = orientation(current.axes);
+    const angle = from.angleTo(to);
+    const radius = Math.max(Math.hypot(...previous.halfSizes), Math.hypot(...current.halfSizes));
+    const rotation = to.clone().multiply(from.clone().invert());
+    const axis = new THREE.Vector3(rotation.x, rotation.y, rotation.z).normalize();
+    const planar = axis.toArray().map(v => Math.sqrt(Math.max(0, 1 - v * v)));
+    const visit = (left, right, depth) => {
+        const mid = (left + right) / 2;
+        const q = from.clone().slerp(to, mid);
+        const axes = [new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0),
+            new THREE.Vector3(0, 0, 1)].map(v => v.applyQuaternion(q));
+        const halfSizes = current.halfSizes.map((size, i) => THREE.MathUtils.lerp(previous.halfSizes[i], size, mid));
+        const box = { kind: 'box', axes, halfSizes, center: start.clone().lerp(current.center, mid) };
+        if (outside ? !boxContainedInBounds(box, bounds) : obbIntersectsBounds(box, bounds)) return true;
+        const span = right - left;
+        const turn = 2 * radius * Math.sin(angle * span / 4);
+        const resize = Math.hypot(...current.halfSizes.map((v, i) => v - previous.halfSizes[i])) * span / 2;
+        const pad = planar.map(scale => (scale * turn + resize) * (outside ? -1 : 1));
+        const limit = {
+            min: bounds.min.map((v, i) => v - pad[i]),
+            max: bounds.max.map((v, i) => v + pad[i])
+        };
+        const a = { ...box, center: start.clone().lerp(current.center, left) };
+        const b = { ...box, center: start.clone().lerp(current.center, right) };
+        if (outside) {
+            if (boxContainedInBounds(a, limit) && boxContainedInBounds(b, limit)) return false;
+        } else if (!sweptBoxIntersectsBounds(serializeInterferenceProbe(a), b, limit)) return false;
+        // Retain contact within a micron for an unresolved grazing sweep.
+        if (turn + resize < 0.001 || depth >= 20) return true;
+        return visit(left, mid, depth + 1) || visit(mid, right, depth + 1);
+    };
+    return visit(0, 1, 0);
+}
+
 function pointDistanceSquaredToBounds(point, bounds) {
     return bounds.min.reduce((sum, minimum, index) => {
         const maximum = bounds.max[index];
@@ -4532,10 +4607,12 @@ function segmentDistanceSquaredToBounds(start, end, bounds) {
 function sweptProbeInInterferenceRegion(previous, current, zone) {
     if (!previous || !current) return false;
     if (current.kind === 'box' && previous.kind === 'box') {
-        const intersects = sweptBoxIntersectsBounds(previous, current, getInterferenceZoneBounds(zone, true));
+        const bounds = getInterferenceZoneBounds(zone, true);
+        const intersects = sweptBoxIntersectsBounds(previous, current, bounds);
         // With constant orientation, a straight path between contained endpoints
         // remains contained. Current endpoint violations are evaluated separately.
-        if (intersects !== null) return zone.insideOutside === 'outside' ? false : intersects;
+        if (intersects === null) return rotatingBoxViolatesBounds(previous, current, bounds, zone.insideOutside === 'outside');
+        return zone.insideOutside === 'outside' ? false : intersects;
     }
     if (current.kind === 'sphere' && previous.kind === 'sphere') {
         // Outside mode is a containment requirement. If both endpoints are
@@ -4557,18 +4634,18 @@ function sweptProbeInInterferenceRegion(previous, current, zone) {
 }
 
 function recomputeInterferenceOutputs() {
-    const nextOutputs = Array.from({ length: state.simulationIo.outputs.length }, () => true);
+    const nextOutputs = new Map();
     state.interferenceZones.forEach((zone) => {
-        if (zone.outSignal < 0 || zone.outSignal >= nextOutputs.length || !isInterferenceZoneEnabled(zone)) return;
+        if (zone.outSignal < 0 || zone.outSignal >= state.simulationIo.outputs.length || !isInterferenceZoneEnabled(zone)) return;
         const hasViolation = getInterferenceZoneTargets(zone).some((robot) => (
             getInterferenceZoneProbes(zone, robot).some((probe) => probeInInterferenceRegion(probe, zone))
         ));
-        if (hasViolation) nextOutputs[zone.outSignal] = false;
+        nextOutputs.set(zone.outSignal, nextOutputs.get(zone.outSignal) !== false && !hasViolation);
     });
-    applyWorkOriginOutputStates(nextOutputs);
-    const controlled = new Set(state.interferenceZones.filter(zone => isInterferenceZoneEnabled(zone)).map(zone => zone.outSignal));
-    for (const index of controlled) if (index >= 0 && index < nextOutputs.length) writeOlpAddress('Out[' + index + ']', nextOutputs[index] ? 1 : 0);
-    state.simulationIo.outputs = state.simulationIo.outputs.map((value, index) => controlled.has(index) && !isControllerOutputLive(index, 1) ? nextOutputs[index] : value);
+    applyWorkOriginOutputStates();
+    for (const [index, value] of nextOutputs) {
+        if (!isControllerOutputLive(index, 1)) writeOlpAddress('Out[' + index + ']', value ? 1 : 0);
+    }
     renderInterferenceZoneIo();
 }
 
@@ -4640,7 +4717,11 @@ function evaluateInterferenceZones() {
 }
 
 function updateInterferenceZoneVisualState() {
-    state.interferenceVisuals.forEach(({ zoneId, fill, outline, safetyOutline }) => {
+    state.interferenceVisuals.forEach(({ zoneId, group, fill, outline, safetyOutline }) => {
+        const zone = state.interferenceZones[zoneId];
+        const reference = getInterferenceBoxReference(zone, getInterferenceZoneReferenceFallbackRobot(zone));
+        group.position.copy(reference.position);
+        group.quaternion.copy(reference.quaternion);
         const status = getInterferenceZoneStatus(zoneId);
         const color = status === 'stopped' || status === 'danger' ? 0xef4444 : status === 'active' ? 0x2563eb : 0x64748b;
         fill.material.color.setHex(color);
@@ -4733,15 +4814,14 @@ function updateEndMonitoringVisuals() {
                     materials.push(visual.fill.material, visual.edges.material);
                 }
             } else {
-                const profiles = ensureRobotTcpProfiles(robot);
                 monitoring.mtcpToolIds.forEach((toolId) => {
+                    const position = getMtcpProfilePosition(robot, toolId);
+                    if (!position) return;
                     const marker = new THREE.Mesh(new THREE.SphereGeometry(10, 12, 8), new THREE.MeshBasicMaterial({
                         color: 0x14b8a6, transparent: true, opacity: 0.78, depthTest: false
                     }));
-                    if (toolId !== 'tool0') {
-                        const index = Number(toolId.slice(3));
-                        if (profiles[index]) marker.position.copy(profiles[index].position);
-                    }
+                    marker.position.copy(position);
+                    marker.userData.mtcpToolId = toolId;
                     marker.renderOrder = 31;
                     group.add(marker);
                     materials.push(marker.material);
@@ -4749,7 +4829,7 @@ function updateEndMonitoringVisuals() {
             }
             if (!group.children.length) return;
             toolFrame.add(group);
-            const entry = { group, materials, zoneIds: new Set([zone.id]) };
+            const entry = { group, materials, robot, zoneIds: new Set([zone.id]) };
             visualGroups.set(key, entry);
             state.endMonitoringVisuals.push(entry);
         });
@@ -4758,7 +4838,12 @@ function updateEndMonitoringVisuals() {
 }
 
 function updateEndMonitoringVisualState() {
-    state.endMonitoringVisuals.forEach(({ materials, zoneIds }) => {
+    state.endMonitoringVisuals.forEach(({ group, materials, zoneIds, robot }) => {
+        for (const marker of group.children) {
+            if (!marker.userData.mtcpToolId) continue;
+            const position = getMtcpProfilePosition(robot, marker.userData.mtcpToolId);
+            if (position) marker.position.copy(position);
+        }
         const hasDanger = [...zoneIds].some((zoneId) => {
             const status = getInterferenceZoneStatus(zoneId);
             return status === 'danger' || status === 'stopped';
@@ -4797,12 +4882,7 @@ function updateInterferenceZoneVisuals() {
         if (rawSize.some((value) => !(value > 0)) || safetySize.some((value) => !(value > 0))) return;
         const group = new THREE.Group();
         group.name = `Interference Zone ${zone.id}`;
-        const reference = getInterferenceZoneWorkObjectReference(
-            zone,
-            getInterferenceZoneReferenceFallbackRobot(zone)
-        );
-        group.position.copy(reference.position);
-        group.quaternion.copy(reference.quaternion);
+
         const fill = new THREE.Mesh(new THREE.BoxGeometry(safetySize[0], safetySize[1], safetySize[2]), new THREE.MeshBasicMaterial({
             color: 0x2563eb, transparent: true, opacity: 0.08, depthWrite: false
         }));
@@ -5013,7 +5093,7 @@ function refreshViewWindowLocalizedUi() {
     }
     const popup = state.viewWindow?.popup;
     if (popup && !popup.closed) {
-        popup.document.documentElement.lang = document.documentElement.lang || 'ko';
+        syncPopupLocale(popup);
         popup.document.title = `3D Simulation - ${uiText('고정 뷰 창')}`;
     }
     updateViewWindowHeader();
@@ -5675,14 +5755,8 @@ function refreshLocalizedControls() {
     refreshSimulationWorkspaceFileUi();
     refreshMotionProgramFileUi();
     refreshPrimitiveShapeNames();
-    if (el.robotModelChoiceTitle) el.robotModelChoiceTitle.textContent = uiText('로봇 모델 선택');
-    if (el.robotModelChoiceSelectedLabel) el.robotModelChoiceSelectedLabel.textContent = uiText('선택한 로봇');
-    if (el.btnCancelRobotModelChoice) el.btnCancelRobotModelChoice.textContent = uiText('취소');
-    if (el.btnAddRobotModelChoice) el.btnAddRobotModelChoice.textContent = uiText('로봇 추가');
-    if (el.btnReplaceRobotModelChoice) el.btnReplaceRobotModelChoice.textContent = uiText('로봇 변경');
-    if (el.robotModelChoiceDescription && !state.pendingRobotModelChoice) {
-        el.robotModelChoiceDescription.textContent = uiText('로봇 모델을 변경하거나 추가할 수 있습니다. 아래에서 작업을 선택하세요.');
-    }
+    refreshRobotModelChoiceDialog();
+    refreshToolAttachmentLabels();
     robotModelPicker.localize();
     const programButton = el.panelLauncher?.querySelector('[data-panel-toggle="program-panel"]');
     if (programButton) {
@@ -5704,6 +5778,10 @@ function refreshLocalizedControls() {
         el.btnShapePanel.innerHTML = `<i class="fa-solid fa-cubes-stacked"></i> ${uiText('도형')}`;
     }
     refreshImportPlacementOptions();
+    if (el.importDialog?.open) refreshImportDialogForFiles(state.pendingImportFiles);
+    curveTrajectoryApp.localize();
+    state.trace?.localize();
+    requestAnimationFrame(fitPanelLauncher);
     refreshOlpLocalizedUi();
     updateFullscreenModeButton();
     updateSelectedModelTransformInputs();
@@ -5712,7 +5790,7 @@ function refreshLocalizedControls() {
     refreshCollaborationUi();
     state.panelWindows.forEach((record, panelId) => {
         window.InoRobotI18n?.refresh?.(record.panel);
-        record.popup.document.documentElement.lang = document.documentElement.lang;
+        syncPopupLocale(record.popup);
         record.popup.document.title = getPanelWindowTitle(panelId);
     });
     if (el.selectedModelName && state.selectedModel) {
@@ -5733,8 +5811,19 @@ function refreshLocalizedControls() {
     refreshViewWindowLocalizedUi();
     refreshViewPresetsUi();
     renderInterferenceZonePanel();
+    refreshInterferenceEditorTitles();
+    if (el.interferenceZoneDialog?.open) {
+        // Rebuild translated options from the current edits, not the last saved zone.
+        readInterferenceZoneDialogDraft();
+        refreshInterferenceZoneDialogRobotOptions();
+    }
+    refreshVisibleInterferenceWarnings();
     renderPrimitiveShapePanel();
-    renderWorkspaceRecoverySelection();
+    if (el.workspaceRecoveryDialog?.open && !state.workspaceRecovery.recoveryDeleting) {
+        redrawWorkspaceRecoveryCandidates(state.workspaceRecovery.recoveryCandidates);
+    } else {
+        renderWorkspaceRecoverySelection();
+    }
     refreshAutoPathUi();
     updateMeasurementUi();
     updateMeasurementOverlay();
@@ -8730,7 +8819,9 @@ function renderSketchWorkbenchUi() {
             || sketch.extrudeSelectionMode || sketch.extrudePanelOpen;
         const label = el.sketchWorkbenchFinish.querySelector('span');
         if (label) label.textContent = uiText('스케치 완료');
+        el.sketchWorkbenchFinish.title = uiText('스케치 완료');
     }
+    if (el.sketchWorkbenchCancel) el.sketchWorkbenchCancel.title = uiText('스케치 종료');
     [
         [el.sketchWorkbenchExtrude, 'add', '돌출'],
         [el.sketchWorkbenchExtrudeCut, 'cut', '돌출 컷']
@@ -20047,6 +20138,17 @@ function setupControls() {
     state.scene.add(zeroPointEdit.transformControls);
 }
 
+function distanceToSegmentSq(px, py, x1, y1, x2, y2) {
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    if (!dx && !dy) return (px - x1) ** 2 + (py - y1) ** 2;
+    const length = dx * dx + dy * dy;
+    const ratio = THREE.MathUtils.clamp(((px - x1) * dx + (py - y1) * dy) / length, 0, 1);
+    const cx = x1 + ratio * dx;
+    const cy = y1 + ratio * dy;
+    return (px - cx) ** 2 + (py - cy) ** 2;
+}
+
 function setupBaseJogTransformControls() {
     const target = new THREE.Object3D();
     target.name = 'Base JOG TCP Target';
@@ -20145,11 +20247,6 @@ function setupOlpEditorScroll() {
     }, { passive: false });
 }
 
-const TRACE_CHART_COLORS = Object.freeze([
-    '#38bdf8', '#fb7185', '#a78bfa', '#34d399', '#fbbf24', '#f97316',
-    '#22d3ee', '#c084fc', '#f472b6', '#84cc16', '#60a5fa', '#facc15'
-]);
-
 function traceNumber(value) {
     if (typeof value === 'boolean') return value ? 1 : 0;
     if (value === null || value === undefined || value === '') return null;
@@ -20167,8 +20264,7 @@ function getTraceRobotName(robot) {
     return String(robot?.userData?.modelTreeName || robot?.userData?.motionDisplayName || robot?.userData?.motionModelName || robot?.name || 'Robot');
 }
 
-function getTraceSource(robot) {
-    const controller = getVirtualControllerForRobot(robot);
+function getTraceSource(robot, controller) {
     if (controller) return controller.controllerKind === 'real' ? 'real' : 'virtual';
     const runtime = getOlpRuntimeForRobot(robot);
     if (runtime || getOlpProjectForRobot(robot)) return 'olp';
@@ -20179,87 +20275,6 @@ function getTraceControllerSample(robot) {
     const controller = getVirtualControllerForRobot(robot);
     const sample = controller?.samples?.getLatest?.() || null;
     return { controller, sample };
-}
-
-function getTraceChannelDefinitions() {
-    const robots = getArticulatedRobots();
-    const definitions = [];
-    robots.forEach((robot) => {
-        const robotId = getTraceRobotId(robot);
-        const source = getTraceSource(robot);
-        TRACE_CHANNELS.forEach((channel) => {
-            if (!isTraceChannelAvailable(channel.id, source)) return;
-            definitions.push({
-                ...channel,
-                key: createTraceChannelKey(robotId, channel.id),
-                robotId,
-                robotName: getTraceRobotName(robot),
-                source
-            });
-        });
-    });
-    const knownKeys = new Set(definitions.map((channel) => channel.key));
-    (state.trace.importedChannelKeys || new Set()).forEach((key) => {
-        if (knownKeys.has(key)) return;
-        const { robotId, channelId } = splitTraceChannelKey(key);
-        const base = getTraceChannel(channelId);
-        definitions.push({
-            ...(base || { id: channelId, group: 'Loaded', name: channelId, unit: '' }),
-            key,
-            robotId,
-            robotName: robots.find((robot) => getTraceRobotId(robot) === robotId)
-                ? getTraceRobotName(robots.find((robot) => getTraceRobotId(robot) === robotId))
-                : robotId || 'Loaded',
-            source: 'loaded'
-        });
-    });
-    const groupOrder = new Map([
-        'Speed', 'Joint Speed', 'Joint Position', 'Current Position', 'Error', 'Line Monitor',
-        'System', 'Tool Number', 'B Var', 'R Var', 'D Var', 'DI', 'DO', 'OLP', 'Controller', 'Loaded'
-    ].map((group, index) => [group, index]));
-    const robotOrder = new Map();
-    definitions.forEach((channel) => {
-        if (!robotOrder.has(channel.robotId)) robotOrder.set(channel.robotId, robotOrder.size);
-    });
-    return definitions.sort((a, b) => (
-        (robotOrder.get(a.robotId) ?? Number.MAX_SAFE_INTEGER) - (robotOrder.get(b.robotId) ?? Number.MAX_SAFE_INTEGER)
-        || (groupOrder.get(a.group) ?? Number.MAX_SAFE_INTEGER) - (groupOrder.get(b.group) ?? Number.MAX_SAFE_INTEGER)
-    ));
-}
-
-function getTraceSelectedChannels() {
-    const definitions = getTraceChannelDefinitions();
-    const byKey = new Map(definitions.map((channel) => [channel.key, channel]));
-    return [...state.trace.selectedChannelKeys]
-        .map((key) => byKey.get(key))
-        .filter(Boolean);
-}
-
-function ensureTraceSelections() {
-    const robots = getArticulatedRobots();
-    const robotIds = new Set(robots.map(getTraceRobotId).filter(Boolean));
-    if (!state.trace.selectionInitialized && robotIds.size) {
-        if (!state.trace.selectedRobotIds.size) robotIds.forEach((robotId) => state.trace.selectedRobotIds.add(robotId));
-    } else {
-        [...state.trace.selectedRobotIds].forEach((robotId) => {
-            if (!robotIds.has(robotId)) state.trace.selectedRobotIds.delete(robotId);
-        });
-    }
-    const definitions = getTraceChannelDefinitions();
-    const available = new Set(definitions.map((channel) => channel.key));
-    if (!state.trace.selectionInitialized && definitions.length && !state.trace.selectedChannelKeys.size) {
-        definitions.forEach((channel) => {
-            if (['tcp_speed', 'joint_speed_j1', 'joint_speed_j2', 'joint_speed_j3', 'joint_speed_j4', 'joint_speed_j5', 'joint_speed_j6', 'pos_x', 'pos_y', 'pos_z', 'program_line', 'motion_state', 'di_0', 'do_0'].includes(channel.id)) {
-                state.trace.selectedChannelKeys.add(channel.key);
-            }
-        });
-    } else if (state.trace.selectionInitialized) {
-        [...state.trace.selectedChannelKeys].forEach((key) => {
-            if (!available.has(key) && !state.trace.importedChannelKeys.has(key)) state.trace.selectedChannelKeys.delete(key);
-        });
-    }
-    if (!state.trace.selectionInitialized && robotIds.size) state.trace.selectionInitialized = true;
-    return { robots, definitions };
 }
 
 function traceReadTelemetryValue(telemetry, channelId) {
@@ -20304,13 +20319,16 @@ function traceCommandCode(command) {
     return hash % 100000;
 }
 
-function getTraceRobotValues(robot, sampleTimeSec) {
-    const robotId = getTraceRobotId(robot);
-    const source = getTraceSource(robot);
+function getTraceRobotValues({ robot, source }, sampleTimeSec, cache) {
     const { controller, sample } = getTraceControllerSample(robot);
-    const cache = state.trace.robotCache.get(robotId) || { lastTime: null, joints: null, position: null };
     const values = {};
-    const joints = (robot.userData.joints || []).map((joint) => {
+    if (controller && (!sample || controller.status !== 'streaming'
+        || performance.now() - sample.receivedAt > VIRTUAL_CONTROLLER_STREAM_STALL_MS)) {
+        cache.previous = null;
+        return values;
+    }
+    const joints = (robot.userData.joints || []).map((joint, index) => {
+        if (Number.isFinite(sample?.joints?.[index])) return sample.joints[index];
         try {
             return traceNumber(getJointJogDisplaySpec(joint).toDisplay(joint.angle));
         } catch (_) {
@@ -20321,47 +20339,28 @@ function getTraceRobotValues(robot, sampleTimeSec) {
         if (value !== null) values[`joint_pos_j${index + 1}`] = value;
     });
 
-    const pose = getCurrentTcpPoseBase(robot);
-    const position = pose?.position ? [pose.position.x, pose.position.y, pose.position.z] : null;
+    // The bridge reports TCP in the controller's Tool/Wobj. Its exact readout
+    // can differ from the physical scene, which has independent calibration.
+    const pose = sample?.position ? null : getCurrentTcpPoseBase(robot);
+    const position = sample?.position ?? pose?.position?.toArray();
     if (position) {
-        values.pos_x = position[0];
-        values.pos_y = position[1];
-        values.pos_z = position[2];
-        const rotation = getTcpRotationDegrees(robot, pose);
-        values.pos_a = rotation.rz;
-        values.pos_b = rotation.ry;
-        values.pos_c = rotation.rx;
+        [values.pos_x, values.pos_y, values.pos_z] = position;
+        if (sample?.rotation) {
+            [values.pos_a, values.pos_b, values.pos_c] = sample.rotation;
+        } else {
+            const rotation = getTcpRotationDegrees(robot, pose);
+            values.pos_a = rotation.rz;
+            values.pos_b = rotation.ry;
+            values.pos_c = rotation.rx;
+        }
     }
 
-    const elapsed = cache.lastTime === null ? null : Math.max(0.001, sampleTimeSec - cache.lastTime);
-    if (elapsed && Array.isArray(cache.joints)) {
-        joints.forEach((value, index) => {
-            if (value !== null && Number.isFinite(cache.joints[index])) {
-                values[`joint_speed_j${index + 1}`] = (value - cache.joints[index]) / elapsed;
-            }
-        });
-    } else {
-        for (let index = 1; index <= 6; index += 1) values[`joint_speed_j${index}`] = 0;
-    }
-    if (elapsed && Array.isArray(cache.position) && position) {
-        values.tcp_speed = Math.hypot(
-            position[0] - cache.position[0],
-            position[1] - cache.position[1],
-            position[2] - cache.position[2]
-        ) / elapsed;
-    } else {
-        values.tcp_speed = 0;
-    }
-    cache.lastTime = sampleTimeSec;
-    cache.joints = joints;
-    cache.position = position;
-    state.trace.robotCache.set(robotId, cache);
+    const axes = source === 'program' || source === 'olp' ? getRobotExternalAxes(robot) : null;
+    addTraceMotionSignals(cache, values, sampleTimeSec, joints, position, axes);
 
-    const session = getMotionSession(robot);
-    const program = ensureMotionProgram(robot);
-    const runtime = getOlpRuntimeForRobot(robot);
-    const execution = getOlpExecutionForRobot(robot) || runtime?.getSnapshot?.() || {};
     if (source === 'olp') {
+        const runtime = getOlpRuntimeForRobot(robot);
+        const execution = getOlpExecutionForRobot(robot) || runtime?.getSnapshot?.() || {};
         const line = traceNumber(execution.lineNumber);
         if (line !== null) values.program_line = line;
         if (line !== null) values.motion_line = line;
@@ -20376,11 +20375,13 @@ function getTraceRobotValues(robot, sampleTimeSec) {
                 if (value !== null) values[`${prefix.toLowerCase()}_var_${index}`] = value;
             });
         }
-        for (let index = 0; index < 16; index += 1) {
+        for (let index = 0; index < TRACE_IO_COUNT; index += 1) {
             values[`di_${index}`] = readOlpSimulatorBit(IO_SIMULATOR_DIRECTIONS.INPUT, index);
             values[`do_${index}`] = readOlpSimulatorBit(IO_SIMULATOR_DIRECTIONS.OUTPUT, index);
         }
     } else if (source === 'program') {
+        const session = getMotionSession(robot);
+        const program = ensureMotionProgram(robot);
         const cursor = traceNumber(session?.cursor);
         if (cursor !== null) {
             values.program_line = cursor + 1;
@@ -20392,14 +20393,24 @@ function getTraceRobotValues(robot, sampleTimeSec) {
             values.cycle_time = calculateCycleElapsedSeconds(program.cycleTimerStartedAt, performance.now());
         }
         values.collision_status = asCollisionResults(state.collision.lastResult).length ? 1 : 0;
-        state.simulationIo.inputs.forEach((value, index) => { values[`di_${index}`] = value ? 1 : 0; });
-        state.simulationIo.outputs.forEach((value, index) => { values[`do_${index}`] = value ? 1 : 0; });
+        for (let i = 0; i < TRACE_IO_COUNT; i++) {
+            values['di_' + i] = Number(state.simulationIo.inputs[i]);
+            values['do_' + i] = Number(state.simulationIo.outputs[i]);
+        }
     }
 
-    if (source === 'virtual' || source === 'real') {
-        values.controller_time = traceNumber(sample?.controllerTime);
-        values.sequence = traceNumber(sample?.sequence);
-        values.receive_rate = traceNumber(controller?.samples?.getRateHz?.(performance.now()));
+    if (controller && sample) {
+        // Bridge timestamps are milliseconds. Legacy telemetry and CSV use seconds.
+        if (Number.isFinite(sample.controllerTime)) {
+            values.controller_time = sample.telemetry ? sample.controllerTime : sample.controllerTime / 1000;
+        }
+        values.sequence = traceNumber(sample.sequence);
+        values.receive_rate = controller.samples.getRateHz(performance.now());
+        const inputs = standardInputClient.view(controller).values ?? sample.inputs;
+        for (let i = 0; i < TRACE_IO_COUNT; i++) {
+            if (Number.isFinite(inputs?.[i])) values['di_' + i] = inputs[i];
+            if (Number.isFinite(sample.outputs?.[i])) values['do_' + i] = sample.outputs[i];
+        }
     }
     const telemetry = sample?.telemetry;
     if (telemetry) {
@@ -20411,1186 +20422,58 @@ function getTraceRobotValues(robot, sampleTimeSec) {
     return values;
 }
 
-function renderTraceRobotList() {
-    if (!el.traceRobotList) return;
-    const { robots } = ensureTraceSelections();
-    if (!robots.length) {
-        el.traceRobotList.textContent = uiText('로봇 없음');
-        return;
-    }
-    const fragment = document.createDocumentFragment();
-    robots.forEach((robot) => {
-        const label = document.createElement('label');
-        label.className = 'trace-option-row';
-        const input = document.createElement('input');
-        input.type = 'checkbox';
-        input.dataset.traceRobotId = getTraceRobotId(robot);
-        input.checked = state.trace.selectedRobotIds.has(getTraceRobotId(robot));
-        const name = document.createElement('span');
-        name.textContent = getTraceRobotName(robot);
-        label.append(input, name);
-        fragment.append(label);
-    });
-    el.traceRobotList.replaceChildren(fragment);
-}
-
-function renderTraceChannelList() {
-    if (!el.traceChannelList) return;
-    const definitions = getTraceChannelDefinitions();
-    if (!definitions.length) {
-        el.traceChannelList.textContent = uiText('로봇 없음');
-        return;
-    }
-    const grouped = new Map();
-    definitions.forEach((channel) => {
-        const groupKey = `${channel.robotId}::${channel.group}`;
-        if (!grouped.has(groupKey)) grouped.set(groupKey, { robotName: channel.robotName, group: channel.group, channels: [] });
-        grouped.get(groupKey).channels.push(channel);
-    });
-    const fragment = document.createDocumentFragment();
-    grouped.forEach((entry, groupKey) => {
-        const allSelected = entry.channels.every((channel) => state.trace.selectedChannelKeys.has(channel.key));
-        const someSelected = entry.channels.some((channel) => state.trace.selectedChannelKeys.has(channel.key));
-        const expanded = state.trace.expandedGroups.has(groupKey) || state.trace.expandedGroups.has(entry.group);
-        const groupRow = document.createElement('div');
-        groupRow.className = `trace-group-row${someSelected ? ' selected' : ''}`;
-        const chevron = document.createElement('span');
-        chevron.className = 'trace-group-chevron';
-        chevron.textContent = expanded ? '⌄' : '›';
-        const checkbox = document.createElement('span');
-        checkbox.className = `trace-group-checkbox${allSelected ? ' checked' : someSelected ? ' partial' : ''}`;
-        checkbox.textContent = allSelected ? '✓' : '';
-        const title = document.createElement('span');
-        title.className = 'trace-group-title';
-        title.textContent = `${entry.robotName} · ${entry.group}`;
-        groupRow.append(chevron, checkbox, title);
-        chevron.addEventListener('click', (event) => {
-            event.stopPropagation();
-            if (state.trace.expandedGroups.has(groupKey)) state.trace.expandedGroups.delete(groupKey);
-            else state.trace.expandedGroups.add(groupKey);
-            renderTraceChannelList();
-        });
-        checkbox.addEventListener('click', (event) => {
-            event.stopPropagation();
-            entry.channels.forEach((channel) => {
-                if (allSelected) state.trace.selectedChannelKeys.delete(channel.key);
-                else state.trace.selectedChannelKeys.add(channel.key);
-            });
-            updateTraceControls();
-            renderTraceChannelList();
-            drawTraceChart();
-        });
-        groupRow.addEventListener('click', () => {
-            if (state.trace.expandedGroups.has(groupKey)) state.trace.expandedGroups.delete(groupKey);
-            else state.trace.expandedGroups.add(groupKey);
-            renderTraceChannelList();
-        });
-        fragment.append(groupRow);
-        if (!expanded) return;
-        entry.channels.forEach((channel, channelIndex) => {
-            const selected = state.trace.selectedChannelKeys.has(channel.key);
-            const row = document.createElement('div');
-            row.className = `trace-channel-row${selected ? ' selected' : ''}${state.trace.selectedChannelKey === channel.key ? ' focused' : ''}`;
-            const mark = document.createElement('span');
-            mark.className = `trace-channel-checkbox${selected ? ' checked' : ''}`;
-            mark.textContent = selected ? '•' : '';
-            const bar = document.createElement('span');
-            bar.className = 'trace-channel-bar';
-            bar.style.background = TRACE_CHART_COLORS[channelIndex % TRACE_CHART_COLORS.length];
-            const name = document.createElement('span');
-            name.className = 'trace-channel-name';
-            name.textContent = channel.name;
-            const unit = document.createElement('span');
-            unit.className = 'trace-channel-unit';
-            unit.textContent = channel.unit || '';
-            row.append(mark, bar, name, unit);
-            mark.addEventListener('click', (event) => {
-                event.stopPropagation();
-                if (state.trace.selectedChannelKeys.has(channel.key)) state.trace.selectedChannelKeys.delete(channel.key);
-                else state.trace.selectedChannelKeys.add(channel.key);
-                updateTraceControls();
-                renderTraceChannelList();
-                drawTraceChart();
-            });
-            row.addEventListener('click', () => {
-                state.trace.selectedChannelKey = channel.key;
-                updateTraceControls();
-                renderTraceChannelList();
-                drawTraceChart();
-            });
-            fragment.append(row);
-        });
-    });
-    el.traceChannelList.replaceChildren(fragment);
-}
-
-function traceRobotSignature() {
-    return getArticulatedRobots().map((robot) => `${getTraceRobotId(robot)}:${getTraceSource(robot)}:${getTraceRobotName(robot)}`).join('|');
-}
-
-function refreshTraceSelectors(force = false) {
-    const signature = traceRobotSignature();
-    if (!force && signature === state.trace.lastRobotSignature) return;
-    state.trace.lastRobotSignature = signature;
-    ensureTraceSelections();
-    renderTraceRobotList();
-    renderTraceChannelList();
-}
-
-function updateTraceStatus(message, type = '') {
-    const status = el.traceStatusBadge || el.traceStatus;
-    if (!status) return;
-    if (status === el.traceStatusBadge) {
-        const running = type === 'running';
-        const paused = type === 'paused' || /pause|stopped|중지|정지/i.test(String(message));
-        status.textContent = running ? '● REC' : paused ? '■ PAUSED' : 'IDLE';
-        status.classList.toggle('running', running);
-        status.classList.toggle('error', type === 'error');
-        return;
-    }
-    status.textContent = message;
-    status.classList.toggle('running', type === 'running');
-    status.classList.toggle('error', type === 'error');
-}
-
-function addTraceLog(message) {
-    const text = String(message || '').trim();
-    if (!text) return;
-    const now = new Date();
-    const timestamp = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}.${String(now.getMilliseconds()).padStart(3, '0')}`;
-    state.trace.logs.push({ timestamp, message: text });
-    if (state.trace.logs.length > 500) state.trace.logs.splice(0, state.trace.logs.length - 500);
-    renderTraceLog();
-}
-
-function renderTraceLog() {
-    if (!el.traceLogBody) return;
-    el.traceLogBody.replaceChildren();
-    state.trace.logs.slice(-100).forEach((entry) => {
-        const row = document.createElement('div');
-        row.className = 'trace-log-line';
-        const timestamp = document.createElement('span');
-        timestamp.className = 'trace-log-time';
-        timestamp.textContent = entry.timestamp;
-        const message = document.createElement('span');
-        message.textContent = entry.message;
-        row.append(timestamp, message);
-        el.traceLogBody.append(row);
-    });
-    el.traceLogBody.scrollTop = el.traceLogBody.scrollHeight;
-}
-
-function setTraceNavMode(mode) {
-    const nextMode = ['move', 'pan', 'zoom'].includes(mode) ? mode : 'pan';
-    state.trace.navMode = nextMode;
-    state.trace.drag.active = false;
-    state.trace.move.active = false;
-    state.trace.cursorDrag = null;
-    addTraceLog(`Navigation mode: ${nextMode}`);
-    updateTraceControls();
-    drawTraceChart();
-}
-
-function setTraceMeasureMode(enabled = !state.trace.measuring) {
-    state.trace.measuring = Boolean(enabled);
-    state.trace.cursorDrag = null;
-    if (state.trace.measuring && state.trace.points.length) {
-        const bounds = state.trace.chart.auto ? traceChartBounds() : state.trace.chart;
-        const range = Math.max(0.001, bounds.tMax - bounds.tMin);
-        if (!Number.isFinite(state.trace.cursorTime)) state.trace.cursorTime = bounds.tMin + range * 0.33;
-        if (!Number.isFinite(state.trace.cursorTimeB)) state.trace.cursorTimeB = bounds.tMin + range * 0.66;
-    } else if (!state.trace.measuring) {
-        state.trace.cursorTimeB = null;
-    }
-    addTraceLog(state.trace.measuring ? 'Measurement mode enabled' : 'Measurement mode disabled');
-    updateTraceControls();
-    drawTraceChart();
-}
-
-function updateTraceControls() {
-    const running = state.trace.running;
-    if (el.traceStart) el.traceStart.disabled = running;
-    if (el.traceStop) el.traceStop.disabled = !running;
-    if (el.traceReset) el.traceReset.disabled = running;
-    if (el.traceInterval) el.traceInterval.disabled = running;
-    if (el.tracePointCount) el.tracePointCount.textContent = `${state.trace.points.length.toLocaleString()} pts`;
-    if (el.traceChannelCount) el.traceChannelCount.textContent = `${state.trace.selectedChannelKeys.size} selected`;
-    if (el.traceFooterInterval) el.traceFooterInterval.textContent = `${state.trace.intervalMs}ms interval`;
-    if (el.traceFooterChannelCount) el.traceFooterChannelCount.textContent = `${state.trace.selectedChannelKeys.size} ch`;
-    if (el.traceMeasure) {
-        el.traceMeasure.classList.toggle('active', state.trace.measuring);
-        el.traceMeasure.setAttribute('aria-pressed', String(state.trace.measuring));
-    }
-    if (el.traceSave) el.traceSave.disabled = !state.trace.points.length;
-    [el.traceModeMove, el.traceModePan, el.traceModeZoom, el.traceModeScale, el.traceModeMeasure, el.traceToggleDots]
-        .filter(Boolean)
-        .forEach((button) => button.classList.toggle('active',
-            (button === el.traceModeMove && state.trace.navMode === 'move')
-            || (button === el.traceModePan && state.trace.navMode === 'pan')
-            || (button === el.traceModeZoom && state.trace.navMode === 'zoom')
-            || (button === el.traceModeScale && state.trace.independentScale)
-            || (button === el.traceModeMeasure && state.trace.measuring)
-            || (button === el.traceToggleDots && state.trace.showDots)));
-    if (el.traceMeasurePanel) el.traceMeasurePanel.classList.toggle('visible', state.trace.measuring);
-    if (el.traceToggleLog) {
-        el.traceToggleLog.classList.toggle('active', state.trace.showLog);
-        el.traceToggleLog.setAttribute('aria-pressed', String(state.trace.showLog));
-    }
-    if (el.traceLogPanel) el.traceLogPanel.classList.toggle('visible', state.trace.showLog);
-    renderTraceLog();
-}
-
-function tracePushPoint(time, values) {
-    state.trace.points.push({ time, values });
-    if (state.trace.points.length > TRACE_MAX_POINTS) {
-        state.trace.points.splice(0, state.trace.points.length - TRACE_MAX_POINTS);
-    }
-}
-
-function interpolateTraceValues(previous, current, ratio) {
-    const values = {};
-    const keys = new Set([...Object.keys(previous || {}), ...Object.keys(current || {})]);
-    keys.forEach((key) => {
-        const a = traceNumber(previous?.[key]);
-        const b = traceNumber(current?.[key]);
-        if (a !== null && b !== null) values[key] = a + (b - a) * ratio;
-        else if (b !== null) values[key] = b;
-        else if (a !== null) values[key] = a;
-    });
-    return values;
-}
-
-function sampleTrace(timestamp = performance.now(), immediate = false) {
-    if (!state.trace.running) return;
-    const intervalSec = state.trace.intervalMs / 1000;
-    const elapsedSinceStart = Math.max(0, (timestamp - state.trace.captureStartAt) / 1000);
-    const robots = getArticulatedRobots().filter((robot) => state.trace.selectedRobotIds.has(getTraceRobotId(robot)));
-    const currentValues = {};
-    robots.forEach((robot) => {
-        const values = getTraceRobotValues(robot, elapsedSinceStart);
-        const robotId = getTraceRobotId(robot);
-        Object.keys(values).forEach((channelId) => {
-            currentValues[createTraceChannelKey(robotId, channelId)] = values[channelId];
-        });
-    });
-    if (!state.trace.points.length || immediate) {
-        tracePushPoint(0, currentValues);
-        state.trace.clockSec = 0;
-        state.trace.previousValues = currentValues;
-        state.trace.lastSampleAt = timestamp;
-        updateTraceControls();
-        drawTraceChart();
-        return;
-    }
-    if (timestamp - state.trace.lastSampleAt < state.trace.intervalMs) return;
-    const previousTime = state.trace.lastSampleAt;
-    while (state.trace.clockSec + intervalSec <= elapsedSinceStart + 1e-9) {
-        const targetTime = state.trace.clockSec + intervalSec;
-        const ratio = THREE.MathUtils.clamp(
-            (targetTime * 1000 + state.trace.captureStartAt - previousTime)
-                / Math.max(1, timestamp - previousTime),
-            0,
-            1
-        );
-        tracePushPoint(targetTime, interpolateTraceValues(state.trace.previousValues, currentValues, ratio));
-        state.trace.clockSec = targetTime;
-    }
-    state.trace.previousValues = currentValues;
-    state.trace.lastSampleAt = timestamp;
-    if (timestamp - state.trace.lastRenderAt >= 50) {
-        state.trace.lastRenderAt = timestamp;
-        updateTraceControls();
-        drawTraceChart();
-    }
-}
-
-function traceChartBounds() {
-    const points = state.trace.points;
-    const channels = getTraceSelectedChannels();
-    if (!points.length) return { tMin: 0, tMax: 5, vMin: -10, vMax: 10 };
-    const tMin = Number(points[0].time) || 0;
-    const tMax = Math.max(tMin + 0.1, Number(points.at(-1).time) || tMin);
-    let vMin = Infinity;
-    let vMax = -Infinity;
-    points.forEach((point) => channels.forEach((channel) => {
-        const value = traceNumber(point.values?.[channel.key]);
-        if (value === null) return;
-        vMin = Math.min(vMin, value + getTraceChannelOffset(channel.key));
-        vMax = Math.max(vMax, value + getTraceChannelOffset(channel.key));
-    }));
-    if (!Number.isFinite(vMin) || !Number.isFinite(vMax)) return { tMin, tMax, vMin: -10, vMax: 10 };
-    const span = Math.max(0, vMax - vMin);
-    const binary = channels.length > 0 && channels.every((channel) => channel.unit === 'ON/OFF' || channel.id.startsWith('di_') || channel.id.startsWith('do_'));
-    const minimumSpan = binary ? 1.2 : Math.max(Math.abs((vMin + vMax) * 0.5) * 0.2, 1);
-    const paddedSpan = Math.max(span, minimumSpan);
-    const center = (vMin + vMax) * 0.5;
-    return { tMin, tMax, vMin: center - paddedSpan * 0.56, vMax: center + paddedSpan * 0.56 };
-}
-
-function getTraceChannelOffset(key) {
-    const value = Number(state.trace.channelOffsets.get(key));
-    return Number.isFinite(value) ? value : 0;
-}
-
-function setTraceChannelOffset(key, value) {
-    const numeric = Number(value);
-    if (!Number.isFinite(numeric) || Math.abs(numeric) < 1e-12) state.trace.channelOffsets.delete(key);
-    else state.trace.channelOffsets.set(key, numeric);
-}
-
-function resetTraceChannelOffsets() {
-    state.trace.channelOffsets.clear();
-}
-
-function getTraceCanvasBounds() {
-    const rect = el.traceCanvas?.getBoundingClientRect();
-    const width = Math.max(260, Math.floor(rect?.width || 0));
-    const height = Math.max(200, Math.floor(rect?.height || 0));
-    const padding = { top: 26, right: 20, bottom: 36, left: 60 };
-    return { width, height, padding, chartWidth: Math.max(1, width - padding.left - padding.right), chartHeight: Math.max(1, height - padding.top - padding.bottom) };
-}
-
-function traceNiceInterval(range, count) {
-    const raw = Math.max(1e-9, range / count);
-    const magnitude = 10 ** Math.floor(Math.log10(raw));
-    const residual = raw / magnitude;
-    return (residual < 1.5 ? 1 : residual < 3.5 ? 2 : residual < 7.5 ? 5 : 10) * magnitude;
-}
-
-function getTraceVisiblePoints(bounds) {
-    const points = state.trace.points;
-    if (!points.length) return [];
-    const margin = Math.max(0.001, (bounds.tMax - bounds.tMin) * 0.1);
-    let start = 0;
-    let end = points.length - 1;
-    let low = 0;
-    let high = points.length - 1;
-    while (low <= high) {
-        const mid = (low + high) >> 1;
-        if (points[mid].time < bounds.tMin - margin) { start = mid + 1; low = mid + 1; }
-        else high = mid - 1;
-    }
-    low = start; high = points.length - 1;
-    while (low <= high) {
-        const mid = (low + high) >> 1;
-        if (points[mid].time <= bounds.tMax + margin) { end = mid; low = mid + 1; }
-        else high = mid - 1;
-    }
-    return points.slice(Math.max(0, start - 1), Math.min(points.length, end + 2));
-}
-
-function traceIndependentLayouts(channels, points, chartHeight) {
-    const gap = Math.min(16, Math.max(5, chartHeight * 0.015));
-    const bandHeight = Math.max(12, (chartHeight - gap * Math.max(0, channels.length - 1)) / Math.max(1, channels.length));
-    const layouts = new Map();
-    channels.forEach((channel, index) => {
-        let min = Infinity;
-        let max = -Infinity;
-        points.forEach((point) => {
-            const value = traceNumber(point.values?.[channel.key]);
-            if (value === null) return;
-            min = Math.min(min, value + getTraceChannelOffset(channel.key));
-            max = Math.max(max, value + getTraceChannelOffset(channel.key));
-        });
-        if (!Number.isFinite(min) || !Number.isFinite(max)) { min = -1; max = 1; }
-        const span = Math.max(1e-6, max - min);
-        const padding = Math.max(span * 0.08, channel.unit === 'ON/OFF' ? 0.6 : 0.001);
-        const expandedMin = min - padding;
-        const expandedMax = max + padding;
-        const expandedSpan = Math.max(1e-6, expandedMax - expandedMin);
-        const zoom = Math.max(0.1, state.trace.independentValueZoom || 1);
-        const center = expandedMin + expandedSpan * THREE.MathUtils.clamp(state.trace.independentValueZoomCenter ?? 0.5, 0, 1);
-        const zoomedSpan = expandedSpan / zoom;
-        layouts.set(channel.key, {
-            min: center - zoomedSpan * 0.5,
-            max: center + zoomedSpan * 0.5,
-            top: index * (bandHeight + gap),
-            height: bandHeight
-        });
-    });
-    return layouts;
-}
-
-function traceNearestPoint(time) {
-    if (!state.trace.points.length) return null;
-    let low = 0;
-    let high = state.trace.points.length - 1;
-    let best = state.trace.points[0];
-    while (low <= high) {
-        const mid = (low + high) >> 1;
-        const point = state.trace.points[mid];
-        if (Math.abs(point.time - time) < Math.abs(best.time - time)) best = point;
-        if (point.time < time) low = mid + 1;
-        else high = mid - 1;
-    }
-    return best;
-}
-
-function traceFormatChannelValue(channel, value) {
-    const numeric = traceNumber(value);
-    if (numeric === null) return '--';
-    if (channel.unit === 'hex') return `0x${Math.trunc(numeric).toString(16).toUpperCase()}`;
-    if (channel.unit === 'ON/OFF') return numeric ? 'ON' : 'OFF';
-    return Math.abs(numeric) >= 1000 ? numeric.toFixed(1) : numeric.toFixed(3);
-}
-
-function traceUpdateMeasurePanel(bounds, channels, visiblePoints) {
-    if (!el.traceMeasurePanel || !state.trace.measuring) return;
-    const hasBoth = Number.isFinite(state.trace.cursorTime) && Number.isFinite(state.trace.cursorTimeB);
-    if (el.traceDeltaTime) el.traceDeltaTime.textContent = hasBoth ? `${Math.abs(state.trace.cursorTimeB - state.trace.cursorTime).toFixed(3)}s` : '0.000s';
-    if (!el.traceMeasureBody || !hasBoth) {
-        if (el.traceMeasureBody) el.traceMeasureBody.replaceChildren();
-        return;
-    }
-    const low = Math.min(state.trace.cursorTime, state.trace.cursorTimeB);
-    const high = Math.max(state.trace.cursorTime, state.trace.cursorTimeB);
-    const pointA = traceNearestPoint(state.trace.cursorTime);
-    const pointB = traceNearestPoint(state.trace.cursorTimeB);
-    const fragment = document.createDocumentFragment();
-    channels.forEach((channel) => {
-        let rangeMin = Infinity;
-        let rangeMax = -Infinity;
-        visiblePoints.forEach((point) => {
-            if (point.time < low || point.time > high) return;
-            const value = traceNumber(point.values?.[channel.key]);
-            if (value === null) return;
-            rangeMin = Math.min(rangeMin, value);
-            rangeMax = Math.max(rangeMax, value);
-        });
-        const item = document.createElement('div');
-        item.className = 'trace-measure-channel';
-        const title = document.createElement('div');
-        title.className = 'trace-measure-channel-title';
-        title.textContent = `${channel.robotName} · ${channel.name}`;
-        const grid = document.createElement('div');
-        grid.className = 'trace-measure-grid';
-        [['Val A', pointA?.values?.[channel.key]], ['Val B', pointB?.values?.[channel.key]], ['Min', rangeMin], ['Max', rangeMax]]
-            .forEach(([label, value]) => {
-                const cell = document.createElement('span');
-                cell.innerHTML = `<small>${label}</small><strong>${traceFormatChannelValue(channel, value)}</strong>`;
-                grid.append(cell);
-            });
-        item.append(title, grid);
-        fragment.append(item);
-    });
-    el.traceMeasureBody.replaceChildren(fragment);
-}
-
-function drawTraceChart() {
-    const canvas = el.traceCanvas;
-    if (!canvas) return;
-    const { width, height, padding, chartWidth, chartHeight } = getTraceCanvasBounds();
-    const ratio = Math.max(1, el.traceCanvas.ownerDocument?.defaultView?.devicePixelRatio || window.devicePixelRatio || 1);
-    const pixelWidth = Math.round(width * ratio);
-    const pixelHeight = Math.round(height * ratio);
-    if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
-        canvas.width = pixelWidth;
-        canvas.height = pixelHeight;
-    }
-    const context = canvas.getContext('2d');
-    if (!context) return;
-    context.setTransform(ratio, 0, 0, ratio, 0, 0);
-    context.clearRect(0, 0, width, height);
-    context.fillStyle = '#0b1220';
-    context.fillRect(0, 0, width, height);
-    const bounds = state.trace.chart.auto ? traceChartBounds() : state.trace.chart;
-    const tRange = Math.max(0.000001, bounds.tMax - bounds.tMin);
-    const vRange = Math.max(0.000001, bounds.vMax - bounds.vMin);
-    const xOf = (time) => padding.left + ((time - bounds.tMin) / tRange) * chartWidth;
-    const yOf = (value) => padding.top + (1 - (value - bounds.vMin) / vRange) * chartHeight;
-    const channels = getTraceSelectedChannels();
-    const visiblePoints = getTraceVisiblePoints(bounds);
-    if (el.traceChartEmpty) {
-        el.traceChartEmpty.style.display = channels.length && state.trace.points.length ? 'none' : 'flex';
-        el.traceChartEmpty.textContent = channels.length ? '데이터 없음' : '채널을 선택하세요';
-    }
-    context.font = '10px JetBrains Mono, monospace';
-    context.lineWidth = 1;
-    context.strokeStyle = 'rgba(148, 163, 184, 0.14)';
-    context.fillStyle = '#64748b';
-    const timeInterval = traceNiceInterval(tRange, 10);
-    const valueInterval = traceNiceInterval(vRange, 8);
-    context.textAlign = 'center';
-    for (let time = Math.ceil(bounds.tMin / timeInterval) * timeInterval; time <= bounds.tMax + timeInterval * 0.01; time += timeInterval) {
-        const x = xOf(time);
-        context.beginPath(); context.moveTo(x, padding.top); context.lineTo(x, padding.top + chartHeight); context.stroke();
-        context.fillText(`${time.toFixed(timeInterval >= 1 ? 1 : Math.max(2, Math.ceil(-Math.log10(timeInterval))))}s`, x, height - 8);
-    }
-    if (!state.trace.independentScale) {
-        context.textAlign = 'right';
-        for (let value = Math.ceil(bounds.vMin / valueInterval) * valueInterval; value <= bounds.vMax + valueInterval * 0.01; value += valueInterval) {
-            const y = yOf(value);
-            context.beginPath(); context.moveTo(padding.left, y); context.lineTo(padding.left + chartWidth, y); context.stroke();
-            context.fillText(value.toPrecision(valueInterval >= 1 ? 4 : 3), padding.left - 8, y + 3);
-        }
-    } else {
-        context.textAlign = 'right';
-        context.fillStyle = 'rgba(255,255,255,0.25)';
-        context.fillText('IND.', padding.left - 8, padding.top + 10);
-    }
-    const layouts = state.trace.independentScale ? traceIndependentLayouts(channels, visiblePoints, chartHeight) : null;
-    channels.forEach((channel, channelIndex) => {
-        let started = false;
-        context.beginPath();
-        context.strokeStyle = TRACE_CHART_COLORS[channelIndex % TRACE_CHART_COLORS.length];
-        context.lineWidth = state.trace.selectedChannelKey === channel.key ? 2.8 : 1.5;
-        const layout = layouts?.get(channel.key);
-        visiblePoints.forEach((point) => {
-            const raw = traceNumber(point.values?.[channel.key]);
-            const value = raw === null ? null : raw + getTraceChannelOffset(channel.key);
-            if (value === null) { started = false; return; }
-            const x = xOf(Number(point.time) || 0);
-            const y = layout
-                ? padding.top + layout.top + (1 - (value - layout.min) / Math.max(1e-9, layout.max - layout.min)) * layout.height
-                : yOf(value);
-            if (!started) { context.moveTo(x, y); started = true; } else context.lineTo(x, y);
-        });
-        context.stroke();
-        if (state.trace.showDots && visiblePoints.length < 1000) {
-            context.fillStyle = TRACE_CHART_COLORS[channelIndex % TRACE_CHART_COLORS.length];
-            visiblePoints.forEach((point) => {
-                const raw = traceNumber(point.values?.[channel.key]);
-                if (raw === null) return;
-                const value = raw + getTraceChannelOffset(channel.key);
-                const x = xOf(Number(point.time) || 0);
-                const y = layout
-                    ? padding.top + layout.top + (1 - (value - layout.min) / Math.max(1e-9, layout.max - layout.min)) * layout.height
-                    : yOf(value);
-                context.beginPath(); context.arc(x, y, 2, 0, Math.PI * 2); context.fill();
-            });
-        }
-    });
-    context.strokeStyle = 'rgba(255,255,255,0.08)';
-    context.strokeRect(padding.left, padding.top, chartWidth, chartHeight);
-    if (state.trace.drag.active && state.trace.navMode === 'zoom') {
-        context.fillStyle = 'rgba(105,240,174,0.1)';
-        context.strokeStyle = 'rgba(105,240,174,0.6)';
-        const x = Math.min(state.trace.drag.startX, state.trace.drag.currentX);
-        const y = Math.min(state.trace.drag.startY, state.trace.drag.currentY);
-        const w = Math.abs(state.trace.drag.currentX - state.trace.drag.startX);
-        const h = Math.abs(state.trace.drag.currentY - state.trace.drag.startY);
-        context.fillRect(x, y, w, h); context.strokeRect(x, y, w, h);
-    }
-    if (state.trace.measuring && Number.isFinite(state.trace.cursorTime) && Number.isFinite(state.trace.cursorTimeB)) {
-        const cursorStart = Math.max(padding.left, Math.min(padding.left + chartWidth, xOf(Math.min(state.trace.cursorTime, state.trace.cursorTimeB))));
-        const cursorEnd = Math.max(padding.left, Math.min(padding.left + chartWidth, xOf(Math.max(state.trace.cursorTime, state.trace.cursorTimeB))));
-        context.fillStyle = 'rgba(105, 240, 174, 0.06)';
-        if (cursorEnd > cursorStart) context.fillRect(cursorStart, padding.top, cursorEnd - cursorStart, chartHeight);
-    }
-    const cursors = [state.trace.cursorTime, state.trace.measuring ? state.trace.cursorTimeB : null].filter(Number.isFinite);
-    cursors.forEach((time, index) => {
-        const x = xOf(time);
-        context.strokeStyle = index ? '#fbbf24' : '#f8fafc';
-        context.fillStyle = index ? '#fbbf24' : '#f8fafc';
-        context.font = '700 10px Inter, system-ui, sans-serif';
-        context.textAlign = 'center';
-        context.fillText(index ? 'B' : 'A', x, padding.top - 8);
-        context.setLineDash([4, 3]);
-        context.beginPath(); context.moveTo(x, padding.top); context.lineTo(x, padding.top + chartHeight); context.stroke();
-        context.setLineDash([]);
-    });
-    traceUpdateMeasurePanel(bounds, channels, visiblePoints);
-    if (el.traceCursorReadout && Number.isFinite(state.trace.hoverTime)) {
-        const nearest = traceNearestPoint(state.trace.hoverTime);
-        if (nearest) {
-            el.traceCursorReadout.style.display = 'flex';
-            el.traceCursorReadout.replaceChildren();
-            const timeLabel = document.createElement('strong');
-            timeLabel.textContent = `${Number(nearest.time).toFixed(3)}s`;
-            el.traceCursorReadout.append(timeLabel);
-            channels.forEach((channel, channelIndex) => {
-                const valueLabel = document.createElement('span');
-                const marker = document.createElement('i');
-                marker.style.background = TRACE_CHART_COLORS[channelIndex % TRACE_CHART_COLORS.length];
-                valueLabel.append(marker, document.createTextNode(`${channel.robotName} · ${channel.name}: ${traceFormatChannelValue(channel, nearest.values?.[channel.key])}`));
-                el.traceCursorReadout.append(valueLabel);
-            });
-        }
-    } else if (el.traceCursorReadout) el.traceCursorReadout.style.display = 'none';
-}
-
-function traceTimeFromCanvasEvent(event) {
-    const canvas = el.traceCanvas;
-    const rect = canvas?.getBoundingClientRect();
-    if (!rect || !state.trace.points.length) return null;
-    const { padding, chartWidth } = getTraceCanvasBounds();
-    const bounds = state.trace.chart.auto ? traceChartBounds() : state.trace.chart;
-    const x = THREE.MathUtils.clamp(event.clientX - rect.left, padding.left, padding.left + chartWidth);
-    return bounds.tMin + ((x - padding.left) / chartWidth) * (bounds.tMax - bounds.tMin);
-}
-
-function traceCursorReadout() {
-    if (!Number.isFinite(state.trace.cursorTime) || !state.trace.points.length) return '';
-    const nearest = state.trace.points.reduce((best, point) => (
-        Math.abs(point.time - state.trace.cursorTime) < Math.abs(best.time - state.trace.cursorTime) ? point : best
-    ), state.trace.points[0]);
-    const first = getTraceSelectedChannels()[0];
-    const value = first ? traceNumber(nearest.values?.[first.key]) : null;
-    const delta = state.trace.measuring && Number.isFinite(state.trace.cursorTimeB)
-        ? ` Δt=${Math.abs(state.trace.cursorTimeB - state.trace.cursorTime).toFixed(4)}s`
-        : '';
-    return `t=${Number(nearest.time).toFixed(4)}s${value === null ? '' : ` · ${first.name}=${value.toFixed(4)}`}${delta}`;
-}
-
-function startTraceCapture() {
-    refreshTraceSelectors(true);
-    state.trace.intervalMs = normalizedTraceInterval(el.traceInterval?.value, state.trace.intervalMs);
-    state.trace.points = [];
-    state.trace.clockSec = 0;
-    state.trace.captureStartAt = performance.now();
-    state.trace.lastSampleAt = state.trace.captureStartAt;
-    state.trace.lastRenderAt = 0;
-    state.trace.previousValues = new Map();
-    state.trace.robotCache.clear();
-    state.trace.cursorTime = null;
-    state.trace.cursorTimeB = null;
-    state.trace.hoverTime = null;
-    state.trace.importedChannelKeys.clear();
-    state.trace.chart.auto = true;
-    state.trace.chart.zoomed = false;
-    state.trace.running = true;
-    state.trace.paused = false;
-    addTraceLog(`Trace started (${state.trace.intervalMs} ms)`);
-    sampleTrace(state.trace.captureStartAt, true);
-    updateTraceStatus(uiText('Sampling'), 'running');
-    updateTraceControls();
-    requestRender();
-}
-
-function stopTraceCapture() {
-    if (!state.trace.running) return;
-    state.trace.running = false;
-    state.trace.paused = true;
-    addTraceLog(`Trace stopped (${state.trace.points.length} samples)`);
-    updateTraceStatus(uiFormat('Stopped ({count} samples)', { count: state.trace.points.length }), 'paused');
-    updateTraceControls();
-    drawTraceChart();
-}
-
-function resetTraceCapture() {
-    state.trace.running = false;
-    state.trace.paused = false;
-    state.trace.points = [];
-    state.trace.clockSec = 0;
-    state.trace.lastSampleAt = 0;
-    state.trace.previousValues = new Map();
-    state.trace.robotCache.clear();
-    state.trace.cursorTime = null;
-    state.trace.cursorTimeB = null;
-    state.trace.hoverTime = null;
-    state.trace.importedChannelKeys.clear();
-    resetTraceChannelOffsets();
-    state.trace.selectedChannelKey = null;
-    state.trace.independentValueZoom = 1;
-    state.trace.independentValueZoomCenter = 0.5;
-    state.trace.chart.auto = true;
-    state.trace.chart.zoomed = false;
-    addTraceLog('Trace reset');
-    updateTraceStatus(uiText('Ready'));
-    updateTraceControls();
-    drawTraceChart();
-}
-
-function saveTraceCsv() {
-    if (!state.trace.points.length) return;
-    const channels = getTraceSelectedChannels();
-    const robotIds = new Set(channels.map((channel) => channel.robotId).filter(Boolean));
-    const exportChannels = robotIds.size === 1
-        ? channels.map((channel) => ({ ...channel, exportKey: channel.id }))
-        : channels;
-    const csv = serializeTraceCsv(state.trace.points, exportChannels);
-    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-    const anchor = document.createElement('a');
-    anchor.href = url;
-    anchor.download = `trace-${new Date().toISOString().replace(/[:.]/g, '-')}.csv`;
-    anchor.click();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-    addTraceLog(`CSV saved (${state.trace.points.length} samples)`);
-    updateTraceStatus(uiText('CSV 저장 완료'));
-}
-
-function loadTraceCsv(file) {
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-        const parsed = parseTraceCsv(reader.result);
-        const activeRobotIds = getArticulatedRobots().map((robot) => getTraceRobotId(robot)).filter(Boolean);
-        const headerMap = new Map();
-        parsed.headers.forEach((header) => {
-            if (!header || header === 'time') return;
-            const mapped = header.includes('::') || activeRobotIds.length !== 1
-                ? header
-                : createTraceChannelKey(activeRobotIds[0], header);
-            headerMap.set(header, mapped);
-        });
-        const points = parsed.points.map((point) => ({
-            time: point.time,
-            values: Object.fromEntries(Object.entries(point.values || {}).map(([key, value]) => [headerMap.get(key) || key, value]))
-        }));
-        const importedKeys = [...new Set(parsed.headers
-            .filter((header) => header && header !== 'time')
-            .map((header) => headerMap.get(header) || header))];
-        state.trace.running = false;
-        state.trace.paused = false;
-        state.trace.points = points.slice(-TRACE_MAX_POINTS);
-        state.trace.importedChannelKeys = new Set(importedKeys);
-        state.trace.selectedChannelKeys = new Set(state.trace.importedChannelKeys);
-        state.trace.selectedRobotIds = new Set([...state.trace.importedChannelKeys]
-            .map((key) => splitTraceChannelKey(key).robotId).filter(Boolean));
-        state.trace.hoverTime = null;
-        state.trace.chart.auto = true;
-        state.trace.chart.zoomed = false;
-        addTraceLog(`CSV loaded (${state.trace.points.length} samples)`);
-        updateTraceStatus(uiFormat('CSV loaded ({count} samples)', { count: state.trace.points.length }));
-        refreshTraceSelectors(true);
-        updateTraceControls();
-        drawTraceChart();
-    };
-    reader.onerror = () => updateTraceStatus(uiText('CSV 읽기 실패'), 'error');
-    reader.readAsText(file);
-}
-
-function traceCanvasPoint(event) {
-    const rect = el.traceCanvas?.getBoundingClientRect();
-    if (!rect) return null;
-    return { x: event.clientX - rect.left, y: event.clientY - rect.top, rect };
-}
-
-function traceCanvasTimeAtX(x, bounds = state.trace.chart.auto ? traceChartBounds() : state.trace.chart) {
-    const { padding, chartWidth } = getTraceCanvasBounds();
-    const clamped = THREE.MathUtils.clamp(Number(x) || 0, padding.left, padding.left + chartWidth);
-    return bounds.tMin + ((clamped - padding.left) / chartWidth) * Math.max(0.000001, bounds.tMax - bounds.tMin);
-}
-
-function traceCanvasValueAtY(y, bounds = state.trace.chart.auto ? traceChartBounds() : state.trace.chart) {
-    const { padding, chartHeight } = getTraceCanvasBounds();
-    const clamped = THREE.MathUtils.clamp(Number(y) || 0, padding.top, padding.top + chartHeight);
-    return bounds.vMin + (1 - (clamped - padding.top) / chartHeight) * Math.max(0.000001, bounds.vMax - bounds.vMin);
-}
-
-function traceChannelPlotY(channel, value, bounds, layouts) {
-    const { padding, chartHeight } = getTraceCanvasBounds();
-    const layout = layouts?.get(channel.key);
-    if (layout) {
-        return padding.top + layout.top + (1 - (value - layout.min) / Math.max(1e-9, layout.max - layout.min)) * layout.height;
-    }
-    return padding.top + (1 - (value - bounds.vMin) / Math.max(1e-9, bounds.vMax - bounds.vMin)) * chartHeight;
-}
-
-function distanceToSegmentSq(px, py, x1, y1, x2, y2) {
-    const dx = x2 - x1;
-    const dy = y2 - y1;
-    if (!dx && !dy) return (px - x1) ** 2 + (py - y1) ** 2;
-    const length = dx * dx + dy * dy;
-    const ratio = THREE.MathUtils.clamp(((px - x1) * dx + (py - y1) * dy) / length, 0, 1);
-    const cx = x1 + ratio * dx;
-    const cy = y1 + ratio * dy;
-    return (px - cx) ** 2 + (py - cy) ** 2;
-}
-
-function hitTraceChannel(x, y, bounds) {
-    const channels = getTraceSelectedChannels();
-    const visiblePoints = getTraceVisiblePoints(bounds);
-    if (!channels.length || !visiblePoints.length) return null;
-    const { padding, chartWidth } = getTraceCanvasBounds();
-    const timeRange = Math.max(0.000001, bounds.tMax - bounds.tMin);
-    const valueLayouts = state.trace.independentScale
-        ? traceIndependentLayouts(channels, visiblePoints, getTraceCanvasBounds().chartHeight)
-        : null;
-    let best = null;
-    let bestDistance = 64;
-    channels.forEach((channel) => {
-        let previous = null;
-        visiblePoints.forEach((point) => {
-            const raw = traceNumber(point.values?.[channel.key]);
-            if (raw === null) {
-                previous = null;
-                return;
-            }
-            const value = raw + getTraceChannelOffset(channel.key);
-            const pointX = padding.left + ((point.time - bounds.tMin) / timeRange) * chartWidth;
-            const pointY = traceChannelPlotY(channel, value, bounds, valueLayouts);
-            if (previous) {
-                const distance = distanceToSegmentSq(x, y, previous.x, previous.y, pointX, pointY);
-                if (distance < bestDistance) {
-                    bestDistance = distance;
-                    best = channel;
-                }
-            }
-            previous = { x: pointX, y: pointY };
-        });
-    });
-    return best;
-}
-
-function updateTraceCursorReadoutPosition(point) {
-    if (!el.traceCursorReadout || !point) return;
-    const areaRect = el.traceChartContainer?.parentElement?.getBoundingClientRect?.();
-    const offsetX = areaRect ? point.rect.left - areaRect.left : point.x;
-    const offsetY = areaRect ? point.rect.top - areaRect.top : point.y;
-    el.traceCursorReadout.style.left = `${Math.max(4, offsetX + point.x + 14)}px`;
-    el.traceCursorReadout.style.top = `${Math.max(4, offsetY + point.y + 14)}px`;
-}
-
-function handleTraceKeyDown(event) {
-    const traceOpen = state.panelWindows?.has('trace-panel')
-        || (el.tracePanel && !el.tracePanel.classList.contains('panel-user-hidden'));
-    if (!traceOpen) return;
-    if (event.target?.matches?.('input, textarea, select, [contenteditable="true"]')) return;
-    const key = String(event.key || '').toLowerCase();
-    if (key === 'v') setTraceNavMode('move');
-    else if (key === 'p') setTraceNavMode('pan');
-    else if (key === 'z') setTraceNavMode('zoom');
-    else if (key === 's') {
-        state.trace.independentScale = !state.trace.independentScale;
-        addTraceLog(`Independent scale ${state.trace.independentScale ? 'enabled' : 'disabled'}`);
-        updateTraceControls();
-        drawTraceChart();
-    } else if (key === 'm') setTraceMeasureMode();
-    else if (key === 'escape' && state.trace.measuring) setTraceMeasureMode(false);
-    else return;
-    event.preventDefault();
-}
-
-function setupTraceChartInteractions() {
-    const canvas = el.traceCanvas;
-    if (!canvas || canvas.dataset.traceInteractionsReady === 'true') return;
-    canvas.dataset.traceInteractionsReady = 'true';
-    canvas.addEventListener('pointerdown', (event) => {
-        if (event.button !== 0 || !state.trace.points.length) return;
-        const point = traceCanvasPoint(event);
-        if (!point) return;
-        const bounds = state.trace.chart.auto ? traceChartBounds() : state.trace.chart;
-        const { padding, chartWidth, chartHeight } = getTraceCanvasBounds();
-        if (state.trace.navMode === 'move') {
-            const hit = hitTraceChannel(point.x, point.y, bounds);
-            if (hit) state.trace.selectedChannelKey = hit.key;
-            const selected = state.trace.selectedChannelKey
-                ? getTraceSelectedChannels().find((channel) => channel.key === state.trace.selectedChannelKey)
-                : null;
-            if (!selected) {
-                updateTraceStatus(uiText('이동할 채널을 먼저 선택하세요'));
-                return;
-            }
-            state.trace.move.active = true;
-            state.trace.move.startY = point.y;
-            state.trace.move.startOffset = getTraceChannelOffset(selected.key);
-            renderTraceChannelList();
-            event.preventDefault();
-            if (Number.isFinite(event.pointerId)) canvas.setPointerCapture?.(event.pointerId);
-            drawTraceChart();
-            return;
-        }
-        if (state.trace.measuring && point.y < padding.top + 16) {
-            const cursorCandidates = [
-                ['A', state.trace.cursorTime, '#f8fafc'],
-                ['B', state.trace.cursorTimeB, '#fbbf24']
-            ];
-            const nearest = cursorCandidates
-                .filter(([, time]) => Number.isFinite(time))
-                .map(([name, time]) => ({ name, distance: Math.abs(point.x - (padding.left + ((time - bounds.tMin) / Math.max(0.000001, bounds.tMax - bounds.tMin)) * chartWidth)) }))
-                .sort((a, b) => a.distance - b.distance)[0];
-            if (nearest && nearest.distance < 20) {
-                state.trace.cursorDrag = nearest.name;
-                event.preventDefault();
-                if (Number.isFinite(event.pointerId)) canvas.setPointerCapture?.(event.pointerId);
-                return;
-            }
-        }
-        state.trace.drag = { active: true, startX: point.x, startY: point.y, currentX: point.x, currentY: point.y };
-        if (Number.isFinite(event.pointerId)) canvas.setPointerCapture?.(event.pointerId);
-        event.preventDefault();
-    });
-    canvas.addEventListener('pointermove', (event) => {
-        const point = traceCanvasPoint(event);
-        if (!point) return;
-        const bounds = state.trace.chart.auto ? traceChartBounds() : state.trace.chart;
-        const { padding, chartWidth, chartHeight } = getTraceCanvasBounds();
-        if (state.trace.cursorDrag) {
-            const time = traceCanvasTimeAtX(point.x, bounds);
-            if (state.trace.cursorDrag === 'A') state.trace.cursorTime = time;
-            else state.trace.cursorTimeB = time;
-            updateTraceCursorReadoutPosition(point);
-            drawTraceChart();
-            return;
-        }
-        if (state.trace.move.active) {
-            const selected = getTraceSelectedChannels().find((channel) => channel.key === state.trace.selectedChannelKey);
-            if (selected) {
-                const layouts = state.trace.independentScale
-                    ? traceIndependentLayouts(getTraceSelectedChannels(), getTraceVisiblePoints(bounds), chartHeight)
-                    : null;
-                const layout = layouts?.get(selected.key);
-                const span = layout?.max - layout?.min || bounds.vMax - bounds.vMin;
-                setTraceChannelOffset(selected.key, state.trace.move.startOffset + ((state.trace.move.startY - point.y) / chartHeight) * span);
-            }
-            drawTraceChart();
-            return;
-        }
-        if (state.trace.drag.active) {
-            if (state.trace.navMode === 'pan') {
-                const previousX = state.trace.drag.currentX;
-                const previousY = state.trace.drag.currentY;
-                const deltaTime = traceCanvasTimeAtX(previousX, bounds) - traceCanvasTimeAtX(point.x, bounds);
-                const deltaValue = traceCanvasValueAtY(previousY, bounds) - traceCanvasValueAtY(point.y, bounds);
-                state.trace.chart = {
-                    ...bounds,
-                    tMin: bounds.tMin + deltaTime,
-                    tMax: bounds.tMax + deltaTime,
-                    vMin: bounds.vMin + deltaValue,
-                    vMax: bounds.vMax + deltaValue,
-                    auto: false,
-                    zoomed: true
-                };
-            }
-            state.trace.drag.currentX = point.x;
-            state.trace.drag.currentY = point.y;
-            drawTraceChart();
-            return;
-        }
-        const insidePlot = point.x >= padding.left && point.x <= padding.left + chartWidth
-            && point.y >= padding.top && point.y <= padding.top + chartHeight;
-        state.trace.hoverTime = insidePlot ? traceCanvasTimeAtX(point.x, bounds) : null;
-        if (insidePlot) updateTraceCursorReadoutPosition(point);
-        drawTraceChart();
-    });
-    canvas.addEventListener('pointerup', (event) => {
-        const point = traceCanvasPoint(event);
-        const drag = state.trace.drag;
-        if (state.trace.move.active) {
-            state.trace.move.active = false;
-            if (Number.isFinite(event.pointerId)) canvas.releasePointerCapture?.(event.pointerId);
-            drawTraceChart();
-            return;
-        }
-        if (state.trace.cursorDrag) {
-            state.trace.cursorDrag = null;
-            if (Number.isFinite(event.pointerId)) canvas.releasePointerCapture?.(event.pointerId);
-            drawTraceChart();
-            return;
-        }
-        if (!drag || !point) return;
-        const distance = Math.hypot(drag.currentX - drag.startX, drag.currentY - drag.startY);
-        const bounds = state.trace.chart.auto ? traceChartBounds() : state.trace.chart;
-        if (distance < 5 && state.trace.measuring) {
-            const time = traceCanvasTimeAtX(drag.startX, bounds);
-            if (!Number.isFinite(state.trace.cursorTime)) state.trace.cursorTime = time;
-            else if (!Number.isFinite(state.trace.cursorTimeB)) state.trace.cursorTimeB = time;
-            else {
-                const aDistance = Math.abs(drag.startX - (getTraceCanvasBounds().padding.left + ((state.trace.cursorTime - bounds.tMin) / Math.max(0.000001, bounds.tMax - bounds.tMin)) * getTraceCanvasBounds().chartWidth));
-                const bDistance = Math.abs(drag.startX - (getTraceCanvasBounds().padding.left + ((state.trace.cursorTimeB - bounds.tMin) / Math.max(0.000001, bounds.tMax - bounds.tMin)) * getTraceCanvasBounds().chartWidth));
-                if (aDistance <= bDistance) state.trace.cursorTime = time;
-                else state.trace.cursorTimeB = time;
-            }
-        } else if (state.trace.navMode === 'zoom' && distance >= 5) {
-            const { padding, chartWidth, chartHeight } = getTraceCanvasBounds();
-            const t1 = traceCanvasTimeAtX(drag.startX, bounds);
-            const t2 = traceCanvasTimeAtX(drag.currentX, bounds);
-            const v1 = traceCanvasValueAtY(drag.startY, bounds);
-            const v2 = traceCanvasValueAtY(drag.currentY, bounds);
-            if (Math.abs(t1 - t2) > state.trace.intervalMs / 1000 && Math.abs(v1 - v2) > 1e-6) {
-                state.trace.chart = {
-                    ...bounds,
-                    tMin: Math.min(t1, t2),
-                    tMax: Math.max(t1, t2),
-                    vMin: Math.min(v1, v2),
-                    vMax: Math.max(v1, v2),
-                    auto: false,
-                    zoomed: true
-                };
-            }
-        }
-        state.trace.drag.active = false;
-        if (Number.isFinite(event.pointerId)) canvas.releasePointerCapture?.(event.pointerId);
-        drawTraceChart();
-    });
-    canvas.addEventListener('pointercancel', () => {
-        state.trace.drag.active = false;
-        state.trace.move.active = false;
-        state.trace.cursorDrag = null;
-        drawTraceChart();
-    });
-    canvas.addEventListener('wheel', (event) => {
-        if (!state.trace.points.length) return;
-        event.preventDefault();
-        const point = traceCanvasPoint(event);
-        if (!point) return;
-        const { padding, chartWidth, chartHeight } = getTraceCanvasBounds();
-        const bounds = state.trace.chart.auto ? traceChartBounds() : state.trace.chart;
-        const factor = event.deltaY > 0 ? 1.1 : 0.9;
-        const overValueAxis = point.x >= 0 && point.x < padding.left && point.y >= padding.top && point.y <= padding.top + chartHeight;
-        if (overValueAxis) {
-            if (state.trace.independentScale) {
-                state.trace.independentValueZoomCenter = THREE.MathUtils.clamp((point.y - padding.top) / chartHeight, 0, 1);
-                state.trace.independentValueZoom = THREE.MathUtils.clamp(state.trace.independentValueZoom / factor, 0.1, 50);
-            } else {
-                const center = traceCanvasValueAtY(point.y, bounds);
-                const range = Math.max(1e-6, bounds.vMax - bounds.vMin) * factor;
-                state.trace.chart = { ...bounds, vMin: center - range * 0.5, vMax: center + range * 0.5, auto: false, zoomed: true };
-            }
-            drawTraceChart();
-            return;
-        }
-        const range = Math.max(state.trace.intervalMs / 1000, bounds.tMax - bounds.tMin) * factor;
-        const center = state.trace.chart.auto ? bounds.tMax : traceCanvasTimeAtX(point.x, bounds);
-        state.trace.chart = {
-            ...bounds,
-            tMin: state.trace.chart.auto ? center - range : center - (center - bounds.tMin) * factor,
-            tMax: state.trace.chart.auto ? center : center + (bounds.tMax - center) * factor,
-            auto: false,
-            zoomed: true
-        };
-        drawTraceChart();
-    }, { passive: false });
-    canvas.addEventListener('contextmenu', (event) => {
-        event.preventDefault();
-        state.trace.drag.active = false;
-        state.trace.move.active = false;
-        state.trace.cursorDrag = null;
-        state.trace.hoverTime = null;
-        resetTraceChannelOffsets();
-        state.trace.independentValueZoom = 1;
-        state.trace.independentValueZoomCenter = 0.5;
-        state.trace.chart.auto = true;
-        state.trace.chart.zoomed = false;
-        addTraceLog('Chart view reset');
-        drawTraceChart();
-    });
-    canvas.addEventListener('mouseleave', () => {
-        if (!state.trace.drag.active && !state.trace.move.active && !state.trace.cursorDrag) {
-            state.trace.hoverTime = null;
-            drawTraceChart();
-        }
-    });
-}
-
-function setupTraceMeasurePanelInteractions() {
-    const panel = el.traceMeasurePanel;
-    if (!panel || panel.dataset.traceInteractionsReady === 'true') return;
-    panel.dataset.traceInteractionsReady = 'true';
-    let interaction = null;
-    panel.addEventListener('pointerdown', (event) => {
-        if (event.target.closest('button')) return;
-        const rect = panel.getBoundingClientRect();
-        const mode = event.target.closest('.trace-measure-resizer-left') ? 'resize-left'
-            : event.target.closest('.trace-measure-resizer-right') ? 'resize-right' : 'drag';
-        interaction = { mode, startX: event.clientX, startY: event.clientY, left: rect.left, top: rect.top, width: rect.width, height: rect.height };
-        panel.setPointerCapture?.(event.pointerId);
-        event.preventDefault();
-    });
-    panel.addEventListener('pointermove', (event) => {
-        if (!interaction) return;
-        const dx = event.clientX - interaction.startX;
-        const dy = event.clientY - interaction.startY;
-        if (interaction.mode === 'drag') {
-            panel.style.right = 'auto';
-            panel.style.left = `${Math.max(0, interaction.left - (el.traceChartContainer?.getBoundingClientRect?.().left || 0) + dx)}px`;
-            panel.style.top = `${Math.max(0, interaction.top - (el.traceChartContainer?.getBoundingClientRect?.().top || 0) + dy)}px`;
-        } else {
-            const width = THREE.MathUtils.clamp(interaction.width + (interaction.mode === 'resize-left' ? -dx : dx), 240, 760);
-            panel.style.width = `${width}px`;
-            panel.style.height = `${Math.max(150, interaction.height + dy)}px`;
-        }
-    });
-    panel.addEventListener('pointerup', (event) => {
-        interaction = null;
-        panel.releasePointerCapture?.(event.pointerId);
-    });
-}
-
 function setupTracePanel() {
     if (!el.tracePanel) return;
-    if (el.traceInterval && !el.traceInterval.options.length) {
-        TRACE_INTERVALS.forEach((interval) => {
-            const option = document.createElement('option');
-            option.value = String(interval);
-            option.textContent = `${interval} ms`;
-            el.traceInterval.append(option);
-        });
-        el.traceInterval.value = String(state.trace.intervalMs);
+    state.trace = createTracePanel(el.tracePanel, {
+        applyStyles: popup => applyPanelWindowStyles(popup, 'trace-panel'),
+        getRobots: () => getArticulatedRobots().map(robot => {
+            const { controller, sample } = getTraceControllerSample(robot);
+            return {
+                robot,
+                id: getTraceRobotId(robot),
+                name: getTraceRobotName(robot),
+                source: getTraceSource(robot, controller),
+                ip: controller?.ipAddress,
+                hasTelemetry: !!sample?.telemetry,
+                joints: robot.userData.joints?.length || 0
+            };
+        }),
+        readValues: getTraceRobotValues,
+        requestRender
+    });
+}
+
+// Allow the same viewport to retain more labels in shorter translations. Measure
+// the full row once and fold the widest labels first, keeping Tool and Wobj IDs.
+function fitPanelLauncher() {
+    const dock = el.panelLauncher;
+    for (const button of dock.querySelectorAll('.dock-icon')) button.classList.remove('dock-icon');
+    if (window.matchMedia('(max-width: 1180px)').matches) return;
+    let excess = dock.scrollWidth - dock.clientWidth;
+    if (excess <= 0) return;
+    const iconWidth = parseFloat(getComputedStyle(dock).getPropertyValue('--dock-icon-width'));
+    const candidates = [...dock.querySelectorAll(':scope > button')]
+        .filter(button => !button.querySelector('#wobj-launcher-label, #tcp-launcher-label'))
+        .map(button => ({ button, width: button.getBoundingClientRect().width }))
+        .filter(item => item.width > iconWidth)
+        .sort((a, b) => b.width - a.width);
+    for (const { button, width } of candidates) {
+        button.classList.add('dock-icon');
+        excess -= width - iconWidth;
+        if (excess <= -1) break;
     }
-    el.traceStart?.addEventListener('click', startTraceCapture);
-    el.traceStop?.addEventListener('click', stopTraceCapture);
-    el.traceReset?.addEventListener('click', resetTraceCapture);
-    el.traceSave?.addEventListener('click', saveTraceCsv);
-    el.traceLoad?.addEventListener('click', () => el.traceFileInput?.click());
-    el.traceFileInput?.addEventListener('change', () => {
-        loadTraceCsv(el.traceFileInput.files?.[0]);
-        el.traceFileInput.value = '';
-    });
-    el.traceInterval?.addEventListener('change', () => {
-        state.trace.intervalMs = normalizedTraceInterval(el.traceInterval.value, state.trace.intervalMs);
-        addTraceLog(`Sampling interval: ${state.trace.intervalMs} ms`);
-        updateTraceControls();
-    });
-    el.traceRobotList?.addEventListener('change', (event) => {
-        const input = event.target.closest('[data-trace-robot-id]');
-        if (!input) return;
-        if (input.checked) state.trace.selectedRobotIds.add(input.dataset.traceRobotId);
-        else state.trace.selectedRobotIds.delete(input.dataset.traceRobotId);
-        addTraceLog(`Robot ${input.checked ? 'selected' : 'unselected'}: ${input.dataset.traceRobotId}`);
-        renderTraceChannelList();
-        drawTraceChart();
-    });
-    el.traceModeMove?.addEventListener('click', () => setTraceNavMode('move'));
-    el.traceModePan?.addEventListener('click', () => setTraceNavMode('pan'));
-    el.traceModeZoom?.addEventListener('click', () => setTraceNavMode('zoom'));
-    el.traceModeScale?.addEventListener('click', () => {
-        state.trace.independentScale = !state.trace.independentScale;
-        addTraceLog(`Independent scale ${state.trace.independentScale ? 'enabled' : 'disabled'}`);
-        updateTraceControls();
-        drawTraceChart();
-    });
-    el.traceModeMeasure?.addEventListener('click', () => setTraceMeasureMode());
-    el.traceToggleDots?.addEventListener('click', () => {
-        state.trace.showDots = !state.trace.showDots;
-        addTraceLog(`Dots ${state.trace.showDots ? 'enabled' : 'disabled'}`);
-        updateTraceControls();
-        drawTraceChart();
-    });
-    el.traceToggleLog?.addEventListener('click', () => {
-        state.trace.showLog = !state.trace.showLog;
-        updateTraceControls();
-    });
-    el.traceClearLog?.addEventListener('click', () => {
-        state.trace.logs = [];
-        renderTraceLog();
-    });
-    el.traceResetChannels?.addEventListener('click', () => {
-        state.trace.selectedChannelKeys.clear();
-        state.trace.selectedChannelKey = null;
-        resetTraceChannelOffsets();
-        ensureTraceSelections();
-        renderTraceChannelList();
-        addTraceLog('Channel selection reset');
-        updateTraceControls();
-        drawTraceChart();
-    });
-    el.traceToggleChannels?.addEventListener('click', () => {
-        const panel = el.traceToggleChannels.closest('.trace-channel-panel');
-        panel?.classList.toggle('is-collapsed');
-        const expanded = !panel?.classList.contains('is-collapsed');
-        el.traceToggleChannels.setAttribute('aria-expanded', String(expanded));
-    });
-    el.traceCloseMeasure?.addEventListener('click', () => setTraceMeasureMode(false));
-    el.traceAutoScale?.addEventListener('click', () => {
-        state.trace.chart.auto = true;
-        state.trace.chart.zoomed = false;
-        drawTraceChart();
-    });
-    setupTraceChartInteractions();
-    setupTraceMeasurePanelInteractions();
-    document.addEventListener('keydown', handleTraceKeyDown);
-    if (typeof ResizeObserver === 'function') {
-        const observer = new ResizeObserver(() => drawTraceChart());
-        observer.observe(el.traceChartContainer || el.tracePanel);
-    }
-    refreshTraceSelectors(true);
-    updateTraceControls();
-    addTraceLog('Trace panel ready');
 }
 
 function setupEventListeners() {
+    // Fitting changes the status item's measured width. Defer label-driven
+    // changes so a ResizeObserver delivery never invalidates another observer.
+    const dockLayout = new ResizeObserver(() => requestAnimationFrame(fitPanelLauncher));
+    window.addEventListener('resize', fitPanelLauncher);
+    for (const label of el.panelLauncher.querySelectorAll('#wobj-launcher-label, #tcp-launcher-label')) {
+        dockLayout.observe(label);
+    }
+    document.fonts.addEventListener('loadingdone', fitPanelLauncher);
+    fitPanelLauncher();
     const statusItem = el.statStatus.parentElement;
     const statusLayout = new ResizeObserver(() => {
         statusItem.classList.toggle('dot-only', statusItem.scrollWidth > statusItem.clientWidth);
@@ -21616,10 +20499,10 @@ function setupEventListeners() {
         conveyorLastTimestamp = null;
         equipmentApp.runtime.lastTime = null;
         if (document.hidden) void saveMotionProjectNow();
-        else requestRender();
+        if (!document.hidden || state.trace?.running) requestRender();
     });
     window.addEventListener('pagehide', (event) => {
-        if (state.resetInProgress) return;
+        if (state.resetInProgress || state.workspaceRecovery.unloading) return;
         saveWorkspaceExitSnapshot();
         void Promise.resolve(saveMotionProjectNow()).catch((error) => {
             console.warn('Final workspace save failed:', error);
@@ -22205,10 +21088,9 @@ function setupEventListeners() {
     });
     document.querySelectorAll('[data-panel-toggle]').forEach((button) => {
         button.addEventListener('click', () => {
-            if (button.dataset.panelToggle === 'trace-panel') {
-                if (popOutPanel('trace-panel') === false) togglePanelVisibility('trace-panel');
-            }
-            else togglePanelVisibility(button.dataset.panelToggle);
+            const panelId = button.dataset.panelToggle;
+            if (panelId === 'trace-panel' && popOutPanel(panelId)) return;
+            togglePanelVisibility(panelId);
         });
     });
     el.shapeType?.addEventListener('change', () => {
@@ -22621,14 +21503,27 @@ function setupEventListeners() {
         event.preventDefault();
         closeInterferenceZoneEditor();
     });
+    el.interferenceZoneDialog?.addEventListener('input', event => {
+        if (event.target.matches('[data-interference-point], #interference-zone-method')
+            && state.interferenceEditor.draft) state.interferenceEditor.draft.geometry.axes = null;
+        // Coordinate selects need the previous reference until their change handler has run.
+        if (event.target.matches('input')) refreshVisibleInterferenceWarnings();
+    });
+    el.interferenceZoneDialog?.addEventListener('change', event => {
+        if (event.target.matches('select')) refreshVisibleInterferenceWarnings();
+    });
     el.interferenceZoneMethod?.addEventListener('change', () => {
         if (state.interferenceSnapMode) setInterferenceSnapMode(false);
         updateInterferenceZoneGeometryFields();
     });
-    const handleInterferenceZoneCoordinateChange = () => {
+    const handleInterferenceZoneCoordinateChange = (event) => {
         const draft = state.interferenceEditor.draft;
         if (!draft) return;
-        const previousReference = normalizeWorkObjectReference(draft.coordinateReference);
+        const previousReference = { ...draft.coordinateReference };
+        if (event.target === el.interferenceZoneTargetRobot && event.target.value !== 'all'
+            && previousReference.workObjectIndex === WOBJ_WORLD_INDEX) {
+            el.interferenceZoneCoordinateRobot.value = event.target.value;
+        }
         readInterferenceZoneDialogDraft();
         preserveInterferenceZoneGeometryOnCoordinateChange(draft, previousReference);
         writeInterferenceZoneDialogDraft();
@@ -22637,7 +21532,7 @@ function setupEventListeners() {
     el.interferenceZoneCoordinateRobot?.addEventListener('change', handleInterferenceZoneCoordinateChange);
     el.interferenceZoneCoordinateWobj?.addEventListener('change', handleInterferenceZoneCoordinateChange);
     el.interferenceZoneNext?.addEventListener('click', () => {
-        if (validateInterferenceZoneDraft().valid) setInterferenceZoneDialogStep('geometry');
+        if (validateInterferenceZoneDraft(true).valid) setInterferenceZoneDialogStep('geometry');
     });
     el.interferenceZonePrevious?.addEventListener('click', () => {
         if (state.interferenceSnapMode) setInterferenceSnapMode(false);
@@ -22655,6 +21550,7 @@ function setupEventListeners() {
         ));
     });
     el.endMonitoringClose?.addEventListener('click', closeEndMonitoringEditor);
+    el.endMonitoringDialog?.addEventListener('input', refreshVisibleInterferenceWarnings);
     el.endMonitoringDialog?.addEventListener('cancel', (event) => {
         event.preventDefault();
         closeEndMonitoringEditor();
@@ -22685,7 +21581,7 @@ function setupEventListeners() {
     const recordButton = document.getElementById('view-record');
     if (recordButton) state.viewRecording = createViewRecording({
         button: recordButton, editButton: document.getElementById('view-record-edit'),
-        getOutputWidth: selectedCaptureWidth,
+        getOutputWidth: selectedCaptureWidth, withCaptureBackground,
         editorDialog: document.getElementById('recording-editor'), state, requestRender, download: downloadGeneratedModelBlob, status: setStatus,
         getBeltAnimation: conveyorVisuals.getBeltAnimation
     });
@@ -22697,13 +21593,6 @@ function setupEventListeners() {
     el.virtualControllerRobot?.addEventListener('change', () => {
         if (state.virtualController.wanted) return;
         state.virtualController.targetRobotId = el.virtualControllerRobot.value || null;
-        state.virtualController.samples?.clear();
-        saveVirtualControllerSettings();
-        refreshVirtualControllerUi();
-    });
-    el.virtualControllerSource?.addEventListener('change', () => {
-        if (state.virtualController.wanted) return;
-        state.virtualController.source = el.virtualControllerSource.value === 'trace' ? 'trace' : 'bridge';
         state.virtualController.samples?.clear();
         saveVirtualControllerSettings();
         refreshVirtualControllerUi();
@@ -22738,7 +21627,7 @@ function setupEventListeners() {
         });
         saveVirtualControllerSettings();
         refreshVirtualControllerUi();
-        el.virtualControllerSource?.focus();
+        el.virtualControllerKind?.focus();
     });
     el.virtualControllerConnections?.addEventListener('click', (event) => {
         const action = event.target.closest('[data-virtual-controller-action]');
@@ -23107,8 +21996,7 @@ function setupEventListeners() {
 
     window.addEventListener('beforeunload', (event) => {
         flushOlpPendingEdit();
-        if (state.olp.projectDirty
-            || [...(state.olp.projectDirtyByRobot?.values() || [])].some(Boolean)) {
+        if (!state.workspaceRecovery.unloading && hasUnsavedOlpChanges()) {
             event.preventDefault();
             event.returnValue = '';
         }
@@ -24316,7 +23204,7 @@ function restoreSketchPanelState(panelState) {
                 el.workOriginDialog.classList.remove('hidden', 'panel-user-hidden');
                 renderWorkOriginDialog();
                 el.workOriginDialog.show();
-                constrainWorkOriginDialogToLayoutBounds();
+                constrainFloatingDialogToLayoutBounds(el.workOriginDialog);
                 el.workOriginDialog.focus({ preventScroll: true });
                 bringPanelToFront(panelId);
             }
@@ -24439,10 +23327,9 @@ function togglePanelVisibility(panelId) {
     }
     if (panelId === 'vision-panel' && isVisible) visionApp.open();
     if (panelId === 'conveyor-tracking-dialog' && isVisible) conveyorTrackingApp.open();
-    if (panelId === 'trace-panel' && isVisible) {
-        refreshTraceSelectors(true);
-        updateTraceControls();
-        drawTraceChart();
+    if (panelId === 'trace-panel') {
+        if (isVisible) state.trace?.refresh();
+        else state.trace?.stop();
     }
     updatePanelLauncher(panelId);
     if (isVisible) bringPanelToFront(panelId);
@@ -24474,6 +23361,27 @@ function handlePanelAction(action, panelId) {
     }
 }
 
+function applyPanelWindowStyles(popup, panelId) {
+    const useLoadedStyles = ['position-points-panel', 'jog-panel', 'view-presets-panel', 'trace-panel', 'virtual-controller-panel'].includes(panelId);
+    document.querySelectorAll('link[rel="stylesheet"]').forEach((source) => {
+        if (useLoadedStyles) {
+            // Apply the loaded local styles immediately, as in the detached view window.
+            try {
+                if (source.sheet) {
+                    const style = popup.document.createElement('style');
+                    style.textContent = Array.from(source.sheet.cssRules, rule => rule.cssText).join('\n');
+                    popup.document.head.appendChild(style);
+                    return;
+                }
+            } catch (_) { /* Keep the URL for cross-origin font and icon styles. */ }
+        }
+        const link = popup.document.createElement('link');
+        link.rel = 'stylesheet';
+        link.href = source.href;
+        popup.document.head.appendChild(link);
+    });
+}
+
 function popOutPanel(panelId) {
     const panel = getPanelElement(panelId);
     if (!panel) return false;
@@ -24502,28 +23410,16 @@ function popOutPanel(panelId) {
     popup.document.open();
     popup.document.write(`<!doctype html><html><head><meta charset="UTF-8"><title>${getPanelWindowTitle(panelId)}</title></head><body></body></html>`);
     popup.document.close();
-    popup.document.documentElement.lang = document.documentElement.lang;
-    document.querySelectorAll('link[rel="stylesheet"]').forEach((source) => {
-        if (panelId === 'position-points-panel' || panelId === 'jog-panel' || panelId === 'view-presets-panel') {
-            // Apply the loaded local styles immediately, as in the detached view window.
-            try {
-                if (source.sheet) {
-                    const style = popup.document.createElement('style');
-                    style.textContent = Array.from(source.sheet.cssRules, rule => rule.cssText).join('\n');
-                    popup.document.head.appendChild(style);
-                    return;
-                }
-            } catch (_) { /* Keep the URL for cross-origin font and icon styles. */ }
-        }
-        const link = popup.document.createElement('link');
-        link.rel = 'stylesheet';
-        link.href = source.href;
-        popup.document.head.appendChild(link);
-    });
+    syncPopupLocale(popup);
+    applyPanelWindowStyles(popup, panelId);
     popup.document.body.className = 'panel-popout-body';
     enablePopupPanelDrag(popup);
-    popup.addEventListener('keydown', handleGlobalKeyDown);
-    if (panelId === 'trace-panel') popup.document.addEventListener('keydown', handleTraceKeyDown);
+    if (panelId === 'trace-panel') {
+        popup.document.addEventListener('keydown', state.trace.keydown);
+        popup.document.addEventListener('visibilitychange', () => {
+            if (document.hidden && state.trace?.running) requestRender();
+        });
+    } else popup.addEventListener('keydown', handleGlobalKeyDown);
 
     const placeholder = document.createComment(`${panelId} placeholder`);
     panel.parentNode.insertBefore(placeholder, panel);
@@ -24534,16 +23430,16 @@ function popOutPanel(panelId) {
     panel.classList.add('panel-popout');
     popup.document.body.appendChild(panel);
     setupPopupSimulationTooltips(popup);
-    if (panelId === 'trace-panel') {
-        refreshTraceSelectors(true);
-        updateTraceControls();
-        drawTraceChart();
-    }
+    if (panelId === 'trace-panel') state.trace?.refresh();
 
     const record = { popup, panel, placeholder, savedStyle, restoring: false };
     state.panelWindows.set(panelId, record);
     scheduleSettingsRefresh('scene');
-    popup.addEventListener('beforeunload', () => restorePanelFromWindow(panelId, false, true));
+    const restore = () => {
+        if (state.panelWindows.get(panelId) === record) restorePanelFromWindow(panelId, false, true);
+    };
+    popup.addEventListener('beforeunload', restore, { once: true });
+    if (panelId === 'trace-panel') popup.addEventListener('pagehide', restore, { once: true });
     updatePanelStack();
     updatePanelLauncher(panelId);
     return true;
@@ -24602,11 +23498,12 @@ function restorePanelFromWindow(panelId, closePopup = false, hidePanel = false) 
     if (record.savedStyle) record.panel.setAttribute('style', record.savedStyle);
     else record.panel.removeAttribute('style');
     if (panelId === 'work-origin-dialog' && record.panel.open) {
-        constrainWorkOriginDialogToLayoutBounds();
+        constrainFloatingDialogToLayoutBounds(el.workOriginDialog);
     }
 
     if (hidePanel) {
         record.panel.classList.add('panel-user-hidden');
+        if (panelId === 'trace-panel') state.trace?.stop();
         if (panelId === 'model-browser-panel') setTransformHandlesEnabled(false);
         if (panelId === 'jog-panel') setBaseJogGizmoEnabled(false);
         if (panelId === 'tcp-profile-panel') setTcpSnapMode(false);
@@ -24626,6 +23523,9 @@ function setupFloatingDialogDragging(dialog) {
     const header = dialog?.querySelector('.interference-zone-dialog-header, .recording-editor-header');
     if (!dialog || !header) return;
     bindPanelFocusOnPointerDown(dialog);
+    if (dialog.classList.contains('interference-zone-dialog')) {
+        new ResizeObserver(() => constrainFloatingDialogToLayoutBounds(dialog)).observe(dialog);
+    }
     let drag = null;
     header.addEventListener('pointerdown', (event) => {
         if (event.button !== 0 || event.target.closest('button, input, select, textarea, a')) return;
@@ -24788,13 +23688,14 @@ function getWorkOriginDialogLayoutBounds() {
 
 // Dialogs live in the top layer and are positioned against the viewport instead of the canvas.
 function isViewportDialogPanel(panel) {
-    return panel === el.workOriginDialog || panel === el.positionValueDialog;
+    return panel === el.workOriginDialog || panel === el.positionValueDialog
+        || panel === el.interferenceZoneDialog || panel === el.endMonitoringDialog;
 }
 
 function getPanelLayoutBounds(panel) {
     if (isViewportDialogPanel(panel)) {
         // The modal position dialog is taller than the work area, so it may use the whole viewport.
-        const { top, bottom } = panel === el.positionValueDialog
+        const { top, bottom } = panel === el.positionValueDialog || panel === el.endMonitoringDialog
             ? { top: 0, bottom: window.innerHeight }
             : getWorkOriginDialogLayoutBounds();
         return {
@@ -24809,8 +23710,7 @@ function getPanelLayoutBounds(panel) {
     return el.canvasContainer.getBoundingClientRect();
 }
 
-function constrainWorkOriginDialogToLayoutBounds() {
-    const dialog = el.workOriginDialog;
+function constrainFloatingDialogToLayoutBounds(dialog) {
     if (!dialog?.open || dialog.ownerDocument !== document) return;
     const bounds = getPanelLayoutBounds(dialog);
     const rect = dialog.getBoundingClientRect();
@@ -28319,25 +27219,13 @@ async function loadModelFromServer(modelDefinition, options = {}) {
 
             applyFBXMaterial(model);
 
-        // Highpower FBX has wrong UnitScaleFactor (2.54/inches) → scale up to match Standard (360/16.10)
-        if (file.includes('Highpower')) {
-            model.scale.multiplyScalar(360 / 16.10);
-        }
-
-        // R16/R25 FBX files are authored in inches (UnitScaleFactor 2.54); convert to mm.
-        const unitScaleFix = MODEL_UNIT_SCALE_FIX[file];
-        if (unitScaleFix) {
-            model.scale.multiplyScalar(unitScaleFix);
-        }
-
-        // Auto-scale (skip for IRCB501 controllers — natural scale is correct after correction)
-        const box = new THREE.Box3().setFromObject(model);
-        const size = box.getSize(new THREE.Vector3());
-        const maxDim = Math.max(size.x, size.y, size.z);
-        if (!file.includes('IRCB501')) {
-            if (maxDim > 0 && maxDim < 15) model.scale.multiplyScalar(1000);
-            else if (maxDim >= 15 && maxDim < 500) model.scale.multiplyScalar(10);
-        }
+            model.scale.multiplyScalar(MODEL_UNIT_SCALE_FIX[file] ?? controllerFbxUnitScale(file, model));
+            if (!file.includes('IRCB501')) {
+                const size = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3());
+                const maxDim = Math.max(size.x, size.y, size.z);
+                if (maxDim > 0 && maxDim < 15) model.scale.multiplyScalar(1000);
+                else if (maxDim >= 15 && maxDim < 500) model.scale.multiplyScalar(10);
+            }
         }
 
         // Name it for CAD download mapping later
@@ -29557,6 +28445,24 @@ function resolveToolAttachmentChoice(action) {
     });
 }
 
+function refreshToolAttachmentLabels() {
+    if (!state.pendingToolAttachmentChoice) return;
+    const { model, part } = state.pendingToolAttachmentChoice;
+    const sourceName = part ? displayNameForModelPart(part) : displayNameForModelTree(model);
+    if (el.toolAttachmentDialogTitle) el.toolAttachmentDialogTitle.textContent = uiText('Tool 설치 로봇 선택');
+    if (el.toolAttachmentDialogDescription) {
+        el.toolAttachmentDialogDescription.textContent = uiFormat(
+            '선택한 {name}을(를) Tool로 설치할 로봇을 선택하세요.',
+            { name: sourceName }
+        );
+    }
+    if (el.toolAttachmentSourceLabel) el.toolAttachmentSourceLabel.textContent = uiText('설치할 모델');
+    if (el.toolAttachmentSourceName) el.toolAttachmentSourceName.textContent = sourceName;
+    if (el.toolAttachmentRobotLabel) el.toolAttachmentRobotLabel.textContent = uiText('설치할 로봇');
+    if (el.btnCancelToolAttachment) el.btnCancelToolAttachment.textContent = uiText('취소');
+    if (el.btnConfirmToolAttachment) el.btnConfirmToolAttachment.textContent = uiText('Tool에 설치');
+}
+
 function openToolAttachmentDialog(model, part = null, { allowDuringMotion = false } = {}) {
     if (!isToolAttachableSceneTarget(model, part)) return;
     const robots = getArticulatedRobots();
@@ -29570,17 +28476,7 @@ function openToolAttachmentDialog(model, part = null, { allowDuringMotion = fals
     }
 
     state.pendingToolAttachmentChoice = { model, part, allowDuringMotion };
-    const sourceName = part ? displayNameForModelPart(part) : displayNameForModelTree(model);
-    if (el.toolAttachmentDialogTitle) el.toolAttachmentDialogTitle.textContent = uiText('Tool 설치 로봇 선택');
-    if (el.toolAttachmentDialogDescription) {
-        el.toolAttachmentDialogDescription.textContent = uiFormat(
-            '선택한 {name}을(를) Tool로 설치할 로봇을 선택하세요.',
-            { name: sourceName }
-        );
-    }
-    if (el.toolAttachmentSourceLabel) el.toolAttachmentSourceLabel.textContent = uiText('설치할 모델');
-    if (el.toolAttachmentSourceName) el.toolAttachmentSourceName.textContent = sourceName;
-    if (el.toolAttachmentRobotLabel) el.toolAttachmentRobotLabel.textContent = uiText('설치할 로봇');
+    refreshToolAttachmentLabels();
     if (el.toolAttachmentRobot) {
         el.toolAttachmentRobot.replaceChildren();
         const preferredRobot = getArticulatedRobotForAttachment();
@@ -29592,8 +28488,6 @@ function openToolAttachmentDialog(model, part = null, { allowDuringMotion = fals
             el.toolAttachmentRobot.appendChild(option);
         });
     }
-    if (el.btnCancelToolAttachment) el.btnCancelToolAttachment.textContent = uiText('취소');
-    if (el.btnConfirmToolAttachment) el.btnConfirmToolAttachment.textContent = uiText('Tool에 설치');
     if (typeof el.toolAttachmentDialog?.showModal === 'function') {
         el.toolAttachmentDialog.showModal();
         return;
@@ -30268,7 +29162,6 @@ function openImportDialog(input) {
     state.pendingImportFile = importFiles[0];
     el.importPlacement.value = 'scene';
     refreshImportPlacementOptions();
-    refreshImportQualityOptions(importFiles.map((file) => getFileExtension(file.name)));
     refreshImportDialogForFiles(importFiles);
     if (el.btnConfirmImport) el.btnConfirmImport.disabled = false;
 
@@ -30292,6 +29185,7 @@ function refreshImportDialogForFiles(files = []) {
     const extensions = normalizedFiles.map((file) => getFileExtension(file.name));
     const allCad = normalizedFiles.length > 0 && extensions.every(isCadImportExtension);
     const hasCad = extensions.some(isCadImportExtension);
+    if (extensions.length) refreshImportQualityOptions(extensions);
     if (el.importFileSummary) {
         if (normalizedFiles.length === 0) {
             el.importFileSummary.textContent = uiText('파일을 선택하세요.');
@@ -30301,7 +29195,10 @@ function refreshImportDialogForFiles(files = []) {
         } else {
             const preview = normalizedFiles.slice(0, 3).map((file) => file.name).join(', ');
             const remainder = normalizedFiles.length - Math.min(normalizedFiles.length, 3);
-            el.importFileSummary.textContent = `${normalizedFiles.length}개 파일 · ${preview}${remainder ? ` 외 ${remainder}개` : ''}`;
+            el.importFileSummary.textContent = uiFormat('{name} · {count} files', {
+                name: remainder ? `${preview} … (+${remainder})` : preview,
+                count: normalizedFiles.length
+            });
         }
     }
     if (el.importDialogTitle) {
@@ -30587,7 +29484,7 @@ function scheduleStepWorkerRelease(session) {
 function getStepImportWorkerSession() {
     if (state.stepImportWorkerSession) return state.stepImportWorkerSession;
 
-    const workerUrl = new URL('./step-import-worker.js?v=20261216-step-fast-1', import.meta.url);
+    const workerUrl = new URL('./step-import-worker.js?v=20261223b1', import.meta.url);
     const worker = new Worker(workerUrl);
     const session = { worker, pending: 0, idleTimer: null };
     state.stepImportWorkerSession = session;
@@ -31536,16 +30433,22 @@ async function parseCadFile(file, extension, options = {}) {
         curveSegments: 64
     };
     const requestId = ++state.cad2d.requestId;
-    const workerUrl = new URL('./dxf-import-worker.js?v=20260922-cad-dxf-text-1', import.meta.url);
-    let worker;
+    const workerUrl = new URL('./dxf-import-worker.js?v=20261223b1', import.meta.url);
+    let worker, watchdog;
     try {
         worker = new Worker(workerUrl, { type: 'module' });
         state.cad2d.importWorker = worker;
         return await new Promise((resolve, reject) => {
+            const watch = timeout => {
+                clearTimeout(watchdog);
+                watchdog = setTimeout(() => reject(new Error('DXF worker did not respond.')), timeout);
+            };
+            watch(10000);
             const handleMessage = (event) => {
                 const payload = event.data || {};
                 if (payload.requestId !== requestId) return;
                 if (payload.type === 'progress') {
+                    watch(90000);
                     const progressText = `${file.name} · ${payload.phase || 'CAD geometry'} ${payload.percent || 0}%`;
                     if (typeof options.onProgress === 'function') {
                         options.onProgress(progressText, Number(payload.percent) || 0);
@@ -31560,15 +30463,19 @@ async function parseCadFile(file, extension, options = {}) {
                 }
             };
             const handleError = (event) => reject(new Error(event.message || 'DXF worker failed.'));
+            worker.addEventListener('messageerror', handleError, { once: true });
             worker.addEventListener('message', handleMessage);
             worker.addEventListener('error', handleError, { once: true });
             const transferable = buffer.slice(0);
             worker.postMessage({ type: 'parse', requestId, buffer: transferable, options: parseOptions }, [transferable]);
         });
     } catch (workerError) {
+        if (workerError.code?.startsWith('CAD_DXF_')) throw workerError;
+        worker?.terminate();
         console.warn('DXF worker unavailable; falling back to main-thread parsing:', workerError);
         return parseDxfBuffer(buffer, parseOptions);
     } finally {
+        clearTimeout(watchdog);
         worker?.terminate?.();
         if (state.cad2d.importWorker === worker) state.cad2d.importWorker = null;
     }
@@ -31940,6 +30847,7 @@ async function handle3DImport(options = {}) {
         importedModel = new THREE.Group();
         importedModel.name = `Imported: ${file.name}`;
         importedModel.add(content);
+        const fbxScale = extension === 'fbx' && !options.transform ? controllerFbxUnitScale(file.name, content) : 1;
         importedModel.userData.modelName = file.name;
         importedModel.userData.uploaded = true;
         importedModel.userData.sourceExtension = extension;
@@ -32012,6 +30920,7 @@ async function handle3DImport(options = {}) {
             state.scene.add(importedModel);
         }
         if (options.transform) applyClipboardTransform(importedModel, options.transform);
+        else if (fbxScale !== 1) importedModel.scale.multiplyScalar(fbxScale);
         if (options.visible !== undefined) importedModel.visible = options.visible !== false;
 
         importedModel.updateMatrixWorld(true);
@@ -35187,7 +34096,7 @@ function getCollaborationRobotStatePayload(robot, overrides = {}) {
         streaming: overrides.streaming ?? (controller.wanted && controller.status === 'streaming'),
         alarm: overrides.alarm === true,
         estop: overrides.estop === true,
-        controllerSource: String(overrides.controllerSource || getVirtualControllerSourceConfig(controller).id || 'bridge')
+        controllerSource: 'bridge'
     };
 }
 
@@ -35794,7 +34703,7 @@ function createVirtualControllerSession(template = null) {
         wanted: false,
         status: 'disconnected',
         statusMessage: '',
-        source: source.source === 'trace' ? 'trace' : 'bridge',
+        source: 'bridge',
         controllerKind,
         ipAddress,
         ipAddresses,
@@ -35850,7 +34759,7 @@ function serializeVirtualControllerConnections() {
     const sessions = getVirtualControllerSessions();
     return {
         controllers: sessions.map(controller => ({
-            source: controller.source === 'trace' ? 'trace' : 'bridge',
+            source: 'bridge',
             controllerKind: controller.controllerKind === 'real' ? 'real' : 'virtual',
             ipAddress: controller.ipAddress,
             ipAddresses: { ...controller.ipAddresses },
@@ -35868,7 +34777,6 @@ function restoreVirtualControllerConnections(configuration) {
             real: typeof saved.ipAddresses?.real === 'string' ? saved.ipAddresses.real : '192.168.0.1'
         };
         const controller = createVirtualControllerSession({
-            source: saved.source,
             controllerKind: saved.controllerKind,
             ipAddress: typeof saved.ipAddress === 'string' ? saved.ipAddress.trim() : '',
             ipAddresses
@@ -35926,7 +34834,7 @@ function getVirtualControllerForRobot(robot) {
 async function ensureVirtualControllerCore(controller = state.virtualController) {
     if (controller.core) return controller.core;
     if (!controller.corePromise) {
-        controller.corePromise = import('./virtual-controller-core.mjs?v=20261123-grip-time-3')
+        controller.corePromise = import('./virtual-controller-core.mjs?v=20261223b2')
             .then((core) => {
                 controller.core = core;
                 controller.samples = new core.VirtualControllerSampleBuffer();
@@ -35938,28 +34846,6 @@ async function ensureVirtualControllerCore(controller = state.virtualController)
             });
     }
     return controller.corePromise;
-}
-
-function getVirtualControllerSourceConfig(controller = state.virtualController) {
-    if (controller.core?.getVirtualControllerSource) {
-        return controller.core.getVirtualControllerSource(controller.source);
-    }
-    return controller.source === 'trace'
-        ? { id: 'trace', label: 'Trace 도구', socketUrl: 'ws://127.0.0.1:5000/ws', startCommand: 'startTrace', stopCommand: 'stopTrace' }
-        : {
-            id: 'bridge',
-            label: '전용 브리지',
-            socketUrl: 'ws://127.0.0.1:5055/ws',
-            healthUrl: 'http://127.0.0.1:5055/api/health',
-            startCommand: 'startStream',
-            stopCommand: 'stopStream'
-        };
-}
-
-function getVirtualControllerUnavailableMessage(controller = state.virtualController) {
-    return getVirtualControllerSourceConfig(controller).id === 'trace'
-        ? 'Trace 도구를 실행한 뒤 연결해 주세요.'
-        : '전용 브리지를 실행해 주세요.';
 }
 
 function isVirtualControllerActive() {
@@ -36024,21 +34910,13 @@ function refreshVirtualControllerUi() {
     const controller = state.virtualController;
     const sessions = getVirtualControllerSessions();
     refreshVirtualControllerRobotOptions(controller);
-    const source = getVirtualControllerSourceConfig(controller);
-    const statusLabels = {
-        disconnected: '연결 안 됨',
-        connecting: '연결 중',
-        connected: '연결됨',
-        streaming: '위치 동기화 중',
-        reconnecting: '재연결 중',
-        error: '가상 컨트롤러 연결 실패'
-    };
+    const statusLabels = VIRTUAL_CONTROLLER_STATUS_LABELS;
     if (el.virtualControllerConnections) {
         const rows = sessions.map((candidate) => {
             const robot = getVirtualControllerTargetRobot(candidate);
             const detail = candidate.controllerKind === 'real'
-                ? `${candidate.ipAddress || '-'} · ${candidate.source === 'bridge' ? 'Bridge' : 'Trace'}`
-                : `${candidate.source === 'bridge' ? 'Bridge' : 'Trace'} · ${uiText('가상 컨트롤러')}`;
+                ? `${candidate.ipAddress || '-'} · Bridge`
+                : `Bridge · ${uiText('가상 컨트롤러')}`;
             return {
                 sessionId: candidate.sessionId,
                 stateClass: candidate.status === 'connecting' || candidate.status === 'reconnecting'
@@ -36080,13 +34958,6 @@ function refreshVirtualControllerUi() {
     if (el.btnVirtualControllerAdd) {
         el.btnVirtualControllerAdd.disabled = false;
     }
-    if (el.virtualControllerSource) {
-        el.virtualControllerSource.value = source.id;
-        el.virtualControllerSource.disabled = controller.wanted;
-    }
-    el.virtualControllerPanel?.querySelectorAll('[data-virtual-controller-source]').forEach((element) => {
-        element.hidden = element.dataset.virtualControllerSource !== source.id;
-    });
     const isRealController = controller.controllerKind === 'real';
     if (el.virtualControllerKind) {
         el.virtualControllerKind.value = isRealController ? 'real' : 'virtual';
@@ -36129,14 +35000,12 @@ function refreshVirtualControllerUi() {
     }
     if (el.virtualControllerRobot) el.virtualControllerRobot.disabled = controller.wanted;
     if (el.btnVirtualControllerBridgeStart) {
-        el.btnVirtualControllerBridgeStart.disabled = source.id !== 'bridge'
-            || controller.bridgeStopInProgress
+        el.btnVirtualControllerBridgeStart.disabled = controller.bridgeStopInProgress
             || controller.bridgeStartInProgress
             || controller.bridgeRunning;
     }
     if (el.btnVirtualControllerBridgeStop) {
-        el.btnVirtualControllerBridgeStop.disabled = source.id !== 'bridge'
-            || controller.bridgeStopInProgress
+        el.btnVirtualControllerBridgeStop.disabled = controller.bridgeStopInProgress
             || !controller.bridgeRunning;
     }
     if (el.virtualControllerRate) {
@@ -36160,6 +35029,9 @@ function refreshVirtualControllerUi() {
 }
 
 function setVirtualControllerStatus(status, message = '', controller = state.virtualController) {
+    if (status !== controller.status && controller.targetRobotId && VIRTUAL_CONTROLLER_STATUS_LABELS[status]) {
+        state.trace?.bridgeStatus(controller.ipAddress, VIRTUAL_CONTROLLER_STATUS_LABELS[status], status === 'error');
+    }
     controller.status = status;
     controller.statusMessage = message;
     refreshVirtualControllerUi();
@@ -36177,9 +35049,8 @@ function sendVirtualControllerCommand(command, controller = state.virtualControl
 function startVirtualControllerStream(controller = state.virtualController) {
     const core = controller?.core;
     if (!core) return;
-    const source = getVirtualControllerSourceConfig(controller);
     const sent = sendVirtualControllerCommand({
-        type: source.startCommand,
+        type: 'startStream',
         interval: core.VIRTUAL_CONTROLLER_SAMPLE_INTERVAL_MS
     }, controller);
     if (sent) controller.lastStreamStartAt = performance.now();
@@ -36252,11 +35123,6 @@ function handleVirtualControllerMessage(raw, controller = state.virtualControlle
         if (!controller.streamWatchdogTimer) monitorVirtualControllerStream(controller);
         return;
     }
-    if (parsed.kind === 'invalid' && controller.source === 'trace' && parsed.reason === 'trace-joints') {
-        controller.lastSampleAt = performance.now();
-        setVirtualControllerStatus('error', 'Trace에서 관절 위치(J1~J6)를 가져올 수 없습니다.', controller);
-        return;
-    }
     if (parsed.kind !== 'event') return;
     const message = parsed.message;
     if (standardInputClient.message(message, controller)) return;
@@ -36307,7 +35173,7 @@ function handleVirtualControllerMessage(raw, controller = state.virtualControlle
         const detail = String(message.message || 'Controller reconnection failed.').trim();
         console.warn('Virtual controller native reconnect failed.', { detail });
         setVirtualControllerStatus('reconnecting', `${uiText('재연결 중')}: ${detail}`, controller);
-    } else if (parsed.type === 'streamStartResult' || parsed.type === 'traceStartResult') {
+    } else if (parsed.type === 'streamStartResult') {
         if (message.success && controller.status !== 'streaming') {
             setVirtualControllerStatus('connected', '', controller);
             const collaborationRobot = getVirtualControllerTargetRobot(controller);
@@ -36317,7 +35183,7 @@ function handleVirtualControllerMessage(raw, controller = state.virtualControlle
         }
         if (!message.success) setVirtualControllerStatus('error', '가상 컨트롤러 연결 실패', controller);
     } else if (parsed.type === 'disconnectResult' && controller.wanted) {
-        endVirtualControllerSessionForSourceExit(getVirtualControllerSourceConfig(controller), controller);
+        handleVirtualControllerBridgeExit(controller);
     } else if (parsed.type === 'status' && message.robotConnected && message.streamRunning) {
         if (controller.status !== 'streaming') setVirtualControllerStatus('connected', '', controller);
     } else if (parsed.type === 'error') {
@@ -36325,7 +35191,7 @@ function handleVirtualControllerMessage(raw, controller = state.virtualControlle
     }
 }
 
-function scheduleVirtualControllerReconnect(source, message = '', controller = state.virtualController) {
+function scheduleVirtualControllerReconnect(message = '', controller = state.virtualController) {
     if (!controller.wanted || controller.reconnectTimer) return;
 
     const attempt = controller.reconnectAttempt || 0;
@@ -36338,16 +35204,13 @@ function scheduleVirtualControllerReconnect(source, message = '', controller = s
         controller.reconnectTimer = null;
         if (!controller.wanted || controller.socketGeneration !== socketGeneration) return;
 
-        if (source.id === 'bridge') {
-            const healthCheckSequence = controller.bridgeHealthCheckSequence + 1;
-            const bridgeRunning = await isVirtualControllerBridgeRunning(controller);
-            if (!controller.wanted || controller.socketGeneration !== socketGeneration) return;
-            if (controller.bridgeHealthCheckSequence !== healthCheckSequence || !bridgeRunning) {
-                scheduleVirtualControllerReconnect(source, 'Waiting for the dedicated bridge...', controller);
-                return;
-            }
-        }
+        const healthCheckSequence = controller.bridgeHealthCheckSequence + 1;
+        const bridgeRunning = await isVirtualControllerBridgeRunning(controller);
         if (!controller.wanted || controller.socketGeneration !== socketGeneration) return;
+        if (controller.bridgeHealthCheckSequence !== healthCheckSequence || !bridgeRunning) {
+            scheduleVirtualControllerReconnect('Waiting for the dedicated bridge...', controller);
+            return;
+        }
         openVirtualControllerSocket(true, controller);
     }, delay);
     controller.reconnectTimer = reconnectTimer;
@@ -36364,13 +35227,12 @@ function openVirtualControllerSocket(isReconnect = false, controller = state.vir
     setVirtualControllerStatus(isReconnect ? 'reconnecting' : 'connecting', '', controller);
     const core = controller.core;
     if (!core) return;
-    const source = getVirtualControllerSourceConfig(controller);
     let socket;
     try {
-        socket = new WebSocket(source.socketUrl);
+        socket = new WebSocket(core.VIRTUAL_CONTROLLER_BRIDGE_URL);
     } catch (error) {
         console.error('Virtual controller socket initialization failed:', error);
-        setVirtualControllerStatus('error', getVirtualControllerUnavailableMessage(controller), controller);
+        setVirtualControllerStatus('error', '전용 브리지를 실행해 주세요.', controller);
         return;
     }
     const socketGeneration = controller.socketGeneration + 1;
@@ -36380,31 +35242,28 @@ function openVirtualControllerSocket(isReconnect = false, controller = state.vir
         && controller.socketGeneration === socketGeneration;
     socket.addEventListener('open', () => {
         if (!isCurrentSocket() || !controller.wanted) return;
-        if (source.id === 'bridge') {
-            if (!controller.bridgeToken) {
-                setVirtualControllerStatus('error', '브리지 인증 토큰을 확인할 수 없습니다.', controller);
-                try { socket.close(1008, 'bridge pairing unavailable'); } catch { }
-                return;
-            }
-            socket.send(JSON.stringify({ type: 'hello', token: controller.bridgeToken }));
-            controller.bridgeRunning = true;
-            refreshVirtualControllerUi();
+        if (!controller.bridgeToken) {
+            setVirtualControllerStatus('error', '브리지 인증 토큰을 확인할 수 없습니다.', controller);
+            try { socket.close(1008, 'bridge pairing unavailable'); } catch { }
+            return;
         }
+        socket.send(JSON.stringify({ type: 'hello', token: controller.bridgeToken }));
+        controller.bridgeRunning = true;
+        refreshVirtualControllerUi();
         controller.sourceConnectedAt = performance.now();
-        const connectCommand = {
+        sendVirtualControllerCommand({
             type: 'connect',
             ip: controller.ipAddress || core.VIRTUAL_CONTROLLER_HOST,
-            controllerKind: controller.controllerKind
-        };
-        if (source.id === 'bridge') connectCommand.port = core.VIRTUAL_CONTROLLER_TARGET_PORT;
-        sendVirtualControllerCommand(connectCommand, controller);
+            controllerKind: controller.controllerKind,
+            port: core.VIRTUAL_CONTROLLER_TARGET_PORT
+        }, controller);
     });
     socket.addEventListener('message', (event) => {
         if (isCurrentSocket()) handleVirtualControllerMessage(event.data, controller);
     });
     socket.addEventListener('close', (event) => {
         const closeDiagnostic = {
-            source: source.id,
+            source: 'bridge',
             code: Number(event.code) || 0,
             reason: String(event.reason || ''),
             wasClean: Boolean(event.wasClean),
@@ -36424,7 +35283,7 @@ function openVirtualControllerSocket(isReconnect = false, controller = state.vir
         controller.reconnectMessage = '';
         controller.pendingInterferenceReads.clear();
         controller.pendingInterferenceToolReads.clear();
-        if (source.id === 'bridge') controller.bridgeRunning = false;
+        controller.bridgeRunning = false;
         controller.samples?.clear();
         clearVirtualControllerIo(controller);
         controller.lastAppliedSampleId = 0;
@@ -36435,16 +35294,16 @@ function openVirtualControllerSocket(isReconnect = false, controller = state.vir
             if (!controller.statusMessage) setVirtualControllerStatus('disconnected', '', controller);
             return;
         }
-        scheduleVirtualControllerReconnect(source, reconnectMessage, controller);
+        scheduleVirtualControllerReconnect(reconnectMessage, controller);
     });
     socket.addEventListener('error', () => {
         if (isCurrentSocket() && controller.wanted) {
-            setVirtualControllerStatus('error', getVirtualControllerUnavailableMessage(controller), controller);
+            setVirtualControllerStatus('error', '전용 브리지를 실행해 주세요.', controller);
         }
     });
 }
 
-function endVirtualControllerSessionForSourceExit(source, controller = state.virtualController) {
+function handleVirtualControllerBridgeExit(controller = state.virtualController) {
     if (!controller.wanted) return;
     if (controller.reconnectTimer) {
         clearTimeout(controller.reconnectTimer);
@@ -36464,11 +35323,8 @@ function endVirtualControllerSessionForSourceExit(source, controller = state.vir
     clearVirtualControllerStreamWatchdog(controller);
     try {
         if (socket && [WebSocket.CONNECTING, WebSocket.OPEN].includes(socket.readyState)) socket.close();
-    } catch { /* The source may already be closed. */ }
-    const message = source.id === 'trace'
-        ? 'Trace 연결이 일시적으로 끊겨 자동으로 재연결하는 중입니다.'
-        : '전용 브리지 연결이 일시적으로 끊겨 자동으로 재연결하는 중입니다.';
-    scheduleVirtualControllerReconnect(source, message, controller);
+    } catch { /* The socket may already be closed. */ }
+    scheduleVirtualControllerReconnect('전용 브리지 연결이 일시적으로 끊겨 자동으로 재연결하는 중입니다.', controller);
     refreshViewPresetsUi();
 }
 
@@ -38092,7 +36948,7 @@ function getOlpGroupedBitStart(parsed) {
 }
 
 function isOlpSimulatorBitAddress(bitAddress) {
-    return (bitAddress >= 0 && bitAddress <= 64)
+    return (bitAddress >= 0 && bitAddress < INTERFERENCE_SIGNAL_COUNT)
         || (bitAddress >= OLP_BIT_START && bitAddress < OLP_BIT_START + OLP_BIT_COUNT);
 }
 
@@ -38688,8 +37544,7 @@ const visionApp = createVisionApp({
         const now = performance.now();
         const session = getVirtualControllerForRobot(robot);
         if (session) {
-            if (session.controllerKind !== 'virtual' || !session.lastSampleAt || now - session.lastSampleAt > 1500 ||
-                !isVirtualControllerSourceLive(now, session)) return null;
+            if (session.controllerKind !== 'virtual' || !session.lastSampleAt || now - session.lastSampleAt > 1500) return null;
             applyVirtualControllerFrameForController(now, session);
             return session.status === 'error' ? null : session.sessionId;
         }
@@ -38727,19 +37582,20 @@ const visionApp = createVisionApp({
             if (token) return { token, url: `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/virtualvision/` };
         }
         const core = await ensureVirtualControllerCore();
-        const bridge = core.getVirtualControllerSource('bridge');
-        const response = await fetch(bridge.healthUrl, { cache: 'no-store' });
+        const response = await fetch(core.VIRTUAL_CONTROLLER_BRIDGE_HEALTH_URL, { cache: 'no-store' });
         if (!response.ok) return null;
         const health = await response.json();
         if (health.service !== 'InoRobotVirtualControllerBridge' || !health.pairingToken) return null;
         if (!health.virtualVisionVersion) return { error: '가상 비전을 지원하는 최신 브리지를 다운로드하여 실행해 주세요.' };
-        return { token: health.pairingToken, url: new URL('/virtualvision/', bridge.socketUrl).href };
+        return { token: health.pairingToken, url: new URL('/virtualvision/', core.VIRTUAL_CONTROLLER_BRIDGE_URL).href };
     }
 });
 
 function getIoStandardInputTarget() {
     const controller = state.virtualController;
-    return controller && (controller.wanted || controller.targetRobotId) ? controller : null;
+    // A preselected robot does not own inputs. Keep stale remote feedback
+    // unavailable until the previous socket has been fully disconnected.
+    return controller?.wanted || controller?.socket ? controller : null;
 }
 function refreshStandardInputUi() {
     const controller = getIoStandardInputTarget();
@@ -39278,12 +38134,17 @@ function openIoFunctionMappingDialog() {
     renderIoFunctionMappingEditorTargets();
     setIoFunctionMappingStatus('');
     if (!el.ioFunctionMappingDialog.open) el.ioFunctionMappingDialog.show();
-    const top = (document.getElementById('topbar')?.getBoundingClientRect().bottom || 0) + 8;
-    const bottom = document.getElementById('stats-bar')?.getBoundingClientRect().top ?? window.innerHeight;
-    el.ioFunctionMappingDialog.style.top = `${top}px`;
-    el.ioFunctionMappingDialog.style.maxHeight = `${Math.max(0, bottom - top - 8)}px`;
+    fitIoFunctionMappingDialog();
     bindPanelFocusOnPointerDown(el.ioFunctionMappingDialog);
     bringPanelToFront('io-function-mapping-dialog');
+}
+
+function fitIoFunctionMappingDialog() {
+    const dialog = el.ioFunctionMappingDialog;
+    if (!dialog?.open || dialog.ownerDocument !== document) return;
+    const { top, bottom } = getWorkOriginDialogLayoutBounds();
+    dialog.style.top = `${top + 8}px`;
+    dialog.style.maxHeight = `${Math.max(0, bottom - top - 16)}px`;
 }
 
 function closeIoFunctionMappingDialog() {
@@ -39923,20 +38784,24 @@ function getRobotRapidMoveOptions(robot, motionOptions = {}, runtime = null) {
 }
 
 
-async function waitForOlpMotionResume(robot, runtime) {
-    // Preserve the motion history while the UI reports a stationary robot.
-    // Resuming shifts its timestamp rather than introducing an artificial
-    // zero-to-running acceleration sample or counting the paused wall time.
-    const startedAt = performance.now();
+async function waitForOlpMotionResume(robot, runtime, previousAt, accountedPause) {
+    // Preserve active frame time on both sides of the hold. Adapters without
+    // their own pause clock expose the hold through waitIfPaused alone.
+    const observedAt = performance.now();
     const previous = getOlpJointMotionSample(robot);
-    finishOlpJointMotion(robot, startedAt);
-    await runtime.waitIfPaused();
-    const pausedMilliseconds = Math.max(0, performance.now() - startedAt);
+    if (runtime.paused) {
+        finishOlpJointMotion(robot);
+        await runtime.waitIfPaused();
+    }
+    const resumedAt = performance.now();
+    const hold = runtime.pausedMilliseconds - accountedPause;
+    const pausedMilliseconds = Math.max(0, Math.min(resumedAt - previousAt,
+        Number.isFinite(hold) ? hold : resumedAt - observedAt));
     if (previous) sampleOlpJointMotion(robot, previous.timeMilliseconds + pausedMilliseconds, {
         velocities: previous.velocities,
         accelerations: previous.accelerations
     });
-    else finishOlpJointMotion(robot, performance.now());
+    else finishOlpJointMotion(robot, resumedAt);
     return pausedMilliseconds;
 }
 
@@ -40017,12 +38882,14 @@ async function animateOlpJointMove(robot, targetAngles, speed, {
     let startAt = Number.isFinite(queueTiming?.nextStartAt)
         ? queueTiming.nextStartAt : (stroke && motionOptions.tactRecord?.wallStart) ?? performance.now();
     let previousAt = startAt;
+    let accountedPause = runtime?.pausedMilliseconds;
     let distanceProgress = 0;
     let strokeTime = 0, transition;
     while (true) {
         if (runtime?.cancelled) throw new Error('OLP stopped');
-        if (runtime?.paused) {
-            const pausedMilliseconds = await waitForOlpMotionResume(robot, runtime);
+        if (runtime?.paused || accountedPause !== runtime?.pausedMilliseconds) {
+            const pausedMilliseconds = await waitForOlpMotionResume(robot, runtime, previousAt, accountedPause);
+            accountedPause = runtime.pausedMilliseconds;
             startAt += pausedMilliseconds;
             previousAt += pausedMilliseconds;
         }
@@ -40596,19 +39463,23 @@ async function animateOlpCartesianPath(robot, motion, poses, speed, runtime = nu
     }
     const callbacks = getOlpMotionCallbacks(runtime, options);
     let startAt = performance.now();
+    let previousAt = startAt;
+    let accountedPause = runtime?.pausedMilliseconds;
     let progress = 0;
     const speedClock = {};
     while (progress < 1) {
         if (runtime?.cancelled) throw new Error('OLP stopped');
-        if (runtime?.paused) {
-            startAt += await waitForOlpMotionResume(robot, runtime);
+        if (runtime?.paused || accountedPause !== runtime?.pausedMilliseconds) {
+            startAt += await waitForOlpMotionResume(robot, runtime, previousAt, accountedPause);
+            accountedPause = runtime.pausedMilliseconds;
         }
         if (options.until && runtime?.evaluate?.(options.until)) {
             captureCurrentTcpTarget(robot);
             finishOlpJointMotion(robot);
             return { interrupted: true, progress };
         }
-        progress = Math.min(1, advanceMotionSpeedClock(speedClock, performance.now() - startAt, state.programSpeedOverride).elapsedMilliseconds / (duration * 1000));
+        previousAt = performance.now();
+        progress = Math.min(1, advanceMotionSpeedClock(speedClock, previousAt - startAt, state.programSpeedOverride).elapsedMilliseconds / (duration * 1000));
         let remaining = progress * totalWeight;
         let segment = 0;
         while (segment < segmentWeights.length - 1 && remaining > segmentWeights[segment]) {
@@ -40624,7 +39495,7 @@ async function animateOlpCartesianPath(robot, motion, poses, speed, runtime = nu
         captureCurrentTcpTarget(robot);
         appendTcpPathPoint(robot);
         requestRender();
-        callbacks.onProgress?.({ progress, elapsedSeconds: (performance.now() - startAt) / 1000, durationSeconds: duration, distance: 0 });
+        callbacks.onProgress?.({ progress, elapsedSeconds: (previousAt - startAt) / 1000, durationSeconds: duration, distance: 0 });
         if (progress < 1) await new Promise((resolve) => window.setTimeout(resolve, 16));
     }
     captureCurrentTcpTarget(robot);
@@ -41617,7 +40488,7 @@ async function connectVirtualController() {
     if (controller.socketGeneration !== requestGeneration) return;
     refreshVirtualControllerRobotOptions();
     const ipAddress = el.virtualControllerIp?.value.trim() ?? controller.ipAddress ?? '';
-    if (getVirtualControllerSourceConfig(controller).id === 'bridge' && !ipAddress) {
+    if (!ipAddress) {
         setVirtualControllerStatus('error', '컨트롤러 IP를 입력해 주세요.');
         el.virtualControllerIp?.focus();
         return;
@@ -41658,7 +40529,7 @@ async function connectVirtualController() {
         return;
     }
     if (controller.socketGeneration !== requestGeneration) return;
-    if (getVirtualControllerSourceConfig(controller).id === 'bridge' && !controller.bridgeToken) {
+    if (!controller.bridgeToken) {
         const bridgeRunning = await isVirtualControllerBridgeRunning(controller);
         if (controller.socketGeneration !== requestGeneration) return;
         if (!bridgeRunning || !controller.bridgeToken) {
@@ -41670,7 +40541,6 @@ async function connectVirtualController() {
     registerVirtualControllerSession(controller);
     controller.historyBefore = captureSceneSnapshot();
     controller.wanted = true;
-
 
     controller.samples?.clear();
     clearVirtualControllerIo(controller);
@@ -41696,12 +40566,11 @@ function clearVirtualControllerBridgeHealthMonitor(controller = state.virtualCon
 async function isVirtualControllerBridgeRunning(controller = state.virtualController) {
     const healthCheckSequence = controller.bridgeHealthCheckSequence + 1;
     controller.bridgeHealthCheckSequence = healthCheckSequence;
-    const bridge = controller.core?.getVirtualControllerSource?.('bridge') || {
-        healthUrl: 'http://127.0.0.1:5055/api/health'
-    };
-    if (!bridge.healthUrl) return false;
+    let healthUrl;
     try {
-        const response = await fetch(bridge.healthUrl, { cache: 'no-store' });
+        const core = controller.core || await ensureVirtualControllerCore(controller);
+        healthUrl = core.VIRTUAL_CONTROLLER_BRIDGE_HEALTH_URL;
+        const response = await fetch(healthUrl, { cache: 'no-store' });
         const health = await response.json().catch(() => ({}));
         const pairingToken = response.ok && typeof health.pairingToken === 'string'
             ? health.pairingToken
@@ -41715,7 +40584,7 @@ async function isVirtualControllerBridgeRunning(controller = state.virtualContro
         } else if (controller.bridgeHealthCheckSequence === healthCheckSequence
             && (controller.wanted || controller.bridgeRunning || controller.bridgeStartInProgress)) {
             console.warn('Virtual controller bridge health check returned an unusable response.', {
-                healthUrl: bridge.healthUrl,
+                healthUrl,
                 sequence: healthCheckSequence,
                 status: Number(response.status) || 0,
                 service: String(health.service || ''),
@@ -41727,7 +40596,7 @@ async function isVirtualControllerBridgeRunning(controller = state.virtualContro
         if (controller.bridgeHealthCheckSequence === healthCheckSequence
             && (controller.wanted || controller.bridgeRunning || controller.bridgeStartInProgress)) {
             console.warn('Virtual controller bridge health check failed.', {
-                healthUrl: bridge.healthUrl,
+                healthUrl,
                 sequence: healthCheckSequence,
                 error: error instanceof Error
                     ? `${error.name}: ${error.message}`
@@ -41754,25 +40623,21 @@ function monitorVirtualControllerBridgeHealth(silent = false) {
             );
             return;
         }
-        const bridgeIsActiveSource = getVirtualControllerSourceConfig(controller).id === 'bridge';
-
         if (running) {
             controller.bridgeRunning = true;
             controller.bridgeHealthFailureCount = 0;
             const wasStarting = controller.bridgeStartInProgress;
             controller.bridgeStartInProgress = false;
             controller.bridgeHealthDeadline = 0;
-            if (wasStarting && !controller.wanted && bridgeIsActiveSource) {
+            if (wasStarting && !controller.wanted) {
                 setVirtualControllerStatus('disconnected', '전용 브리지가 실행 중입니다.', controller);
             } else {
                 refreshVirtualControllerUi();
             }
-            if (bridgeIsActiveSource || controller.wanted) {
-                controller.bridgeHealthTimer = window.setTimeout(
-                    () => monitorVirtualControllerBridgeHealth(true),
-                    1000
-                );
-            }
+            controller.bridgeHealthTimer = window.setTimeout(
+                () => monitorVirtualControllerBridgeHealth(true),
+                1000
+            );
             return;
         }
 
@@ -41800,16 +40665,16 @@ function monitorVirtualControllerBridgeHealth(silent = false) {
         controller.bridgeToken = null;
         controller.bridgeStartInProgress = false;
         controller.bridgeHealthDeadline = 0;
-        if (controller.wanted && bridgeIsActiveSource) {
-            endVirtualControllerSessionForSourceExit(getVirtualControllerSourceConfig());
-        } else if (bridgeIsActiveSource && wasRunning) {
+        if (controller.wanted) {
+            handleVirtualControllerBridgeExit(controller);
+        } else if (wasRunning) {
             setVirtualControllerStatus('disconnected', '전용 브리지가 종료되었습니다.');
-        } else if (bridgeIsActiveSource && !silent) {
+        } else if (!silent) {
             setVirtualControllerStatus('error', '전용 브리지를 시작하지 못했습니다. 먼저 다운로드한 브리지를 한 번 실행해 주세요.');
         } else {
             refreshVirtualControllerUi();
         }
-        if (bridgeIsActiveSource && !controller.wanted && !controller.bridgeStartInProgress
+        if (!controller.wanted && !controller.bridgeStartInProgress
             && !el.virtualControllerPanel?.classList.contains('panel-user-hidden')) {
             controller.bridgeHealthTimer = window.setTimeout(
                 () => monitorVirtualControllerBridgeHealth(true),
@@ -41821,7 +40686,6 @@ function monitorVirtualControllerBridgeHealth(silent = false) {
 
 function launchVirtualControllerBridge() {
     const controller = state.virtualController;
-    if (getVirtualControllerSourceConfig().id !== 'bridge') return;
     try {
         window.location.href = 'inorobot-vc-bridge://start';
         controller.bridgeStartInProgress = true;
@@ -41836,7 +40700,7 @@ function launchVirtualControllerBridge() {
 
 async function stopVirtualControllerBridge() {
     const controller = state.virtualController;
-    if (getVirtualControllerSourceConfig().id !== 'bridge' || controller.bridgeStopInProgress) return;
+    if (controller.bridgeStopInProgress) return;
     getVirtualControllerSessions().slice().forEach((candidate) => {
         if (!candidate.wanted) return;
         state.virtualController = candidate;
@@ -41854,7 +40718,7 @@ async function stopVirtualControllerBridge() {
 
     controller.bridgeStopInProgress = true;
     refreshVirtualControllerUi();
-    const bridgeUrl = controller.core.getVirtualControllerSource('bridge').socketUrl;
+    const bridgeUrl = controller.core.VIRTUAL_CONTROLLER_BRIDGE_URL;
     try {
         if (!(await isVirtualControllerBridgeRunning()) || !controller.bridgeToken) {
             throw new Error('Bridge pairing is not configured.');
@@ -41909,7 +40773,7 @@ function closeVirtualControllerSocket(notifyBridge = true, controller = state.vi
     controller.socketGeneration += 1;
     if (!socket) return;
     if (notifyBridge && socket.readyState === WebSocket.OPEN) {
-        socket.send(JSON.stringify({ type: getVirtualControllerSourceConfig(controller).stopCommand }));
+        socket.send(JSON.stringify({ type: 'stopStream' }));
         socket.send(JSON.stringify({ type: 'disconnect' }));
     }
     try { socket.close(1000, '3D simulation disconnected'); } catch { /* Already closed. */ }
@@ -41950,37 +40814,6 @@ function disconnectVirtualController(controller = state.virtualController) {
     if (historyBefore) recordHistory('가상 컨트롤러 동기화', historyBefore, captureSceneSnapshot());
     refreshVirtualControllerUi();
 }
-
-function isVirtualControllerSourceLive(timestamp, controller = state.virtualController) {
-    const source = getVirtualControllerSourceConfig(controller);
-    if (source.id !== 'trace') return true;
-    const lastActivityAt = Math.max(controller.sourceConnectedAt || 0, controller.lastSampleAt || 0);
-    if (!lastActivityAt || timestamp - lastActivityAt <= TRACE_SOURCE_LIVENESS_TIMEOUT_MS) return true;
-    endVirtualControllerSessionForSourceExit(source, controller);
-    return false;
-}
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 function applyVirtualControllerIo(values, direction, controller = state.virtualController) {
     controller.ioValues ||= { IN: {}, OUT: {} };
@@ -42098,7 +40931,6 @@ function getControllerJointModelValue(robot, joint, value, index) {
 
 function applyVirtualControllerFrameForController(timestamp, controller) {
     if (!controller.wanted || !controller.samples || !controller.core) return;
-    if (!isVirtualControllerSourceLive(timestamp, controller)) return;
     const robot = getVirtualControllerTargetRobot(controller);
     const sample = controller.samples.getLatest();
     if (!robot || !sample || sample.sampleId <= controller.lastAppliedSampleId) return;
@@ -44728,7 +43560,7 @@ function openWorkOriginDialog() {
     // and surrounding controls available while the dialog is open.
     if (typeof el.workOriginDialog?.show === 'function') {
         if (!el.workOriginDialog.open) el.workOriginDialog.show();
-        constrainWorkOriginDialogToLayoutBounds();
+        constrainFloatingDialogToLayoutBounds(el.workOriginDialog);
         // Keep the dialog container focused so opening it does not trigger a
         // tooltip for the first header action before the pointer reaches it.
         el.workOriginDialog.focus({ preventScroll: true });
@@ -44836,7 +43668,10 @@ function updateWorkOriginButtonUi() {
         ? !getOlpProject(robot) || isOlpRunning() || Boolean(state.olp.workOriginBusy || state.olp.manualMoveBusy)
             || isVirtualControllerActiveForRobot(robot)
         : !robot || isMotionActive();
-    button.classList.toggle('hidden', !visible);
+    if (button.classList.contains('hidden') === visible) {
+        button.classList.toggle('hidden', !visible);
+        requestAnimationFrame(fitPanelLauncher);
+    }
     button.classList.toggle('active', !isOlp && dialogOpen);
     button.classList.toggle('work-origin-reached', Boolean(robot) && isRobotAtWorkOrigin(
         robot, isOlp ? { joints: getOlpHomeTargetAngles(robot, 0) } : workOrigin
@@ -48692,6 +47527,47 @@ async function deleteSelectedWorkspaceRecoveryCandidates() {
     }
 }
 
+async function refreshWorkspaceRecoveryLeases() {
+    const recovery = state.workspaceRecovery;
+    const candidates = recovery.recoveryCandidates;
+    if (!recovery.db || recovery.recoveryDeleting || !recovery.recoveryChoiceResolver) return;
+    const updated = await Promise.all(candidates.map(async candidate => {
+        if (candidate.legacy) return candidate;
+        const ids = [...new Set([candidate.record.id, ...(candidate.memberIds || [])])];
+        const leases = await Promise.all(ids.map(id => recovery.db.getLease(id)));
+        const leased = leases.some(lease => lease && lease.ownerId !== recovery.ownerId
+            && Number(lease.expiresAt) > Date.now());
+        if (leased === candidate.live) return candidate;
+        // Confirm an expired lease before enabling deletion of a suspended tab.
+        const respondingOwner = !leased && (await Promise.all(ids.map(probeLiveWorkspaceOwner)))
+            .some(probe => probe.live);
+        return { ...candidate, leased, respondingOwner, live: leased || respondingOwner };
+    }));
+    if (candidates !== recovery.recoveryCandidates || recovery.recoveryDeleting
+        || !recovery.recoveryChoiceResolver || !updated.some((entry, i) => entry.live !== candidates[i].live)) return;
+    redrawWorkspaceRecoveryCandidates(updated);
+}
+
+function redrawWorkspaceRecoveryCandidates(candidates) {
+    const recovery = state.workspaceRecovery;
+    const selected = new Set(recovery.selectedRecoveryWorkspaceIds);
+    const list = el.workspaceRecoveryList;
+    const focused = list?.contains(document.activeElement) ? document.activeElement : null;
+    const scrollTop = list?.scrollTop;
+    renderWorkspaceRecoveryCandidates(candidates, recovery.selectedRecoveryWorkspaceId);
+    for (const input of getWorkspaceRecoveryDeleteInputs()) {
+        if (input.disabled || !selected.has(input.value)) continue;
+        input.checked = true;
+        recovery.selectedRecoveryWorkspaceIds.add(input.value);
+    }
+    if (focused) {
+        [...list.querySelectorAll('input')].find(input => input.type === focused.type
+            && input.value === focused.value && !input.disabled)?.focus({ preventScroll: true });
+    }
+    if (list) list.scrollTop = scrollTop;
+    renderWorkspaceRecoverySelection();
+}
+
 function requestWorkspaceRecoveryChoice(candidates, {
     preferredWorkspaceId = null,
     errorMessage = '',
@@ -48734,14 +47610,21 @@ function requestWorkspaceRecoveryChoice(candidates, {
     queueMicrotask(() => {
         el.workspaceRecoveryList?.querySelector('input[type="radio"]:checked')?.focus();
     });
+    const timer = window.setInterval(() => {
+        refreshWorkspaceRecoveryLeases().catch(error => console.warn('Workspace lease refresh failed:', error));
+    }, WORKSPACE_HEARTBEAT_INTERVAL_MS);
     return new Promise((resolve) => {
         state.workspaceRecovery.recoveryChoiceResolver = resolve;
-    });
+    }).finally(() => window.clearInterval(timer));
 }
 
 function closeWorkspaceRecoveryDialog() {
     showWorkspaceRecoveryError('');
     if (el.workspaceRecoveryDialog?.open) el.workspaceRecoveryDialog.close();
+}
+
+function hasUnsavedOlpChanges() {
+    return state.olp.projectDirty || [...(state.olp.projectDirtyByRobot?.values() || [])].some(Boolean);
 }
 
 async function openWorkspaceProjectList() {
@@ -48766,7 +47649,12 @@ async function openWorkspaceProjectList() {
         });
         closeWorkspaceRecoveryDialog();
         if (choice.action === 'cancel') return;
+        flushOlpPendingEdit();
+        if (hasUnsavedOlpChanges()
+            && !window.confirm(uiText('Unsaved OLP edits will be discarded. Continue?'))) return;
         await saveCurrent();
+        // A lease release started at pagehide can be cancelled by navigation.
+        await releaseWorkspaceOwnership();
         writeSessionStorageValue(WORKSPACE_REQUESTED_RESTORE_KEY, choice.action === 'restore' ? choice.workspaceId : null);
         writeSessionStorageValue(WORKSPACE_START_CLEAN_KEY, choice.action === 'new' ? '1' : null);
         window.location.reload();
@@ -49452,14 +48340,15 @@ function releaseWorkspaceOwnership({ releaseLease = true } = {}) {
         workspaceId: recovery.workspaceId,
         senderId: recovery.ownerId
     });
-    if (releaseLease && recovery.workspaceId && recovery.ownerId) {
-        void recovery.db?.releaseLease(recovery.workspaceId, recovery.ownerId).catch(() => {});
-    }
     if (recovery.channel && recovery.channelListener) {
         recovery.channel.removeEventListener('message', recovery.channelListener);
     }
     recovery.channel?.close();
     recovery.channel = null;
+    if (releaseLease && recovery.workspaceId && recovery.ownerId) {
+        return recovery.db?.releaseLease(recovery.workspaceId, recovery.ownerId)
+            .catch(error => console.warn('Workspace lease release failed:', error));
+    }
 }
 
 function saveMotionProjectNow() {
@@ -49831,7 +48720,12 @@ function remapSimulationWorkspaceAssetIds(snapshot, assetIdMap) {
 
 async function readSimulationWorkspaceBundle(file) {
     if (typeof window.JSZip === 'undefined') throw new Error('ZIP 라이브러리를 불러오지 못했습니다.');
-    const zip = await window.JSZip.loadAsync(await file.arrayBuffer());
+    let zip;
+    try {
+        zip = await window.JSZip.loadAsync(await file.arrayBuffer());
+    } catch {
+        throw new Error('지원하지 않는 시뮬레이션 프로젝트 파일입니다.');
+    }
     const manifestEntry = zip.file('manifest.json');
     if (!manifestEntry) throw new Error('시뮬레이션 프로젝트 manifest.json이 없습니다.');
     let manifest;
@@ -49856,7 +48750,11 @@ async function readSimulationWorkspaceBundle(file) {
     } catch {
         throw new Error('시뮬레이션 프로젝트 상태를 읽을 수 없습니다.');
     }
-    if (!snapshot || typeof snapshot !== 'object') throw new Error('시뮬레이션 프로젝트 상태가 올바르지 않습니다.');
+    if (!snapshot || typeof snapshot !== 'object' || Array.isArray(snapshot)
+        || !Number.isInteger(snapshot.schemaVersion) || !snapshot.motionProject
+        || !Array.isArray(snapshot.motionProject.robots)) {
+        throw new Error('시뮬레이션 프로젝트 상태가 올바르지 않습니다.');
+    }
     const assetMetadata = Array.isArray(manifest.assets) ? manifest.assets : [];
     const assetById = new Map(assetMetadata.map((asset) => [String(asset?.id || ''), asset]));
     const requiredAssetIds = WorkspaceRecovery.collectWorkspaceAssetIds(snapshot);
@@ -49901,6 +48799,7 @@ async function importSimulationWorkspaceProject(file) {
 
     setSimulationWorkspaceFileBusy(true);
     showLoading(true, uiText('시뮬레이션 프로젝트 불러오는 중...'));
+    let replacingScene = false;
     try {
         const bundle = await readSimulationWorkspaceBundle(file);
         const assetIdMap = new Map();
@@ -49918,6 +48817,7 @@ async function importSimulationWorkspaceProject(file) {
             assetIdMap.set(asset.id, newId);
         }
         const snapshot = remapSimulationWorkspaceAssetIds(bundle.snapshot, assetIdMap);
+        replacingScene = true;
         const warnings = await restoreWorkspaceSnapshot(snapshot);
         await saveMotionProjectNow();
         if (warnings.length) {
@@ -49929,11 +48829,14 @@ async function importSimulationWorkspaceProject(file) {
         }
     } catch (error) {
         console.error('Simulation workspace import failed:', error);
-        try {
-            await restoreWorkspaceSnapshot(previousSnapshot);
-            await saveMotionProjectNow();
-        } catch (restoreError) {
-            console.error('Previous simulation workspace restore failed:', restoreError);
+        // Parsing failures leave the live objects and both history stacks intact.
+        if (replacingScene) {
+            try {
+                await restoreWorkspaceSnapshot(previousSnapshot);
+                await saveMotionProjectNow();
+            } catch (restoreError) {
+                console.error('Previous simulation workspace restore failed:', restoreError);
+            }
         }
         setStatus(error?.message || '시뮬레이션 프로젝트 불러오기에 실패했습니다.', '#ef4444');
     } finally {
@@ -53191,7 +52094,6 @@ function requiresContinuousRendering() {
         || activeConveyorMappings().length > 0
         || conveyorDisplay.pending
         || isViewWindowOpen()
-        || state.trace.running
         || isVirtualControllerActive()
         || state.collaboration.remoteMotionStates.size > 0
         // OLP itself does not need a 60 FPS scene loop while it is waiting on
@@ -53206,6 +52108,11 @@ function requiresContinuousRendering() {
 
 function getRenderWindow() {
     const popup = state.viewWindow?.popup;
+    // A minimized opener can suspend rAF even while the user watches live Trace.
+    if (document.hidden && state.trace?.running && (!popup || popup.closed || popup.document.hidden)) {
+        const trace = state.panelWindows.get('trace-panel')?.popup;
+        if (trace && !trace.closed && !trace.document.hidden) return trace;
+    }
     return popup && !popup.closed && typeof popup.requestAnimationFrame === 'function'
         ? popup
         : window;
@@ -53224,12 +52131,12 @@ function scheduleFrame(recordOnly) {
         if (!recordOnly) previous.recordOnly = false;
         return;
     }
-    if (previous) previous.owner.cancelAnimationFrame(previous.id);
+    if (previous && !previous.owner.closed) previous.owner.cancelAnimationFrame(previous.id);
     const frame = { owner: renderWindow, id: null, recordOnly };
     state.renderFrameRequest = frame;
     state.renderFramePending = true;
-    // When the fixed-view panel is detached, the opener can be backgrounded by
-    // the browser. Schedule the scene loop in the visible popup so camera input
+    // A detached view or live Trace can stay visible while the opener is
+    // backgrounded. Schedule the scene loop in the visible popup so camera input
     // and robot motion continue to repaint at the expected rate. Always pass the
     // opener's monotonic clock to animate because each window has its own
     // requestAnimationFrame timestamp origin.
@@ -53240,10 +52147,12 @@ function scheduleFrame(recordOnly) {
         state.renderFrameRequest = null;
         const paintTime = frameTimestamp + (renderWindow.performance.timeOrigin - performance.timeOrigin);
         if (frame.recordOnly && !requiresContinuousRendering()) {
-            // Extend the recording without collision checks, UI updates or a studio render.
+            // A stationary scene still supplies Trace samples and video time.
+            // Input or motion upgrades the next pending tick to a full render.
             state.renderFramePending = false;
-            state.viewRecording.sample(paintTime, true);
-            if (state.viewRecording.active) scheduleFrame(true);
+            if (state.trace?.running) state.trace.tick(performance.now());
+            if (state.viewRecording?.active) state.viewRecording.sample(paintTime, true);
+            if (state.viewRecording?.active || state.trace?.running) scheduleFrame(true);
             return;
         }
         animate(performance.now(), paintTime);
@@ -53567,8 +52476,7 @@ function animate(timestamp = performance.now(), paintTime = timestamp) {
         captureCollisionSafeRobotPoses();
     }
     evaluateInterferenceZones(timestamp);
-    refreshTraceSelectors();
-    sampleTrace(timestamp);
+    state.trace?.tick(timestamp);
     updateMeasurementOverlay();
     updatePrimitiveDimensionOverlay();
     updateSketchPreview();
@@ -53594,7 +52502,7 @@ function animate(timestamp = performance.now(), paintTime = timestamp) {
     if (!draw) requestRender();
     updateZeroPointCurrentMarker();
     if (requiresContinuousRendering()) requestRender();
-    else if (state.viewRecording?.active) scheduleFrame(true);
+    else if (state.viewRecording?.active || state.trace?.running) scheduleFrame(true);
 }
 
 function onResize() {
@@ -53609,8 +52517,14 @@ function onResize() {
     state.renderer.setSize(w, h);
     [el.modelBrowserPanel, el.jogPanel, el.tcpProfilePanel, el.workObjectPanel, el.virtualControllerPanel, el.collaborationPanel, el.viewPresetsPanel, el.interferenceZonePanel, el.ioSimulatorPanel, el.programPanel, el.tracePanel, el.measurementPanel, el.shapePanel, el.toolLoadInfoPanel, el.workOriginDialog].forEach((panel) => {
         if (panel?.dataset.userResized === 'true') normalizePanelResizeBox(panel, { viewportResize: true });
-        else if (panel === el.workOriginDialog) constrainWorkOriginDialogToLayoutBounds();
+        else if (panel === el.workOriginDialog) constrainFloatingDialogToLayoutBounds(el.workOriginDialog);
+        else if (panel === el.programPanel && state.olp.enabled && isPanelOpenInDocument(panel)) {
+            setOlpPanelLayout(true);
+        }
     });
+    fitIoFunctionMappingDialog();
+    constrainFloatingDialogToLayoutBounds(el.interferenceZoneDialog);
+    constrainFloatingDialogToLayoutBounds(el.endMonitoringDialog);
     const conveyorPanel = getPanelElement('conveyor-tracking-dialog');
     if (isPanelOpenInDocument(conveyorPanel)) normalizePanelResizeBox(conveyorPanel, { viewportResize: true });
     resizeViewWindow();

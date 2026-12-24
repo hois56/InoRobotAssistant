@@ -119,7 +119,7 @@ try {
             }
         }
         result.cycles.forEach((cycle,i) => {
-            assert.ok(cycle.seconds > 0 && Math.abs(cycle.wallSeconds - result.timers[i]) < 1e-6);
+            assert.ok(cycle.seconds > 0 && Math.abs(cycle.seconds - result.timers[i]) < 1e-6);
             const panel = result.panel[i];
             assert.equal(panel.status, 'completed');
             panel.end.forEach((angle, k) => assert.ok(Math.abs(angle - result.target[k]) < .05));

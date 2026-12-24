@@ -41,8 +41,15 @@ const catalogUrl=host+'/6_Document/script.js';
 const catalog=(await get(catalogUrl,2_000_000)).body.toString();
 const val=(s,k)=>s.match(new RegExp('\\b'+k+'\\s*:\\s*("(?:[^"\\\\]|\\\\.)*")'))?.[1];
 for(const part of catalog.split(/(?:^|\n)\s*\{/u)){
-  const path=val(part,'path');if(!path)continue;
-  try{add(JSON.parse(path),catalogUrl,JSON.parse(val(part,'title')||'""'),JSON.parse(val(part,'category')||'""'),JSON.parse(val(part,'lang')||'""'));}catch{}
+  // Read every edition from the public catalog without executing the site's scripts.
+  for(const match of part.matchAll(/\bpath\s*:\s*("(?:[^"\\]|\\.)*")/gu)){
+    try{
+      const path=JSON.parse(match[1]), original=JSON.parse(val(part,'lang')||'""');
+      const lang=path.match(/\/(KR|EN)\/[^/]+$/u)?.[1]||original;
+      const title=lang===original?JSON.parse(val(part,'title')||'""'):'';
+      add(path,catalogUrl,title,JSON.parse(val(part,'category')||'""'),lang);
+    }catch{}
+  }
 }
 for(const m of catalog.matchAll(/\["(cert-[^"]+)",\s*"(Certificate\/[^"]+)"\]/gu))add(m[2],catalogUrl,'',m[1],'');
 const rows=[];

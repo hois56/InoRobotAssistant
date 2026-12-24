@@ -787,3 +787,40 @@ for (const fallback of [false, true]) {
         await expect(record).toBeEnabled();
     });
 }
+
+test('사용자 배경을 전환한 녹화는 되감아도 해당 시점의 색상·노출과 격자 상태를 복원한다', async ({ page }) => {
+    await page.goto('/2_3DSimulation/');
+    await page.waitForSelector('#view-record', { state: 'attached' });
+    const result = await page.evaluate(async () => {
+        const { SceneRecording } = await import('/2_3DSimulation/scene-recording.mjs');
+        const THREE = await import('three');
+        const timeline = new SceneRecording(() => null);
+        const scene = new THREE.Scene();
+        const grid = new THREE.Group();
+        const camera = new THREE.PerspectiveCamera();
+        scene.add(grid);
+        const frame = (time, color, capture, exposureScale) => {
+            scene.background = new THREE.Color(color);
+            scene.background.userData = { exposureScale };
+            grid.visible = !capture;
+            timeline.sample(scene, camera, time, [], false, true, capture);
+        };
+        frame(0, 0xe5eef5, false, 1);
+        frame(1, 0x101010, true, 0.75);
+        frame(2, 0x00ff00, true, 1);
+        scene.background.setHex(0xffffff);
+        timeline.finish();
+        try {
+            return [0, 1.9, 2, 1, 0, 2].map(time => {
+                timeline.play(time);
+                return [timeline.scene.background.getHex(), timeline.capture, timeline.exposureScale, timeline.scene.children[0].visible];
+            });
+        } finally {
+            timeline.dispose();
+        }
+    });
+    const original = [0xe5eef5, false, 1, true];
+    const dark = [0x101010, true, 0.75, false];
+    const green = [0x00ff00, true, 1, false];
+    expect(result).toEqual([original, dark, green, dark, original, green]);
+});

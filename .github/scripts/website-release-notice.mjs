@@ -40,9 +40,16 @@ function makeBlocks(sha,rows){
   const blocks=[{type:'header',text:{type:'plain_text',text:'웹사이트 업데이트',emoji:false}}];
   for(const [card,label] of names){
     const list=groups.get(card);if(!list?.length)continue;
-    const items=list.slice(0,8).map(t=>'• '+t.replace(/[\u0000-\u001f]/g,' ').slice(0,250));
-    if(list.length>8)items.push('• 외 '+(list.length-8)+'건');
-    blocks.push({type:'section',text:{type:'plain_text',text:label+'\n'+items.join('\n'),emoji:false}});
+    const items=list.slice(0,8).map(t=>t.replace(/[\u0000-\u001f]/g,' ').slice(0,250));
+    if(list.length>8)items.push('외 '+(list.length-8)+'건');
+    // Separate category blocks and native list rows preserve hanging indents
+    // on mobile without interpreting release text as Slack markup or mentions.
+    blocks.push({type:'rich_text',elements:[
+      {type:'rich_text_section',elements:[{type:'text',text:label,style:{bold:true}}]},
+      {type:'rich_text_list',style:'bullet',elements:items.map(text=>({
+        type:'rich_text_section',elements:[{type:'text',text}]
+      }))}
+    ]});
   }
   blocks.push({type:'context',elements:[{type:'mrkdwn',text:'<'+site+'/|웹사이트 열기>  ·  <https://github.com/'+repo+'/commit/'+sha+'|배포 변경 내용>'}]});
   return {text:'웹사이트 업데이트 · '+sha.slice(0,8),blocks,unfurl_links:false,unfurl_media:false};
@@ -126,8 +133,26 @@ function selfTest(){
   assert.equal(deployOK(run,[{name:'deploy',status:'completed',conclusion:'success'}]),true);
   assert.equal(delayMs('2026-12-11T12:00:00Z',Date.parse('2026-12-11T12:02:00Z')),480000);
   assert.equal(delayMs('2026-12-11T12:00:00Z',Date.parse('2026-12-11T12:11:00Z')),0);
-  const p=makeBlocks(h,[['Software','<!channel>']]);assert.equal(p.blocks[1].text.type,'plain_text');
-  note('9 checks passed.');
+  // Inspect the serialized webhook payload, not console output. A bullet character
+  // in a plain_text paragraph isn't a list: the Slack client can flatten its lines.
+  const labels=['Communication Tester V5.0.1','Label Generator V2.0.1','Trace V2.0.1','Project Compare V3.0.1'];
+  const p=JSON.parse(JSON.stringify(makeBlocks(h,[
+    ...labels.map(t=>['Debugging Tool',t]),['Software','<!channel>'],['Software','second\nline']
+  ])));
+  assert.deepEqual(p.blocks.map(b=>b.type),['header','rich_text','rich_text','context']);
+  for(const [i,heading,changes] of [[1,'소프트웨어',['<!channel>','second line']],[2,'디버깅 툴',labels]]){
+    const [title,list]=p.blocks[i].elements;
+    assert.deepEqual(title,{type:'rich_text_section',elements:[{type:'text',text:heading,style:{bold:true}}]});
+    assert.equal(list.type,'rich_text_list');assert.equal(list.style,'bullet');
+    assert.deepEqual(list.elements,changes.map(text=>({type:'rich_text_section',elements:[{type:'text',text}]})));
+  }
+  assert.ok(p.blocks.at(-1).elements[0].text.includes('https://github.com/'+repo+'/commit/'+h));
+  assert.ok(p.blocks.at(-1).elements[0].text.includes(site+'/|웹사이트 열기'));
+  const capped=makeBlocks(h,Array.from({length:10},(_,i)=>['Software',String(i)+'x'.repeat(300)]));
+  const entries=capped.blocks[1].elements[1].elements;
+  assert.equal(entries.length,9);assert.equal(entries[0].elements[0].text.length,250);
+  assert.equal(entries.at(-1).elements[0].text,'외 2건');
+  note('Release notice checks passed, including multi-card list layout, literal text, item limits and links.');
 }
 if(process.argv.includes('--self-test'))selfTest();
 else main().catch(e=>{console.error(e.message);process.exitCode=1;});

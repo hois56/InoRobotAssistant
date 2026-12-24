@@ -67,7 +67,7 @@ function transform(f,s){
       const relative=row.file.slice(row.file.indexOf('/')+1);
       s=s.replaceAll(encodeURIComponent(row.url),encodeURIComponent(relative)).replaceAll(row.url,relative);
     }
-    if(f==='6_Document/script.js') s=s.replace(/function handle(View|Download)\(id\) \{/g,
+    if(f==='6_Document/script.js') s=s.replace(/function handle(View|Download)\(id, edition\) \{/g,
       "$&\n    if (window.offlineMissing(id.startsWith('cad_') ? 'cad' : 'docs')) return;");
   }
   return s;

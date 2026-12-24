@@ -1,6 +1,7 @@
 /* global importScripts, occtimportjs */
 
-const OCCT_IMPORT_BASE_URL = 'https://cdn.jsdelivr.net/npm/occt-import-js@0.0.23/dist/';
+const OCCT_IMPORT_BASE_URL = '../3_ToolSelector/vendor/occt/';
+const OCCT_IMPORT_FALLBACK_URL = 'https://cdn.jsdelivr.net/npm/occt-import-js@0.0.23/dist/';
 const LARGE_OCCT_MODULE_URL = 'https://cdn.jsdelivr.net/npm/occt-wasm@5.15.0/dist/index.js';
 const LARGE_OCCT_WASM_URL = 'https://cdn.jsdelivr.net/npm/occt-wasm@5.15.0/dist/occt-wasm.wasm';
 const STEP_MESH_CHUNK_TARGET_BYTES = 6 * 1024 * 1024;
@@ -16,18 +17,23 @@ let largeOcctKernel = null;
 let largeOcctIdleTimer = null;
 let stepImportQueue = Promise.resolve();
 
+async function loadOcctImporter(baseUrl) {
+    importScripts(`${baseUrl}occt-import-js.js`);
+    if (typeof occtimportjs !== 'function') {
+        throw new Error('OpenCascade STEP parser is unavailable.');
+    }
+    return occtimportjs({ locateFile: fileName => `${baseUrl}${fileName}` });
+}
+
 function ensureOcctImporter() {
     if (!occtPromise) {
-        importScripts(`${OCCT_IMPORT_BASE_URL}occt-import-js.js`);
-        if (typeof occtimportjs !== 'function') {
-            throw new Error('OpenCascade STEP parser is unavailable.');
-        }
-        occtPromise = occtimportjs({
-            locateFile: (fileName) => `${OCCT_IMPORT_BASE_URL}${fileName}`
-        }).catch((error) => {
-            occtPromise = null;
-            throw error;
-        });
+        // Use the site's bundled parser first. Standalone viewer copies may lack the shared folder.
+        occtPromise = loadOcctImporter(OCCT_IMPORT_BASE_URL)
+            .catch(() => loadOcctImporter(OCCT_IMPORT_FALLBACK_URL))
+            .catch((error) => {
+                occtPromise = null;
+                throw error;
+            });
     }
     return occtPromise;
 }

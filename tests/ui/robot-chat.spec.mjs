@@ -3,7 +3,7 @@ const url='**/__preview/luna-chat';
 const label="AI Chatbot Assistant";
 test('same hardware manual links identify their distinct PDF pages',async({page})=>{
  const title='IR-S4&S7&S10 Series User Guide - Manipulator.pdf';
- const manual='https://inovancerobot.com/6_Document/Hardware_manual/SCARA/'+encodeURIComponent(title);
+ const manual='https://inovancerobot.com/6_Document/Hardware_manual/SCARA/EN/'+encodeURIComponent(title);
  await page.route(url,route=>route.fulfill({json:{answer:'1. 본체 구성품\n2. 포장 목록',sources:[
    {title,url:manual+'#page=20'},{title,url:manual+'#page=30'},{title,url:manual+'#page=30'}
  ]}}));

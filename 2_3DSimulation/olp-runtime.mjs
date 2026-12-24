@@ -438,7 +438,8 @@ export class OlpRuntime {
         this.localsByModule = new Map();
         this.functionScopes = [];
         this.running = false;
-        this.paused = false;
+        this.pauseStartedAt = null;
+        this.pausedMilliseconds = 0;
         this.cancelled = false;
         this.abortController = new AbortController();
         this.callStack = [];
@@ -493,6 +494,17 @@ export class OlpRuntime {
             || project?.pointFiles?.[0]?.path
             || null;
         this.globalMemory.currentPointsFileName ??= fileName(this.activePointFile || '');
+    }
+
+    // Track actual holds, including a full pause/resume between two frames.
+    get paused() { return this.pauseStartedAt !== null; }
+    set paused(value) {
+        if (value) {
+            this.pauseStartedAt ??= performance.now();
+        } else if (this.paused) {
+            this.pausedMilliseconds += Math.max(0, performance.now() - this.pauseStartedAt);
+            this.pauseStartedAt = null;
+        }
     }
 
     get activePointFile() {return this.globalMemory.activePointFile??null;}
@@ -635,6 +647,9 @@ export class OlpRuntime {
             }
             throw runtimeError;
         } finally {
+            // A normal drain already removed the queue. An interrupted scan must
+            // never dispatch a waiting stroke after the program reports an error.
+            this.cancelStopMoveQueue();
             if (this.cancelled) this.phase = 'stopped';
             this.notifyCursor();
             this.running = false;
@@ -663,10 +678,18 @@ export class OlpRuntime {
         return this.run(entryPath, { singleStep: true });
     }
 
+    cancelStopMoveQueue() {
+        const group = this.stopMoveQueue;
+        if (!group) return;
+        group.cancelled = true;
+        group.finishScan?.();
+        this.stopMoveQueue = null;
+    }
+
     stop() {
         this.abortController.abort();
         this.cancelled = true;
-        if (this.stopMoveQueue) this.stopMoveQueue.cancelled = true;
+        this.cancelStopMoveQueue();
         this.paused = false;
         this.stepPermit = 0;
         this.phase = 'stopping';
@@ -1257,6 +1280,7 @@ export class OlpRuntime {
     async drainStopMoveQueue() {
         const group = this.stopMoveQueue;
         if (!group) return;
+        group.finishScan?.();
         const waitStarted = performance.now();
         try {
             await group.tail;
@@ -1277,15 +1301,20 @@ export class OlpRuntime {
         }
         // Link only commands actually admitted by the scan. A preview can
         // neither cross a wait barrier nor execute the next adapter early.
-        let entry;
+        let entry, successorScanned;
         if (this.adapter.queueJerkTransitions === true) {
             entry = { command, options: effectiveOptions, next: null };
             if (group.last) group.last.next = entry;
+            group.finishScan?.();
             group.last = entry;
+            // A late frame can finish a stroke synchronously. Defer planning until
+            // the scanner admits its successor or drains at a real barrier.
+            if (this.running) successorScanned = new Promise(resolve => { group.finishScan = resolve; });
         }
         const context = { currentFilePath: this.currentFilePath, currentLineNumber: this.currentLineNumber,
             currentCommand: this.currentCommand };
         const invoke = async () => {
+            if (successorScanned) await successorScanned;
             if (this.paused) {
                 group.resetClockAfterPause = true;
                 await this.waitIfPaused();

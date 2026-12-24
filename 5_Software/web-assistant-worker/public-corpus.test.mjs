@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {bucket,terms,corpusEvidence,queryTerms} from './public-corpus.mjs';
 test('an exact training title leads even if a different document ranks by body',async()=>{
- const root='https://inovancerobot.com/6_Document/%EA%B5%90%EC%9C%A1%20%EC%9E%90%EB%A3%8C/';
+ const root='https://inovancerobot.com/6_Document/'+['교육 자료','초급과정','KR'].map(encodeURIComponent).join('/')+'/';
  const docs=[[root+'fieldbus.pdf','Fieldbus guide','education','KR','Fieldbus'],[root+'socket.pdf','6. Socket training','education','KR','InoRobotLab socket guide']];
  const files={'docs':docs,'rows-0':[[0,3,'Socket fieldbus training']]};
  for(const k of new Set(terms('socket training'))){const id='terms-'+bucket(k);files[id]??={};files[id][k]=[1,0,2];}
@@ -24,7 +24,7 @@ test('long questions keep the model, axis and English manual vocabulary in the b
 });
 
 test('localized hardware wording can retrieve an English page without a same-language snippet',async()=>{
- const leaf='https://inovancerobot.com/6_Document/Hardware_manual/Controller/IRCB501%20User%20Guide.pdf';
+ const leaf='https://inovancerobot.com/6_Document/Hardware_manual/Controller/EN/IRCB501%20User%20Guide.pdf';
  const body='Electrical specifications: rated input voltage, power supply and supply voltage';
  const files={'docs':[[leaf,'IRCB501 User Guide.pdf','hardware','en','Cover']],'rows-0':[[0,19,body]]};
  for(const k of new Set(terms(body))){const bucketKey='terms-'+bucket(k);files[bucketKey]??={};files[bucketKey][k]=[1,0,2];}

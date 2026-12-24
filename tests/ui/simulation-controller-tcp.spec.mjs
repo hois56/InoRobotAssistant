@@ -6,7 +6,7 @@ test('R7H-90 controller TCP updates JOG and mounted geometry while preserving lo
   page.on('pageerror', error => errors.push(error.message));
   await page.route('**/2_3DSimulation/main.js*', async route => {
     const response = await route.fetch();
-    await route.fulfill({ response, body: await response.text() + '\nwindow.__controllerTcp = {state,THREE,ensureVirtualControllerCore,registerVirtualControllerSession,handleVirtualControllerMessage,applyVirtualControllerFrameForController,getCurrentTcpPoseBase,getRobotWorldTcpPoint,getRobotToolWorldTransform,getMtcpProfileWorldPoint,syncActiveTcpFrame,getJogReadoutPose,calculatePointArmParameters,disconnectVirtualController};' });
+    await route.fulfill({ response, body: await response.text() + '\nwindow.__controllerTcp = {state,THREE,ensureVirtualControllerCore,registerVirtualControllerSession,handleVirtualControllerMessage,applyVirtualControllerFrameForController,getCurrentTcpPoseBase,getRobotWorldTcpPoint,getInterferenceZoneProbes,syncActiveTcpFrame,getJogReadoutPose,calculatePointArmParameters,disconnectVirtualController};' });
   });
   await page.goto('/2_3DSimulation/index.html');
   await page.waitForFunction(() => window.__controllerTcp);
@@ -39,7 +39,13 @@ test('R7H-90 controller TCP updates JOG and mounted geometry while preserving lo
     a.handleVirtualControllerMessage(JSON.stringify({ type: 'robotState', data: { joints, tcp: [708, -292, 215, 0, 0, 180] } }), controller);
     a.applyVirtualControllerFrameForController(performance.now(), controller);
     const tcpWorld = a.getRobotWorldTcpPoint(robot);
-    const mtcp = a.getMtcpProfileWorldPoint(robot, a.getRobotToolWorldTransform(robot), 0).toArray();
+    // The first TCP after tool0 must match the mounted TCP even while streaming.
+    const zone = { ...a.state.interferenceZones[0], monitoringObjectId: 0 };
+    const monitoring = a.state.endMonitoringObjects[0];
+    const original = monitoring.mtcpToolIds;
+    monitoring.mtcpToolIds = ['tcp0'];
+    const mtcp = a.getInterferenceZoneProbes(zone, robot)[0].center;
+    monitoring.mtcpToolIds = original;
     const firstToolWorld = tool.getWorldPosition(new a.THREE.Vector3());
     const expectedToolWorld = () => {
       const profile = robot.userData.tcpProfiles[1];
@@ -78,11 +84,12 @@ test('R7H-90 controller TCP updates JOG and mounted geometry while preserving lo
     return { joints: robot.userData.joints.map(joint => joint.angle), arm: a.calculatePointArmParameters(robot), toolShift, firstToolError, secondToolError, changedReadout, motionShift, repeatedMotionShift, initialParentIntact, maxWristError,
       mountShift: flange.position.distanceTo(new a.THREE.Vector3().fromArray(window.__originalMount.position)),
       mountRotation: flange.quaternion.angleTo(new a.THREE.Quaternion().fromArray(window.__originalMount.quaternion)),
-      distance: new a.THREE.Vector3().fromArray(tcpWorld).distanceTo(new a.THREE.Vector3().fromArray(mtcp)) };
+      distance: new a.THREE.Vector3().fromArray(tcpWorld).distanceTo(mtcp) };
   });
   expect(result.joints).toEqual([20, -30, 40, -110, 60, 200]);
   // J5 = 60° is wrist flipped: forward, elbow upward, flipped -> ArmType[3] 0.
   expect(result.arm).toEqual([0, -2, 2, 0]);
+  expect(result.distance).toBeLessThan(1e-7);
   expect(result.initialParentIntact).toBe(true);
   expect(result.maxWristError).toBeLessThan(1e-7);
   expect(result.toolShift).toBeLessThan(1e-7);

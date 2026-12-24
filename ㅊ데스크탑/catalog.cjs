@@ -21,11 +21,12 @@ function catalog() {
     docs.split('manualData.push(...createCadDocuments());')[0] + '\nmanualData.concat(createCadDocuments())',
     {window:{},getFileName:path.posix.basename}, {timeout:1000});
   for (const entry of manuals) {
-    for (const name of [entry.path,entry.downloadPath].filter(Boolean)) {
+    const editions = [entry, ...Object.values(entry.editions || {})];
+    for (const name of editions.flatMap(file => [file.path, file.downloadPath]).filter(Boolean)) {
       if (name.startsWith('https://')) {
         const base = path.basename(name);
         const file = base.startsWith('IMC100') ? 'assets/api/R24C4/' + base :
-          '교육 자료/응용과정/' + (base === 'String_API_Example.zip' ? '문자열API_예제.zip' : base);
+          '교육 자료/응용과정/KR/' + (base === 'String_API_Example.zip' ? '문자열API_예제.zip' : base);
         add('docs','6_Document/' + file,name);
       } else add(name.startsWith('Robot_CAD/') ? 'cad' : 'docs','6_Document/' + name);
     }

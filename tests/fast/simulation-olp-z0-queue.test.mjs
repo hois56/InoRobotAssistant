@@ -381,3 +381,39 @@ test('STEP resumes a paused active interpolated movement without permitting the 
         }
     }
 });
+
+test('a late frame cannot consume a queued stroke before its compatible successor is scanned', async () => {
+    const f = fixture([...Array.from({ length: 8 }, (_, i) => move(i + 1)), 'D[9]=77;', move(1)],
+        { controlledClock: true });
+    f.runtime.adapter.queueJerkTransitions = true;
+    const next = [];
+    f.onStart = call => {
+        next.push(call.options.motionQueueEntry.next?.command.pointExpression ?? null);
+        assert.equal(f.runtime.readSymbol('D[9]'), next.length <= 8 ? 0 : 77);
+        f.advanceClock(600);
+        f.gates.at(-1).resolve();
+    };
+    await f.runtime.run();
+    assert.deepEqual(next, ['P[2]', 'P[3]', 'P[4]', 'P[5]', 'P[6]', 'P[7]', 'P[8]', null, null]);
+    assert.equal(f.maxActive, 1);
+});
+
+test('a scan error discards the unstarted stroke and permits a clean restart', async () => {
+    const f = fixture([move(1), move(2)]);
+    f.runtime.adapter.queueJerkTransitions = true;
+    f.onStart = () => f.gates.at(-1).resolve();
+    let interrupted = false;
+    f.runtime.adapter.cursor = () => {
+        if (!interrupted && f.runtime.currentLineNumber === 4) {
+            interrupted = true;
+            throw new Error('scan failed');
+        }
+    };
+    await assert.rejects(f.runtime.run(), /scan failed/);
+    await tick();
+    assert.equal(f.calls.length, 0);
+    assert.equal(f.runtime.stopMoveQueue, null);
+    assert.equal(f.runtime.pendingMotions.size, 0);
+    await f.runtime.run();
+    assert.deepEqual(f.calls.map(call => call.expression), ['P[1]', 'P[2]']);
+});

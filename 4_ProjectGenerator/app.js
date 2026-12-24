@@ -350,7 +350,13 @@ function initRobots() {
                 let opt = document.createElement('option');
                 opt.value = name;
                 opt.text = cols[1].trim();
-                if (opt.text === 'GS60-120') opt.text += ' (' + cols[3].trim().slice(1) + ')';
+                if (opt.text === 'GS60-120') {
+                    if (name.endsWith('_01741360')) return;
+                    // Preserve the controller ID of imported GS60 projects.
+                    const current = state.options.RobotName;
+                    if (current === 'IR-GS60-120Z40S-INT_01741360' ||
+                        current === 'IR-S60-120Z40S5-C1LNSX-INT_01741178') opt.value = current;
+                }
                 scaraGrp.appendChild(opt);
             }
         });

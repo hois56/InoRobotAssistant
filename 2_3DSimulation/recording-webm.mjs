@@ -1,4 +1,4 @@
-import { FPS, frameTime, createWebm } from './recording-video.mjs?v=20261215-record-1';
+import { FPS, frameTime, createWebm } from './recording-video.mjs?v=20261223b1';
 
 // Only index the single-track, constant-rate SimpleBlock layout produced by
 // our WebM writer. Other files continue through the browser's media reader.
@@ -114,10 +114,13 @@ export async function copyClips(recording, cuts, progress, signal) {
 
 // Seeking an HTMLVideoElement for each frame decodes the same prefix of a
 // keyframe group over and over. Feed the decoder once in source order instead.
-export function recordingDecoder(recording, signal) {
+export function recordingDecoder(recording, signal, playbackColorSpace) {
     const { width, height, frames, data, codec } = recording;
     const config = { codec: codec === 'V_VP8' ? 'vp8' : 'vp09.00.51.08',
         codedWidth: width, codedHeight: height, optimizeForLatency: true };
+    // WebCodecs sees the elementary stream, not the WebM track's color tags.
+    const colorSpace = playbackColorSpace ?? recording.metadata?.decoderConfig?.colorSpace;
+    if (colorSpace) config.colorSpace = colorSpace;
     const ready = new Map();
     let wanted = -1, next = 0, failure, wake;
     const notify = () => wake?.();

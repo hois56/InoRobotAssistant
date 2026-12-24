@@ -119,7 +119,23 @@ test('실린더의 전진·후진·센서를 IO 매핑으로 제어하고 충돌
     await page.locator('#io-function-mapping-address').fill('515');
     await page.locator('#io-function-mapping-add').click();
     await page.locator('#io-function-mapping-close').click();
-    await page.evaluate(() => window.__equipment.writeOlpAddress('Out[514]', 1));
+    const slowFrames = await page.evaluate(() => {
+        const { state, equipmentApp, writeOlpAddress, readOlpSimulatorBit } = window.__equipment;
+        const runtime = equipmentApp.runtime;
+        const cylinder = state.equipmentDefinitions.find(def => def.type === 'CYLINDER');
+        const update = (ms, hidden = false) => runtime.update([cylinder], state.ioFunctionMappings, ms, hidden);
+        writeOlpAddress('Out[514]', 1);
+        runtime.start();
+        update(0);
+        update(500, true);
+        update(1500);
+        const resumed = cylinder.runtime.position;
+        for (let ms = 1800; ms <= 4800; ms += 300) update(ms);
+        const end = readOlpSimulatorBit('IN', 513);
+        runtime.lastTime = null;
+        return { resumed, end };
+    });
+    expect(slowFrames).toEqual({ resumed: 0, end: 1 });
     await expect.poll(() => page.evaluate(() => window.__equipment.state.equipmentDefinitions.filter(def => def.type !== 'OBJECT')[0].runtime.position)).toBe(100);
     expect(await page.evaluate(() => [window.__equipment.readOlpSimulatorBit('IN', 512), window.__equipment.readOlpSimulatorBit('IN', 513)])).toEqual([0, 1]);
     await page.evaluate(() => window.__equipment.writeOlpAddress('Out[515]', 1));
@@ -242,10 +258,19 @@ test('외부 축·필름을 IO 매핑으로 운전하고 완전 박리 후 해�
     await page.locator('#io-function-mapping-close').click();
     await page.evaluate(() => { for (let bit = 600; bit <= 602; bit++) window.__equipment.writeOlpAddress(`Out[${bit}]`, 1); });
     await expect.poll(() => page.evaluate(() => window.__equipment.state.equipmentDefinitions.filter(def => def.type !== 'OBJECT').map(def => def.runtime.position))).toEqual([200, 90, 300]);
-    await page.evaluate(() => { for (let bit = 600; bit <= 602; bit++) window.__equipment.writeOlpAddress(`Out[${bit}]`, 0); window.__equipment.writeOlpAddress('Out[620]', 1); });
-    await expect.poll(() => page.evaluate(() => window.__equipment.state.equipmentDefinitions.filter(def => def.type !== 'OBJECT')[2].runtime.released)).toBe(true);
-    const high = await page.evaluate(() => Math.max(...window.__equipment.state.equipmentDefinitions.filter(def => def.type !== 'OBJECT')[2].runtime.film.points.map(p => p[2])));
-    await expect.poll(() => page.evaluate(() => Math.max(...window.__equipment.state.equipmentDefinitions.filter(def => def.type !== 'OBJECT')[2].runtime.film.points.map(p => p[2])))).toBeLessThan(high - 5);
+    // At low frame rates the film can already be on the table when the first poll returns.
+    const high = await page.evaluate(() => {
+        const runtime = window.__equipment.state.equipmentDefinitions.find(def => def.type === 'FILM_PEEL').runtime;
+        const height = Math.max(...runtime.film.points.map(p => p[2]));
+        for (let bit = 600; bit <= 602; bit++) window.__equipment.writeOlpAddress(`Out[${bit}]`, 0);
+        window.__equipment.writeOlpAddress('Out[620]', 1);
+        return height;
+    });
+    await expect.poll(() => page.evaluate(() =>
+        window.__equipment.state.equipmentDefinitions.find(def => def.type === 'FILM_PEEL').runtime.released
+    )).toBe(true);
+    await expect.poll(() => page.evaluate(() => Math.max(...window.__equipment.state.equipmentDefinitions
+        .find(def => def.type === 'FILM_PEEL').runtime.film.points.map(p => p[2])))).toBeLessThan(high - 5);
     expect(errors).toEqual([]);
 });
 

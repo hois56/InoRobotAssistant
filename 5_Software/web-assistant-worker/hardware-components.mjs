@@ -1,5 +1,5 @@
 const SITE='https://inovancerobot.com';
-const path=(folder,file)=>SITE+'/6_Document/Hardware_manual/'+folder+'/'+encodeURIComponent(file);
+const path=(folder,file)=>SITE+'/6_Document/Hardware_manual/'+folder+'/EN/'+encodeURIComponent(file);
 const scara='IR-S4&S7&S10 Series User Guide - Manipulator.pdf';
 const scaraParts='The illustrated parts are the run indicator, J3 upper and lower mechanical stops, arms 1 and 2, J3 screw shaft, J1 and J2 mechanical stops, base, cable unit, nameplate, labels, and the power and signal cables.';
 const medium='IR-R10-110&R10H&R11 Series User Guide - Manipulator.PDF';

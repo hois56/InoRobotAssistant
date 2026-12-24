@@ -7,7 +7,7 @@
       "folder": "IR-S4-40Z15",
       "robotType": "scara",
       "manual": {
-        "path": "6_Document/Hardware_manual/SCARA/IR-S4&S7&S10 Series User Guide - Manipulator.pdf",
+        "path": "6_Document/Hardware_manual/SCARA/EN/IR-S4&S7&S10 Series User Guide - Manipulator.pdf",
         "pdfPage": 46,
         "printedPage": 45,
         "figure": "2-16",
@@ -77,7 +77,7 @@
       "folder": "IR-S7-50Z20",
       "robotType": "scara",
       "manual": {
-        "path": "6_Document/Hardware_manual/SCARA/IR-S4&S7&S10 Series User Guide - Manipulator.pdf",
+        "path": "6_Document/Hardware_manual/SCARA/EN/IR-S4&S7&S10 Series User Guide - Manipulator.pdf",
         "pdfPage": 101,
         "printedPage": 100,
         "figure": "3-9",
@@ -195,7 +195,7 @@
       "folder": "IR-S7-60Z20",
       "robotType": "scara",
       "manual": {
-        "path": "6_Document/Hardware_manual/SCARA/IR-S4&S7&S10 Series User Guide - Manipulator.pdf",
+        "path": "6_Document/Hardware_manual/SCARA/EN/IR-S4&S7&S10 Series User Guide - Manipulator.pdf",
         "pdfPage": 101,
         "printedPage": 100,
         "figure": "3-9",
@@ -313,7 +313,7 @@
       "folder": "IR-S7-70Z20",
       "robotType": "scara",
       "manual": {
-        "path": "6_Document/Hardware_manual/SCARA/IR-S4&S7&S10 Series User Guide - Manipulator.pdf",
+        "path": "6_Document/Hardware_manual/SCARA/EN/IR-S4&S7&S10 Series User Guide - Manipulator.pdf",
         "pdfPage": 101,
         "printedPage": 100,
         "figure": "3-9",
@@ -431,7 +431,7 @@
       "folder": "IR-S10-60Z20",
       "robotType": "scara",
       "manual": {
-        "path": "6_Document/Hardware_manual/SCARA/IR-S4&S7&S10 Series User Guide - Manipulator.pdf",
+        "path": "6_Document/Hardware_manual/SCARA/EN/IR-S4&S7&S10 Series User Guide - Manipulator.pdf",
         "pdfPage": 154,
         "printedPage": 153,
         "figure": "4-9",
@@ -549,7 +549,7 @@
       "folder": "IR-S10-70Z20",
       "robotType": "scara",
       "manual": {
-        "path": "6_Document/Hardware_manual/SCARA/IR-S4&S7&S10 Series User Guide - Manipulator.pdf",
+        "path": "6_Document/Hardware_manual/SCARA/EN/IR-S4&S7&S10 Series User Guide - Manipulator.pdf",
         "pdfPage": 154,
         "printedPage": 153,
         "figure": "4-9",
@@ -667,7 +667,7 @@
       "folder": "IR-S10-80Z20",
       "robotType": "scara",
       "manual": {
-        "path": "6_Document/Hardware_manual/SCARA/IR-S4&S7&S10 Series User Guide - Manipulator.pdf",
+        "path": "6_Document/Hardware_manual/SCARA/EN/IR-S4&S7&S10 Series User Guide - Manipulator.pdf",
         "pdfPage": 154,
         "printedPage": 153,
         "figure": "4-9",
@@ -785,14 +785,14 @@
       "folder": "IR-TS4-35Z15",
       "robotType": "scara",
       "manual": {
-        "path": "6_Document/Hardware_manual/SCARA/IR-TS Series User Guide - Mechanical.pdf",
+        "path": "6_Document/Hardware_manual/SCARA/EN/IR-TS Series User Guide - Mechanical.pdf",
         "pdfPage": 35,
         "printedPage": 32,
         "figure": "4-1",
         "thread": "No accessory camera-hole callout in TS manual",
         "pattern": "Actual P2 rim pattern is the reflected S4 accessory pattern; cross-reference S4 Figure 2-16",
         "crossReference": {
-          "path": "6_Document/Hardware_manual/SCARA/IR-S4&S7&S10 Series User Guide - Manipulator.pdf",
+          "path": "6_Document/Hardware_manual/SCARA/EN/IR-S4&S7&S10 Series User Guide - Manipulator.pdf",
           "pdfPage": 46,
           "figure": "2-16"
         }
@@ -860,14 +860,14 @@
       "folder": "IR-TS5-55Z15",
       "robotType": "scara",
       "manual": {
-        "path": "6_Document/Hardware_manual/SCARA/IR-TS Series User Guide - Mechanical.pdf",
+        "path": "6_Document/Hardware_manual/SCARA/EN/IR-TS Series User Guide - Mechanical.pdf",
         "pdfPage": 35,
         "printedPage": 32,
         "figure": "4-2",
         "thread": "No accessory camera-hole callout in TS manual",
         "pattern": "Actual P2 hole pattern is the reflected S7 accessory pattern; cross-reference S7 Figure 3-9",
         "crossReference": {
-          "path": "6_Document/Hardware_manual/SCARA/IR-S4&S7&S10 Series User Guide - Manipulator.pdf",
+          "path": "6_Document/Hardware_manual/SCARA/EN/IR-S4&S7&S10 Series User Guide - Manipulator.pdf",
           "pdfPage": 101,
           "figure": "3-9"
         }
@@ -983,7 +983,7 @@
       "folder": "IR-S25-80Z42",
       "robotType": "scara",
       "manual": {
-        "path": "6_Document/Hardware_manual/SCARA/IR-S25&S35-INT Series User Guide - Manipulator.pdf",
+        "path": "6_Document/Hardware_manual/SCARA/EN/IR-S25&S35-INT Series User Guide - Manipulator.pdf",
         "pdfPage": 55,
         "printedPage": 54,
         "figure": "6-8 / 6-9",
@@ -1101,7 +1101,7 @@
       "folder": "IR-S25-100Z42",
       "robotType": "scara",
       "manual": {
-        "path": "6_Document/Hardware_manual/SCARA/IR-S25&S35-INT Series User Guide - Manipulator.pdf",
+        "path": "6_Document/Hardware_manual/SCARA/EN/IR-S25&S35-INT Series User Guide - Manipulator.pdf",
         "pdfPage": 55,
         "printedPage": 54,
         "figure": "6-8 / 6-9",
@@ -1219,7 +1219,7 @@
       "folder": "IR-S25-120Z42",
       "robotType": "scara",
       "manual": {
-        "path": "6_Document/Hardware_manual/SCARA/IR-S25&S35-INT Series User Guide - Manipulator.pdf",
+        "path": "6_Document/Hardware_manual/SCARA/EN/IR-S25&S35-INT Series User Guide - Manipulator.pdf",
         "pdfPage": 55,
         "printedPage": 54,
         "figure": "6-8 / 6-9",
@@ -1337,7 +1337,7 @@
       "folder": "IR-S35-80Z42",
       "robotType": "scara",
       "manual": {
-        "path": "6_Document/Hardware_manual/SCARA/IR-S25&S35-INT Series User Guide - Manipulator.pdf",
+        "path": "6_Document/Hardware_manual/SCARA/EN/IR-S25&S35-INT Series User Guide - Manipulator.pdf",
         "pdfPage": 55,
         "printedPage": 54,
         "figure": "6-8 / 6-9",
@@ -1455,7 +1455,7 @@
       "folder": "IR-S35-100Z42",
       "robotType": "scara",
       "manual": {
-        "path": "6_Document/Hardware_manual/SCARA/IR-S25&S35-INT Series User Guide - Manipulator.pdf",
+        "path": "6_Document/Hardware_manual/SCARA/EN/IR-S25&S35-INT Series User Guide - Manipulator.pdf",
         "pdfPage": 55,
         "printedPage": 54,
         "figure": "6-8 / 6-9",
@@ -1573,7 +1573,7 @@
       "folder": "IR-S35-120Z42",
       "robotType": "scara",
       "manual": {
-        "path": "6_Document/Hardware_manual/SCARA/IR-S25&S35-INT Series User Guide - Manipulator.pdf",
+        "path": "6_Document/Hardware_manual/SCARA/EN/IR-S25&S35-INT Series User Guide - Manipulator.pdf",
         "pdfPage": 55,
         "printedPage": 54,
         "figure": "6-8 / 6-9",
@@ -1691,7 +1691,7 @@
       "folder": "IR-S60-120Z40",
       "robotType": "scara",
       "manual": {
-        "path": "6_Document/Hardware_manual/SCARA/IR-S60&GS60 Series User Guide - Mechanical.pdf",
+        "path": "6_Document/Hardware_manual/SCARA/EN/IR-S60&GS60 Series User Guide - Mechanical.pdf",
         "pdfPage": 46,
         "printedPage": 45,
         "figure": "6-3 / 6-4",
@@ -1809,7 +1809,7 @@
       "folder": "IR-GS60-120Z40",
       "robotType": "scara",
       "manual": {
-        "path": "6_Document/Hardware_manual/SCARA/IR-S60&GS60 Series User Guide - Mechanical.pdf",
+        "path": "6_Document/Hardware_manual/SCARA/EN/IR-S60&GS60 Series User Guide - Mechanical.pdf",
         "pdfPage": 46,
         "printedPage": 45,
         "figure": "6-3 / 6-4",
@@ -1927,7 +1927,7 @@
       "folder": "IR-R10-110",
       "robotType": "six-axis",
       "manual": {
-        "path": "6_Document/Hardware_manual/6-axis/IR-R10-110&R10H&R11 Series User Guide - Manipulator.PDF",
+        "path": "6_Document/Hardware_manual/6-axis/EN/IR-R10-110&R10H&R11 Series User Guide - Manipulator.PDF",
         "pdfPage": 50,
         "printedPage": 49,
         "figure": "Figure 4-4",
@@ -2099,7 +2099,7 @@
       "folder": "IR-R11-90",
       "robotType": "six-axis",
       "manual": {
-        "path": "6_Document/Hardware_manual/6-axis/IR-R10-110&R10H&R11 Series User Guide - Manipulator.PDF",
+        "path": "6_Document/Hardware_manual/6-axis/EN/IR-R10-110&R10H&R11 Series User Guide - Manipulator.PDF",
         "pdfPage": 50,
         "printedPage": 49,
         "figure": "Figure 4-4",
@@ -2271,7 +2271,7 @@
       "folder": "IR-R10-140",
       "robotType": "six-axis",
       "manual": {
-        "path": "6_Document/Hardware_manual/6-axis/IR-R10-140 User Guide - Manipulator.pdf",
+        "path": "6_Document/Hardware_manual/6-axis/EN/IR-R10-140 User Guide - Manipulator.pdf",
         "pdfPage": 21,
         "printedPage": 20,
         "figure": "Figure 1-4",
@@ -2372,7 +2372,7 @@
       "folder": "IR-R15H-145",
       "robotType": "six-axis",
       "manual": {
-        "path": "6_Document/Hardware_manual/6-axis/IR-R15H&20H Series User Guide - Manipulator.pdf",
+        "path": "6_Document/Hardware_manual/6-axis/EN/IR-R15H&20H Series User Guide - Manipulator.pdf",
         "pdfPage": 62,
         "printedPage": 61,
         "figure": "Figure 6-3"
@@ -2472,7 +2472,7 @@
       "folder": "IR-R20H-120",
       "robotType": "six-axis",
       "manual": {
-        "path": "6_Document/Hardware_manual/6-axis/IR-R15H&20H Series User Guide - Manipulator.pdf",
+        "path": "6_Document/Hardware_manual/6-axis/EN/IR-R15H&20H Series User Guide - Manipulator.pdf",
         "pdfPage": 63,
         "printedPage": 62,
         "figure": "Figure 6-4"
@@ -2572,7 +2572,7 @@
       "folder": "IR-R16-210",
       "robotType": "six-axis",
       "manual": {
-        "path": "6_Document/Hardware_manual/6-axis/IR-R25&16 Series User Guide - Manipulator.PDF",
+        "path": "6_Document/Hardware_manual/6-axis/EN/IR-R25&16 Series User Guide - Manipulator.PDF",
         "pdfPage": 25,
         "printedPage": 24,
         "figure": "Figure 2-4"
@@ -2743,7 +2743,7 @@
       "folder": "IR-R25-178",
       "robotType": "six-axis",
       "manual": {
-        "path": "6_Document/Hardware_manual/6-axis/IR-R25&16 Series User Guide - Manipulator.PDF",
+        "path": "6_Document/Hardware_manual/6-axis/EN/IR-R25&16 Series User Guide - Manipulator.PDF",
         "pdfPage": 24,
         "printedPage": 23,
         "figure": "Figure 2-3"

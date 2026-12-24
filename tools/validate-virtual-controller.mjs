@@ -5,22 +5,15 @@ import {
     VIRTUAL_CONTROLLER_BRIDGE_URL,
     VIRTUAL_CONTROLLER_BRIDGE_HEALTH_URL,
     VIRTUAL_CONTROLLER_TARGET_PORT,
-    VIRTUAL_CONTROLLER_TRACE_URL,
     VIRTUAL_CONTROLLER_SAMPLE_INTERVAL_MS,
-    VIRTUAL_CONTROLLER_SOURCES,
     VirtualControllerSampleBuffer,
-    getVirtualControllerSource,
     parseVirtualControllerMessage
 } from '../2_3DSimulation/virtual-controller-core.mjs';
 
 assert.equal(VIRTUAL_CONTROLLER_BRIDGE_URL, 'ws://127.0.0.1:5055/ws');
 assert.equal(VIRTUAL_CONTROLLER_BRIDGE_HEALTH_URL, 'http://127.0.0.1:5055/api/health');
 assert.equal(VIRTUAL_CONTROLLER_TARGET_PORT, 2222);
-assert.equal(VIRTUAL_CONTROLLER_TRACE_URL, 'ws://127.0.0.1:5000/ws');
 assert.equal(VIRTUAL_CONTROLLER_SAMPLE_INTERVAL_MS, 4);
-assert.equal(VIRTUAL_CONTROLLER_SOURCES.trace.startCommand, 'startTrace');
-assert.equal(getVirtualControllerSource('trace').stopCommand, 'stopTrace');
-assert.equal(getVirtualControllerSource('unknown').id, 'bridge');
 
 const robotState = parseVirtualControllerMessage(JSON.stringify({
     type: 'robotState',
@@ -125,7 +118,8 @@ assert.match(html, /data-panel-toggle="virtual-controller-panel"/);
 assert.match(html, /id="virtual-controller-connections"/);
 assert.match(html, /id="virtual-controller-add"/);
 assert.match(html, /bridge\/InoRobotVirtualControllerBridge\.zip[^"]*" download="InoRobotVirtualControllerBridge\.zip"/);
-assert.match(html, /id="virtual-controller-source"/);
+assert.doesNotMatch(html, /virtual-controller-source|virtual-controller-trace-download/);
+assert.match(html, /data-panel-toggle="trace-panel"/);
 assert.match(html, /id="virtual-controller-kind"/);
 assert.match(html, /id="virtual-controller-ip"/);
 assert.match(html, /class="virtual-controller-controller-settings"/);
@@ -139,23 +133,23 @@ assert.match(html, /data-view-slot="3"/);
 assert.doesNotMatch(html, /view-b-index|view-b-monitor|view-b-start|view-b-stop/);
 assert.doesNotMatch(html, /<span>현재 로봇<\/span>/);
 assert.doesNotMatch(html, /<span>체크 로봇<\/span>/);
-assert.match(html, /\.\/trace-compat\/InoRobotTrace_V1\.5\.zip/);
+assert.doesNotMatch(html, /trace-compat|Trace 도구 연결|가상 컨트롤러 연결 방식/);
+assert.doesNotMatch(main, /virtualControllerSource|[.:]5000\/ws|(?:start|stop)Trace['"]/);
 assert.doesNotMatch(main, /from\s+['"]\.\/virtual-controller-core\.mjs/);
 assert.match(main, /ensureVirtualControllerCore\(\)/);
 assert.match(main, /import\('\.\/virtual-controller-core\.mjs(?:\?v=[^']+)?'\)/);
-assert.match(main, /source\.startCommand/);
+assert.match(main, /type: 'startStream'/);
+assert.match(main, /type: 'stopStream'/);
 assert.match(main, /startVirtualControllerStream/);
 assert.match(main, /stopVirtualControllerBridge/);
 assert.match(main, /inorobot-vc-bridge:\/\/start/);
-assert.match(main, /function endVirtualControllerSessionForSourceExit\(source(?:, controller = state\.virtualController)?\)/);
-assert.match(main, /TRACE_SOURCE_LIVENESS_TIMEOUT_MS = 2500/);
-assert.match(main, /function isVirtualControllerSourceLive\(timestamp(?:, controller = state\.virtualController)?\)/);
+assert.match(main, /function handleVirtualControllerBridgeExit\(controller = state\.virtualController\)/);
 assert.match(main, /function monitorVirtualControllerBridgeHealth\(silent = false\)/);
 assert.match(main, /VIRTUAL_CONTROLLER_BRIDGE_HEALTH_FAILURE_LIMIT = 3/);
 assert.match(main, /bridgeHealthFailureCount/);
 assert.match(main, /bridgeHealthCheckSequence/);
 assert.match(main, /bridgeHealthMonitorGeneration/);
-assert.match(main, /new WebSocket\(source\.socketUrl\)/);
+assert.match(main, /new WebSocket\(core\.VIRTUAL_CONTROLLER_BRIDGE_URL\)/);
 assert.match(main, /socketGeneration/);
 assert.match(main, /isCurrentSocket/);
 assert.match(main, /Virtual controller WebSocket closed\./);
@@ -177,7 +171,7 @@ assert.match(
     /if \(!isVirtualControllerActive\(\)\) \{\s*state\.virtualController\.targetRobotId = model\.userData\.motionInstanceId;\s*\}/,
     'Selecting a robot in the model tree must not retarget an active controller.'
 );
-assert.match(main, /function scheduleVirtualControllerReconnect\(source, message = '', controller = state\.virtualController\)/);
+assert.match(main, /function scheduleVirtualControllerReconnect\(message = '', controller = state\.virtualController\)/);
 assert.match(main, /virtualControllers: \[\]/);
 assert.match(main, /function createVirtualControllerSession\(template = null\)/);
 assert.match(main, /function registerVirtualControllerSession\(controller\)/);
@@ -206,7 +200,7 @@ assert.match(main, /sample\.joints\.length < joints\.length/);
 assert.match(main, /setJointAngle\(joint, (?:sample\.joints\[index\]|value), false(?:, true)?\)/);
 assert.match(main, /function addViewMotionStep\(\)/);
 assert.match(main, /step\.motion === 'VIEW'/);
-assert.match(main, /Trace에서 관절 위치\(J1~J6\)를 가져올 수 없습니다\./);
+assert.doesNotMatch(main, /Trace에서 관절 위치|Trace 도구를 실행/);
 assert.doesNotMatch(main, /sampleQuaternionForRobot|isTraceIkSolutionContinuous|TRACE_POSE_FALLBACK_STATUS/);
 assert.match(bridge, /const BRIDGE_PORT: u16 = 5055/);
 assert.match(bridge, /"controllerPort":2222/);

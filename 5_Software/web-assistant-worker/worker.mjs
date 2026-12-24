@@ -116,6 +116,14 @@ function trusted(url,page){
         if(parsed.origin!==SITE||parsed.username||parsed.password)return null;
         const oldCadRoot='/1_RobotModelSelect/Robot_CAD/';
         if(parsed.pathname.startsWith(oldCadRoot))parsed.pathname='/6_Document/Robot_CAD/'+parsed.pathname.slice(oldCadRoot.length);
+        // Previously indexed files have no language directory. Keep their encoded names and page fragments.
+        const path=pathOf(parsed);
+        if(/^\/6_Document\/(?:Hardware_manual|Software_manual|Selection_manual|교육 자료)\/.+\.(?:pdf|xlsx|html|zip)$/i.test(path)
+            && !/\/(?:KR|EN)\/[^/]+$/i.test(path)){
+            const language=/\/교육 자료\/|\/Remote_IO_List\./i.test(path)?'KR':'EN';
+            const category=/\/Hardware_manual\/Robot System Safety Function Guide\.pdf$/i.test(path)?'SafetyFunction/':'';
+            parsed.pathname=parsed.pathname.replace(/\/([^/]+)$/, '/'+category+language+'/$1');
+        }
         if(Number.isInteger(Number(page))&&Number(page)>0)parsed.hash='page='+Number(page);
         return parsed.href;
     } catch {return null;}
@@ -206,7 +214,7 @@ async function evidenceFor(db,question,previous='') {
     if(s4Naming){
         // Cross-checked against the model designation table in the public PDF, printed p. 18.
         add('IR-S4&S7&S10 Series User Guide - Manipulator',
-            SITE+'/6_Document/Hardware_manual/SCARA/IR-S4%26S7%26S10%20Series%20User%20Guide%20-%20Manipulator.pdf',
+            SITE+'/6_Document/Hardware_manual/SCARA/EN/IR-S4%26S7%26S10%20Series%20User%20Guide%20-%20Manipulator.pdf',
             'Section 2.2.1, IR-S4-INT model designation: IR = Inovance Robot; S before the payload = SCARA series; 4 = 4 kg payload; 40 = 400 mm arm length; Z15 = 150 mm maximum Z stroke; Z12 = 120 mm maximum Z stroke; S after the stroke = standard installation environment; C = cleanroom; INT = international version with functional safety.',19);
         const pages=await fetchRows("SELECT title,url,page,snippet(pages,-1,'','',' ... ',64) AS body FROM pages WHERE pages MATCH ? AND lower(url) LIKE '%hardware_manual/scara/%ir-s4%' ORDER BY bm25(pages,6,0,0,0,1) LIMIT 4",'"model designation" OR "model and nameplate" OR "model naming" OR "arm length"');
         pages.forEach(x=>add(x.title,x.url,x.body,x.page));
@@ -251,7 +259,7 @@ function presentReference(src){
 
 // Verified public cover details repair weak OCR without changing the linked file or any numbered excerpt.
 const verifiedCovers=new Map([
-    ['/6_Document/Software_manual/Teach Pendant User Manual.pdf','Cover title: IR-TP200 Series Industrial Robot Teach Pendant User Guide. Document language: English.']
+    ['/6_Document/Software_manual/EN/Teach Pendant User Manual.pdf','Cover title: IR-TP200 Series Industrial Robot Teach Pendant User Guide. Document language: English.']
 ]);
 function coverEvidence(url,body){
     const link=new URL(url);

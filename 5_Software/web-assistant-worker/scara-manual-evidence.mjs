@@ -1,5 +1,5 @@
 const file='IR-S4&S7&S10 Series User Guide - Manipulator.pdf';
-const url='https://inovancerobot.com/6_Document/Hardware_manual/SCARA/'+encodeURIComponent(file);
+const url='https://inovancerobot.com/6_Document/Hardware_manual/SCARA/EN/'+encodeURIComponent(file);
 // Chapter divisions and table entries from the published English manual (PDF pages).
 const profiles={4:{range:[17,77]},7:{range:[78,131],spec:85,options:86,table:'3.2.4',arms:[50,60,70],ratedInertia:'0.01',maxInertia:'0.12',ratedPayload:3,cycles:[[0.351,0.360,0.375],[0.36,0.37,0.385]]},10:{range:[132,190],spec:139,options:140,table:'4.2.4',arms:[60,70,80],ratedInertia:'0.02',maxInertia:'0.3',ratedPayload:5,cycles:[[0.361,0.386,0.416],[0.37,0.4,0.43]]}};
 const topic=/관성|토크|하중|정밀도|스트로크|케이블|배선|설치|유지보수|윤활|보정|캘리브레이션|사이클|컨트롤러|구성품|\b(?:inertia|torque|payload|repeatability|stroke|cable|wiring|installation|lubrication|mounting|maintenance|calibration|components?|cycle time|controller)\b|惯量|慣量|行程|负载|負載|安装|接线|控制器|quán tính|độ lặp|hành trình|bộ điều khiển|atalet|çevrim|kontrolör|инерци|ход|контроллер/iu;

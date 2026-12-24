@@ -92,6 +92,15 @@ test('목록에서 새 작업을 시작해도 기존 프로젝트를 삭제하�
     await Promise.all([page.waitForEvent('load'), page.locator('#btn-workspace-new').click()]);
     await page.waitForFunction(() => window.__projectList?.state.workspaceRecovery.ready);
     expect(await page.evaluate(() => window.__projectList.state.models.length)).toBe(0);
+    await page.locator('#btn-workspace-list').click();
+    const oldProject = page.locator(`#workspace-recovery-list input[type="checkbox"][value="${currentId}"]`);
+    await expect(oldProject).toBeEnabled();
+    await oldProject.check();
+    await page.evaluate(() => window.InoRobotI18n.setLocale('ru'));
+    await expect(oldProject).toBeChecked();
+    await expect(page.locator('#workspace-recovery-description')).toHaveText(/[А-Яа-я]/);
+    await oldProject.uncheck();
+    await page.locator('#btn-workspace-cancel').click();
     expect(await page.evaluate(async id => JSON.stringify((await window.__projectList.state.workspaceRecovery.db.getWorkspace(id)).state), currentId)).toContain('Current A');
     expect(errors).toEqual([]);
 });

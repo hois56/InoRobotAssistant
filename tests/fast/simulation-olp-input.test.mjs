@@ -4,11 +4,12 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import { OlpRuntime, normalizeAddress, clampWord } from '../../2_3DSimulation/olp-runtime.mjs';
 import * as io from '../../2_3DSimulation/io-simulator-core.mjs';
+import { INTERFERENCE_SIGNAL_COUNT } from '../../2_3DSimulation/interference-zone-core.mjs';
 const source=fs.readFileSync(new URL('../../2_3DSimulation/main.js',import.meta.url),'utf8');
 function functionSource(name) {const start=source.indexOf(`function ${name}(`);assert.ok(start>=0);return source.slice(start,source.indexOf('\nfunction ',start+1));}
 function fixture(){
  const state={olp:{inputWords:new Uint16Array(128),inputExtended:new Map(),outputWords:new Uint16Array(128),outputExtended:new Map()},ioSimulator:{dirtyRanges:new Set()}};
- const context=vm.createContext({state,...io,OLP_BIT_START:512,OLP_BIT_COUNT:2048,OLP_WORD_START:32,OLP_WORD_COUNT:128,normalizeOlpAddress:normalizeAddress,clampWord,getOlpProject:()=>null});
+ const context=vm.createContext({state,...io,INTERFERENCE_SIGNAL_COUNT,OLP_BIT_START:512,OLP_BIT_COUNT:2048,OLP_WORD_START:32,OLP_WORD_COUNT:128,normalizeOlpAddress:normalizeAddress,clampWord,getOlpProject:()=>null});
  for(const name of ['getOlpGroupedBitStart','isOlpSimulatorBitAddress','getOlpSimulatorMemory','getOlpSimulatorExtended','readOlpSimulatorBit','canonicalOlpAddress','readOlpAddress','decodeOlpInputSnapshot','markIoSimulatorDirty']) vm.runInContext(functionSource(name),context);
  // This fixture has no robot-scoped equipment. Delegate to the actual
  // simulator bit reader so grouped IO still exercises the shared memory.

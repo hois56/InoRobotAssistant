@@ -13,7 +13,7 @@ const {OlpRuntime}=await import(pathToFileURL(path.join(repo,'2_3DSimulation/olp
 const THREE=await import(`data:text/javascript;base64,${Buffer.from(fs.readFileSync(path.join(repo,'3_ToolSelector/vendor/three/three.module.js'),'utf8')).toString('base64')}`);
 const extract=name=>source.match(new RegExp(`(?:async )?function ${name}\\([^]*?\\n\\}(?=\\r?\\n|$)`))?.[0];
 
-async function simulate({kind='joint',pause=false,stop=false,analytic=false,override=100,duration=.5}={}) {
+async function simulate({kind='joint',pause=false,stop=false,analytic=false,override=100,duration=.5,betweenFrames=false}={}) {
     let clock=0,pauses=0;const frames=[],snapshots=[],paused=[];
     const robot=new THREE.Group();robot.userData={joints:[{angle:0}],manifest:{}};
     const motion={enabled:analytic,nativeScalarProfile:analytic,durationSeconds:1,elapsedSeconds:0};
@@ -25,10 +25,17 @@ async function simulate({kind='joint',pause=false,stop=false,analytic=false,over
         if(stop){runtime.cancelled=true;throw new Error('OLP stopped');}
         runtime.paused=false;
     }};
+    if(betweenFrames)runtime.pausedMilliseconds=0;
     const sample=(...args)=>{const value=telemetry.sampleOlpJointMotion(...args);snapshots.push({...value,velocities:[...value.velocities],accelerations:[...value.accelerations]});return value;};
     const progress=metrics=>{
         frames.push({time:clock,active:metrics.elapsedSeconds,duration:metrics.durationSeconds,angle:robot.userData.joints[0].angle,sample:telemetry.getOlpJointMotionSample(robot)});
         if(pause&&pauses===0&&metrics.elapsedSeconds>=.1)runtime.paused=true;
+        if(betweenFrames&&pauses===0&&metrics.elapsedSeconds>=.1) {
+            // Both events occur before the next sample. Keep its 16 ms active interval.
+            pauses++;
+            clock+=600;
+            runtime.pausedMilliseconds+=600;
+        }
     };
     const context=vm.createContext({...core,THREE,robot,runtime,state:{programSpeedOverride:override},performance:{now:()=>clock},
         window:{setTimeout:fn=>{clock+=16;queueMicrotask(fn);}},
@@ -69,6 +76,16 @@ for(const kind of ['joint','linear','path'])test(`UI Pause freezes an active ${k
     assert.deepEqual(paused.frames.map(frame=>frame.sample.velocities),baseline.frames.map(frame=>frame.sample.velocities));
     assert.deepEqual(paused.frames.map(frame=>frame.sample.accelerations),baseline.frames.map(frame=>frame.sample.accelerations));
     assert.deepEqual(paused.paused[0].sample.velocities,[0]);assert.deepEqual(paused.paused[0].sample.accelerations,[0]);
+});
+
+test('a complete hold between callbacks preserves the active frame and its derivatives',async()=>{
+    for(const kind of ['joint','linear','path']) {
+        const baseline=await simulate({kind}),held=await simulate({kind,betweenFrames:true});
+        assert.equal(held.error,undefined);
+        assert.equal(held.clock,baseline.clock+600);
+        const trajectory=result=>result.frames.map(({active,angle,sample})=>[active,angle,sample.velocities,sample.accelerations]);
+        assert.deepEqual(trajectory(held),trajectory(baseline),kind);
+    }
 });
 
 test('Stop while the current motion is paused cancels it at the frozen pose',async()=>{

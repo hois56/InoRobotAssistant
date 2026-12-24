@@ -247,8 +247,14 @@ export class EquipmentScene {
     update(definitions, mappings, timestamp, hidden = false) {
         const delta = this.lastTime === null ? 0 : (timestamp - this.lastTime) / 1000;
         this.lastTime = timestamp;
-        if (this.suspended || this.paused || hidden || delta < 0 || delta > 0.25) { this.lastTime = null; this.accumulator = 0; return; }
-        this.accumulator += delta;
+        if (this.suspended || this.paused || hidden || !Number.isFinite(delta) || delta < 0) {
+            this.lastTime = null;
+            this.accumulator = 0;
+            return;
+        }
+        // Keep fixed 60 Hz steps even on slow visible frames. Bound catch-up
+        // after a long stall without discarding the next frame as well.
+        this.accumulator += Math.min(delta, 1);
         const steps = Math.floor((this.accumulator + 1e-9) * 60);
         const dt = 1 / 60;
         this.accumulator -= steps * dt;

@@ -5,6 +5,7 @@ async function openAssembly(page) {
         const response = await route.fetch();
         const source = (await response.text()).replace('init();\n', 'window.assemblyReady = init();\n');
         await route.fulfill({ response, body: source + `
+            import { renderWithContactAO } from './contact-ambient-occlusion.mjs?v=20261216-quality-1';
             window.assembly = { state, THREE, el, selectSceneModel, selectSceneModelPart, selectSceneEntries,
                 handle3DImport, registerImportedModelParts, renderModelTree, captureSceneSnapshot, recordHistory,
                 cloneClipboardObjectTemplate,

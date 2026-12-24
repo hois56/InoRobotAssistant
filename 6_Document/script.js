@@ -1,243 +1,289 @@
+// Keep the original id. Register translations on the same entry, under <category>/<KR or EN>/ (see design/README.md).
 const manualData = [
     // 1. SCARA Hardware
     {
         id: "scara_s_guide",
+        version: "A03",
         title: "IR-S4&S7&S10 Series User Guide - Manipulator.pdf",
         robotType: "scara",
         category: "hardware",
         date: "2026-05-14",
         lang: "EN",
-        path: "Hardware_manual/SCARA/IR-S4&S7&S10 Series User Guide - Manipulator.pdf",
+        path: "Hardware_manual/SCARA/EN/IR-S4&S7&S10 Series User Guide - Manipulator.pdf",
+        editions: { KR: { path: "Hardware_manual/SCARA/KR/IR-S4 S7 S10 로봇 본체 사용 설명서 A03 KR.pdf" } },
         description: "User Guide"
     },
     {
         id: "scara_s25_s35_guide",
+        version: "A02",
         title: "IR-S25&S35-INT Series User Guide - Manipulator.pdf",
         robotType: "scara",
         category: "hardware",
         date: "2026-05-14",
         lang: "EN",
-        path: "Hardware_manual/SCARA/IR-S25&S35-INT Series User Guide - Manipulator.pdf",
+        path: "Hardware_manual/SCARA/EN/IR-S25&S35-INT Series User Guide - Manipulator.pdf",
+        editions: { KR: { path: "Hardware_manual/SCARA/KR/IR-S25 S35-INT 로봇 본체 사용 설명서 A02 KR.pdf" } },
         description: "User Guide"
     },
     {
         id: "scara_s60_gs60_guide",
+        version: "A00",
         title: "IR-S60&GS60 Series User Guide - Mechanical.pdf",
         robotType: "scara",
         category: "hardware",
         date: "2026-05-14",
         lang: "EN",
-        path: "Hardware_manual/SCARA/IR-S60&GS60 Series User Guide - Mechanical.pdf",
+        path: "Hardware_manual/SCARA/EN/IR-S60&GS60 Series User Guide - Mechanical.pdf",
+        editions: { KR: { path: "Hardware_manual/SCARA/KR/IR-S60 GS60 로봇 본체 사용 설명서 A00 KR.pdf" } },
         description: "User Guide"
     },
     {
         id: "scara_ts_guide",
+        version: "A01",
         title: "IR-TS Series User Guide - Mechanical.pdf",
         robotType: "scara",
         category: "hardware",
         date: "2026-03-29",
         lang: "EN",
-        path: "Hardware_manual/SCARA/IR-TS Series User Guide - Mechanical.pdf",
+        path: "Hardware_manual/SCARA/EN/IR-TS Series User Guide - Mechanical.pdf",
+        editions: { KR: { path: "Hardware_manual/SCARA/KR/IR-TS 로봇 본체 사용 설명서 A01 KR.pdf" } },
         description: "User Guide"
     },
 
     // 2. 6-Axis Hardware
     {
         id: "6axis_r4_guide",
+        version: "A01",
         title: "IR-R4&R4H Series User Guide - Manipulator.pdf",
         robotType: "6axis",
         category: "hardware",
         date: "2026-03-29",
         lang: "EN",
-        path: "Hardware_manual/6-axis/IR-R4&R4H Series User Guide - Manipulator.pdf",
+        path: "Hardware_manual/6-axis/EN/IR-R4&R4H Series User Guide - Manipulator.pdf",
+        editions: { KR: { path: "Hardware_manual/6-axis/KR/IR-R4 R4H 로봇 본체 사용 설명서 A01 KR.pdf" } },
         description: "User Guide"
     },
     {
         id: "6axis_r7_guide",
+        version: "A02",
         title: "IR-R7H Series User Guide - Manipulator.PDF",
         robotType: "6axis",
         category: "hardware",
         date: "2026-03-29",
         lang: "EN",
-        path: "Hardware_manual/6-axis/IR-R7H Series User Guide - Manipulator.PDF",
+        path: "Hardware_manual/6-axis/EN/IR-R7H Series User Guide - Manipulator.PDF",
+        editions: { KR: { path: "Hardware_manual/6-axis/KR/IR-R7H 로봇 본체 사용 설명서 A02 KR.pdf" } },
         description: "User Guide"
     },
     {
         id: "6axis_r10_r11_guide",
+        version: "A01",
         title: "IR-R10-110&R10H&R11 Series User Guide - Manipulator.PDF",
         robotType: "6axis",
         category: "hardware",
         date: "2026-03-29",
         lang: "EN",
-        path: "Hardware_manual/6-axis/IR-R10-110&R10H&R11 Series User Guide - Manipulator.PDF",
+        path: "Hardware_manual/6-axis/EN/IR-R10-110&R10H&R11 Series User Guide - Manipulator.PDF",
+        editions: { KR: { path: "Hardware_manual/6-axis/KR/IR-R10-110 R10H R11 로봇 본체 사용 설명서 A01 KR.pdf" } },
         description: "User Guide"
     },
     {
         id: "6axis_r10_140_guide",
+        version: "A01",
         title: "IR-R10-140 User Guide - Manipulator.pdf",
         robotType: "6axis",
         category: "hardware",
         date: "2026-03-29",
         lang: "EN",
-        path: "Hardware_manual/6-axis/IR-R10-140 User Guide - Manipulator.pdf",
+        path: "Hardware_manual/6-axis/EN/IR-R10-140 User Guide - Manipulator.pdf",
+        editions: { KR: { path: "Hardware_manual/6-axis/KR/IR-R10-140 로봇 본체 사용 설명서 A01 KR.pdf" } },
         description: "User Guide"
     },
     {
         id: "6axis_r15h_r20h_guide",
+        version: "A00",
         title: "IR-R15H&20H Series User Guide - Manipulator.pdf",
         robotType: "6axis",
         category: "hardware",
         date: "2026-05-14",
         lang: "EN",
-        path: "Hardware_manual/6-axis/IR-R15H&20H Series User Guide - Manipulator.pdf",
+        path: "Hardware_manual/6-axis/EN/IR-R15H&20H Series User Guide - Manipulator.pdf",
+        editions: { KR: { path: "Hardware_manual/6-axis/KR/IR-R15H R20H 로봇 본체 사용 설명서 A00 KR.pdf" } },
         description: "User Guide"
     },
     {
         id: "6axis_r25_r16_guide",
+        version: "A01",
         title: "IR-R25&16 Series User Guide - Manipulator.PDF",
         robotType: "6axis",
         category: "hardware",
         date: "2026-04-26",
         lang: "EN",
-        path: "Hardware_manual/6-axis/IR-R25&16 Series User Guide - Manipulator.PDF",
+        path: "Hardware_manual/6-axis/EN/IR-R25&16 Series User Guide - Manipulator.PDF",
+        editions: { KR: { path: "Hardware_manual/6-axis/KR/IR-R25 R16 로봇 본체 사용 설명서 A01 KR.pdf" } },
         description: "User Guide"
     },
 
     // 3. Controllers
     {
         id: "ctrl_501_guide",
+        version: "A01",
         title: "IRCB501 User Guide.pdf",
         robotType: "controller",
         category: "hardware",
         date: "2026-03-29",
         lang: "EN",
-        path: "Hardware_manual/Controller/IRCB501 User Guide.pdf",
+        path: "Hardware_manual/Controller/EN/IRCB501 User Guide.pdf",
+        editions: { KR: { path: "Hardware_manual/Controller/KR/IRCB501 일반형 제어기 사용 설명서 A01 KR.pdf" } },
         description: "User Guide"
     },
     {
         id: "ctrl_501_hp_guide",
+        version: "A00",
         title: "IRCB501-High-Protection User Guide.pdf",
         robotType: "controller",
         category: "hardware",
         date: "2026-03-29",
         lang: "EN",
-        path: "Hardware_manual/Controller/IRCB501-High-Protection User Guide.pdf",
+        path: "Hardware_manual/Controller/EN/IRCB501-High-Protection User Guide.pdf",
+        editions: { KR: { path: "Hardware_manual/Controller/KR/IRCB501 고보호형 제어기 사용 설명서 A00 KR.pdf" } },
         description: "User Guide"
     },
 
     // 4. Expansion Cards
     {
         id: "expansion_input_io_16ch_guide",
+        version: "A00",
         title: "IRCB501 Series 16-Channel Input IO Expansion Card User Guide.pdf",
         robotType: "expansion",
         category: "expansion",
         date: "2026-05-14",
         lang: "EN",
-        path: "Hardware_manual/ExpansionCard/IRCB501 Series 16-Channel Input IO Expansion Card User Guide.pdf",
+        path: "Hardware_manual/ExpansionCard/EN/IRCB501 Series 16-Channel Input IO Expansion Card User Guide.pdf",
+        editions: { KR: { path: "Hardware_manual/ExpansionCard/KR/IRCB501 16점 디지털 입력 IO 확장 카드 사용 설명서 A00 KR.pdf" } },
         description: "Expansion Card User Guide"
     },
     {
         id: "expansion_npn_output_io_16ch_guide",
+        version: "A00",
         title: "IRCB501 Series 16-Channel NPN Output IO Expansion Card User Guide.pdf",
         robotType: "expansion",
         category: "expansion",
         date: "2026-05-14",
         lang: "EN",
-        path: "Hardware_manual/ExpansionCard/IRCB501 Series 16-Channel NPN Output IO Expansion Card User Guide.pdf",
+        path: "Hardware_manual/ExpansionCard/EN/IRCB501 Series 16-Channel NPN Output IO Expansion Card User Guide.pdf",
+        editions: { KR: { path: "Hardware_manual/ExpansionCard/KR/IRCB501 16점 NPN 출력 IO 확장 카드 사용 설명서 A00 KR.pdf" } },
         description: "Expansion Card User Guide"
     },
     {
         id: "expansion_incremental_encoder_2ch_guide",
+        version: "A01",
         title: "IRCB501 Series 2-Channel Incremental Encoder Expansion Card User Guide.pdf",
         robotType: "expansion",
         category: "expansion",
         date: "2026-05-14",
         lang: "EN",
-        path: "Hardware_manual/ExpansionCard/IRCB501 Series 2-Channel Incremental Encoder Expansion Card User Guide.pdf",
+        path: "Hardware_manual/ExpansionCard/EN/IRCB501 Series 2-Channel Incremental Encoder Expansion Card User Guide.pdf",
+        editions: { KR: { path: "Hardware_manual/ExpansionCard/KR/IRCB501 2채널 증분 엔코더 확장 카드 사용 설명서 A01 KR.pdf" } },
         description: "Expansion Card User Guide"
     },
     {
         id: "expansion_functional_safety_guide",
+        version: "A00",
         title: "IRCB501 Series Functional Safety Expansion Card User Guide.pdf",
         robotType: "expansion",
         category: "expansion",
         date: "2026-05-14",
         lang: "EN",
-        path: "Hardware_manual/ExpansionCard/IRCB501 Series Functional Safety Expansion Card User Guide.pdf",
+        path: "Hardware_manual/ExpansionCard/EN/IRCB501 Series Functional Safety Expansion Card User Guide.pdf",
+        editions: { KR: { path: "Hardware_manual/ExpansionCard/KR/IRCB501 기능 안전 확장 카드 사용 설명서 A00 KR.pdf" } },
         description: "Expansion Card User Guide"
     },
     {
         id: "expansion_ir_link_guide",
+        version: "A00",
         title: "IRCB501 Series IR-LINK Expansion Card User Guide.pdf",
         robotType: "expansion",
         category: "expansion",
         date: "2026-05-14",
         lang: "EN",
-        path: "Hardware_manual/ExpansionCard/IRCB501 Series IR-LINK Expansion Card User Guide.pdf",
+        path: "Hardware_manual/ExpansionCard/EN/IRCB501 Series IR-LINK Expansion Card User Guide.pdf",
+        editions: { KR: { path: "Hardware_manual/ExpansionCard/KR/IRCB501 IR-LINK 확장 카드 사용 설명서 A00 KR.pdf" } },
         description: "Expansion Card User Guide"
     },
     {
         id: "expansion_profinet_guide",
+        version: "A00",
         title: "IRCB501 Series PROFINET Expansion Card User Guide.pdf",
         robotType: "expansion",
         category: "expansion",
         date: "2026-05-14",
         lang: "EN",
-        path: "Hardware_manual/ExpansionCard/IRCB501 Series PROFINET Expansion Card User Guide.pdf",
+        path: "Hardware_manual/ExpansionCard/EN/IRCB501 Series PROFINET Expansion Card User Guide.pdf",
+        editions: { KR: { path: "Hardware_manual/ExpansionCard/KR/IRCB501 PROFINET 확장 카드 사용 설명서 A00 KR.pdf" } },
         description: "Expansion Card User Guide"
     },
 
     // 5. Safety Function
     {
         id: "safety_function_guide",
+        version: "A00",
         title: "Robot System Safety Function Guide.PDF",
         robotType: "safetyFunction",
         category: "safetyFunction",
         date: "2026-06-23",
         lang: "EN",
-        path: "Hardware_manual/Robot System Safety Function Guide.PDF",
+        path: "Hardware_manual/SafetyFunction/EN/Robot System Safety Function Guide.PDF",
+        editions: { KR: { path: "Hardware_manual/SafetyFunction/KR/로봇 시스템 기능 안전 사용 설명서 A00 KR.pdf" } },
         description: "Safety Function Guide"
     },
 
     // 6. Software & Operation
     {
         id: "lab_user_guide",
+        version: "A01",
         title: "InoRobotLab User Guide.pdf",
         robotType: "none",
         category: "lab",
         date: "2026-03-29",
         lang: "EN",
-        path: "Software_manual/InoRobotLab User Guide.pdf",
+        path: "Software_manual/EN/InoRobotLab User Guide.pdf",
         description: "User Guide"
     },
     {
         id: "tp_user_guide",
+        version: "A00",
         title: "Teach Pendant User Manual.pdf",
         robotType: "none",
         category: "pendant",
         date: "2026-03-29",
         lang: "EN",
-        path: "Software_manual/Teach Pendant User Manual.pdf",
+        path: "Software_manual/EN/Teach Pendant User Manual.pdf",
+        editions: { KR: { path: "Software_manual/KR/IR-TP200 티칭 펜던트 사용 설명서 A00 KR.pdf" } },
         description: "User Guide"
     },
     {
         id: "ins_guide",
+        version: "A00",
         title: "Instructions Guide.pdf",
         robotType: "none",
         category: "api",
         date: "2026-03-29",
         lang: "EN",
-        path: "Software_manual/Instructions Guide.pdf",
+        path: "Software_manual/EN/Instructions Guide.pdf",
+        editions: { KR: { path: "Software_manual/KR/산업용 로봇 명령어 설명서 A00 KR.pdf" } },
         description: "Instruction Guide"
     },
     {
         id: "api_guide",
+        version: "A00",
         title: "Remote Ethernet Control Function User Guide.pdf",
         robotType: "none",
         category: ["api", "comm"],
         date: "2026-03-29",
         lang: "EN",
-        path: "Software_manual/Remote Ethernet Control Function User Guide.pdf",
+        path: "Software_manual/EN/Remote Ethernet Control Function User Guide.pdf",
+        editions: { KR: { path: "Software_manual/KR/산업용 로봇 원격 이더넷 제어 기능 사용 설명서 A00 KR.pdf" } },
         description: "API Guide",
         tagLabel: "API"
     },
@@ -269,12 +315,13 @@ const manualData = [
     },
     {
         id: "fieldbus_guide",
+        version: "A00",
         title: "Remote IO Control Function User Guide.pdf",
         robotType: "none",
         category: "comm",
         date: "2026-03-29",
         lang: "EN",
-        path: "Software_manual/Remote IO Control Function User Guide.pdf",
+        path: "Software_manual/EN/Remote IO Control Function User Guide.pdf",
         description: "Fieldbus Guide",
         tagLabel: "Remote IO"
     },
@@ -285,41 +332,44 @@ const manualData = [
         category: "comm",
         date: "2026-04-13",
         lang: "KR",
-        path: "Software_manual/Remote_IO_List.xlsx",
-        previewPath: "Software_manual/Remote_IO_List.html",
+        path: "Software_manual/KR/Remote_IO_List.xlsx",
+        previewPath: "Software_manual/KR/Remote_IO_List.html",
         description: "Remote IO Address List",
         tagLabel: "Remote IO"
     },
     {
         id: "communication_setting_guide",
+        version: "A00",
         title: "Communication setting Guide.pdf",
         robotType: "none",
         category: "comm",
         date: "2026-07-15",
         lang: "EN",
-        path: "Software_manual/Communication setting Guide.pdf",
+        path: "Software_manual/EN/Communication setting Guide.pdf",
         description: "Communication Setting Guide"
     },
 
     // 7. Selection Guides
     {
         id: "sel_guide",
+        version: "A04",
         title: "INOVANCE ROBOT Selection Guide.pdf",
         robotType: "selection",
         category: "selection",
         date: "2026-06-23",
         lang: "EN",
-        path: "Selection_manual/19120306-CY_A04_Inovance Robot Selection Guide_EN 20260603_Web.pdf",
+        path: "Selection_manual/EN/19120306-CY_A04_Inovance Robot Selection Guide_EN 20260603_Web.pdf",
         description: "Selection Guide"
     },
     {
         id: "sel_leaflet",
+        version: "A03",
         title: "INOVANCE ROBOT Selection Leaflet.pdf",
         robotType: "selection",
         category: "selection",
         date: "2026-06-23",
         lang: "EN",
-        path: "Selection_manual/19120415-CY_A03_Inovance Robot Selection Leaflet-EN_20260603.pdf",
+        path: "Selection_manual/EN/19120415-CY_A03_Inovance Robot Selection Leaflet-EN_20260603.pdf",
         description: "Product Leaflet"
     },
     {
@@ -329,7 +379,7 @@ const manualData = [
         category: "selection",
         date: "2026-03-29",
         lang: "EN",
-        path: "Selection_manual/INOVANCE ROBOT Selection Leaflet_Special Robot of Display.pdf",
+        path: "Selection_manual/EN/INOVANCE ROBOT Selection Leaflet_Special Robot of Display.pdf",
         description: "Special Robot Leaflet"
     },
 
@@ -341,7 +391,7 @@ const manualData = [
         category: "entry",
         date: "2026-03-29",
         lang: "KR",
-        path: "교육 자료/입문과정/1.로봇 소개(INT).pdf",
+        path: "교육 자료/입문과정/KR/1.로봇 소개(INT).pdf",
         description: "Education Item"
     },
     {
@@ -351,7 +401,7 @@ const manualData = [
         category: "entry",
         date: "2026-06-01",
         lang: "KR",
-        path: "교육 자료/입문과정/2.로봇 기초(INT).pdf",
+        path: "교육 자료/입문과정/KR/2.로봇 기초(INT).pdf",
         description: "Education Item"
     },
     {
@@ -361,7 +411,7 @@ const manualData = [
         category: "entry",
         date: "2026-03-29",
         lang: "KR",
-        path: "교육 자료/입문과정/3.로봇 구조 및 초기 배선(INT).pdf",
+        path: "교육 자료/입문과정/KR/3.로봇 구조 및 초기 배선(INT).pdf",
         description: "Education Item"
     },
     {
@@ -371,7 +421,7 @@ const manualData = [
         category: "entry",
         date: "2026-03-29",
         lang: "KR",
-        path: "교육 자료/입문과정/4. 펜던트 기본 조작(INT).pdf",
+        path: "교육 자료/입문과정/KR/4. 펜던트 기본 조작(INT).pdf",
         description: "Education Item"
     },
     // 6-1. Basic Level Education
@@ -382,7 +432,7 @@ const manualData = [
         category: "basic",
         date: "2026-04-07",
         lang: "KR",
-        path: "교육 자료/초급과정/1. InoRobotLab 소프트웨어(INT).pdf",
+        path: "교육 자료/초급과정/KR/1. InoRobotLab 소프트웨어(INT).pdf",
         description: "Education Item"
     },
     {
@@ -392,7 +442,7 @@ const manualData = [
         category: "basic",
         date: "2026-04-07",
         lang: "KR",
-        path: "교육 자료/초급과정/2. 프로그램 기초 - 변수.pdf",
+        path: "교육 자료/초급과정/KR/2. 프로그램 기초 - 변수.pdf",
         description: "Education Item"
     },
     {
@@ -402,7 +452,7 @@ const manualData = [
         category: "basic",
         date: "2026-04-07",
         lang: "KR",
-        path: "교육 자료/초급과정/3. 프로그램 기초 - 주요 명령어.pdf",
+        path: "교육 자료/초급과정/KR/3. 프로그램 기초 - 주요 명령어.pdf",
         description: "Education Item"
     },
     {
@@ -412,7 +462,7 @@ const manualData = [
         category: "basic",
         date: "2026-04-07",
         lang: "KR",
-        path: "교육 자료/초급과정/4. 주요 설정.pdf",
+        path: "교육 자료/초급과정/KR/4. 주요 설정.pdf",
         description: "Education Item"
     },
     {
@@ -422,7 +472,7 @@ const manualData = [
         category: "basic",
         date: "2026-04-07",
         lang: "KR",
-        path: "교육 자료/초급과정/6. Socket 통신.pdf",
+        path: "교육 자료/초급과정/KR/6. Socket 통신.pdf",
         description: "Education Item"
     },
     {
@@ -432,7 +482,7 @@ const manualData = [
         category: "basic",
         date: "2026-04-07",
         lang: "KR",
-        path: "교육 자료/초급과정/7. Fieldbus 통신.pdf",
+        path: "교육 자료/초급과정/KR/7. Fieldbus 통신.pdf",
         description: "Education Item"
     },
     // 6-2. Application Level Education
@@ -443,7 +493,7 @@ const manualData = [
         category: "advanced",
         date: "2026-04-10",
         lang: "KR",
-        path: "교육 자료/응용과정/API 교육 자료.pdf",
+        path: "교육 자료/응용과정/KR/API 교육 자료.pdf",
         downloadPath: "https://github.com/hois56/InoRobotAssistant/releases/download/downloads-2026-10-30/API.zip",
         description: "Application Level - API"
     },
@@ -467,7 +517,7 @@ const manualData = [
         date: "2026-04-07",
         lang: "KR",
 
-        path: "교육 자료/입문과정/Display/1.로봇 소개(Display).pdf",
+        path: "교육 자료/입문과정/Display/KR/1.로봇 소개(Display).pdf",
         description: "Education Item"
     },
     {
@@ -478,7 +528,7 @@ const manualData = [
         date: "2026-06-01",
         lang: "KR",
 
-        path: "교육 자료/입문과정/Display/2.로봇 기초(Display).pdf",
+        path: "교육 자료/입문과정/Display/KR/2.로봇 기초(Display).pdf",
         description: "Education Item"
     },
     {
@@ -489,7 +539,7 @@ const manualData = [
         date: "2026-04-07",
         lang: "KR",
 
-        path: "교육 자료/입문과정/Display/3.로봇 구조 및 초기 배선(Display).pdf",
+        path: "교육 자료/입문과정/Display/KR/3.로봇 구조 및 초기 배선(Display).pdf",
         description: "Education Item"
     }
 ];
@@ -873,7 +923,9 @@ function selectDocuments(selection) {
     const locale = window.InoRobotI18n?.locale || 'ko';
     if (selection.search && searchLocale !== locale) {
         documentCatalog.setSearchFields(manualData.map(man => Array.from(new Set([
-            man.title, man.description, man.path, man.additionalTag, translateUiText(man.title),
+            man.title, getKoreanManualTitle(man), man.version, man.editions?.KR?.version, man.editions?.EN?.version,
+            man.description, man.path, man.editions?.KR?.path, man.editions?.EN?.path,
+            man.additionalTag, translateUiText(man.title),
             translateUiText(man.description), translateUiText(man.additionalTag), translateUiText(man.cadVariant),
             translateUiText(scaraFitLabels[man.cadFit])
         ].map(value => String(value || '').toLowerCase())))));
@@ -907,7 +959,8 @@ function createManualRow({ title, code, tag, extra, date }) {
     const heading = row.querySelector('.manual-title');
     heading.id = titleId;
     heading.textContent = title;
-    row.querySelector('[data-slot="code"]').textContent = code;
+    if (code) row.querySelector('[data-slot="code"]').textContent = code;
+    else row.querySelector('.manual-code').remove();
     row.querySelector('.manual-tag').textContent = tag;
 
     const extraNode = row.querySelector('.manual-extra');
@@ -915,8 +968,10 @@ function createManualRow({ title, code, tag, extra, date }) {
     else extraNode.remove();
 
     const time = row.querySelector('.manual-date');
-    time.textContent = date;
-    time.dateTime = date;
+    if (date) {
+        time.textContent = date;
+        time.dateTime = date;
+    } else time.remove();
 
     // Several rows share the same button labels, so tie each action to its row title.
     row.querySelectorAll('[data-action]').forEach(button => button.setAttribute('aria-describedby', titleId));
@@ -953,16 +1008,89 @@ function renderCadModelCard(list, documents) {
     list.appendChild(row);
 }
 
-function renderManualDocument(list, man) {
+const manualLanguages = { KR: 'ko', EN: 'en' };
+const koreanRevisionSuffix = /\s+(A\d+)\s+KR(?=\.pdf$)/i;
+
+function getManualEdition(man, edition) {
+    // Links without an edition must still open the original document.
+    if (!man || edition == null || edition === man.lang) return man;
+    const file = man.editions?.[edition];
+    return file?.path ? file : null;
+}
+
+function getKoreanManualTitle(man) {
+    const path = man.editions?.KR?.path;
+    return path ? getFileName(path).replace(koreanRevisionSuffix, '') : man.title;
+}
+
+function getManualVersion(man) {
+    const kr = getManualEdition(man, 'KR');
+    const en = getManualEdition(man, 'EN');
+    const korean = kr?.version || kr?.path.match(koreanRevisionSuffix)?.[1];
+    const english = en?.version;
+    if (!kr || !en || korean === english) return korean || english;
+    // With two files, never imply an unverified revision also applies to the other edition.
+    return [korean && 'KR ' + korean, english && 'EN ' + english].filter(Boolean).join(' · ');
+}
+
+function renderLanguageActions(row, man, languageNames) {
+    const actions = row.querySelector('.manual-actions');
+    const buttons = Array.from(actions.children);
+    actions.replaceChildren();
+    actions.classList.add('manual-languages');
+
+    for (const [edition, locale] of Object.entries(manualLanguages)) {
+        const file = getManualEdition(man, edition);
+        // Only the English manuals are awaiting Korean editions.
+        if (!file && edition !== 'KR') continue;
+        const language = languageNames.of(locale);
+        const group = document.createElement('div');
+        group.className = 'manual-language';
+        group.dataset.edition = edition;
+        group.setAttribute('role', 'group');
+        group.setAttribute('aria-label', language);
+        const code = document.createElement('span');
+        code.className = 'manual-language-code';
+        code.textContent = edition;
+        group.append(code);
+        actions.append(group);
+
+        if (!file) {
+            const pending = document.createElement('span');
+            pending.className = 'manual-pending';
+            pending.textContent = '준비 중';
+            group.append(pending);
+            continue;
+        }
+        for (const template of buttons) {
+            if (file.downloadOnly && template.dataset.action === 'view') continue;
+            const button = template.cloneNode(true);
+            const label = language + ' ' + translateUiText(button.textContent.trim());
+            button.dataset.id = man.id;
+            button.title = label;
+            button.setAttribute('aria-label', label);
+            button.replaceChildren(button.querySelector('svg'));
+            group.append(button);
+        }
+    }
+}
+
+function renderManualDocument(list, man, languageNames) {
+    const localized = Object.hasOwn(manualLanguages, man.lang);
+    const locale = window.InoRobotI18n?.locale || 'ko';
     const row = createManualRow({
-        title: man.title,
-        code: man.version || man.lang,
+        title: locale === 'ko' ? getKoreanManualTitle(man) : man.title,
+        code: localized ? '' : man.version || man.lang,
         tag: getManualTagLabel(man),
-        extra: man.additionalTag,
-        date: man.date
+        extra: localized ? getManualVersion(man) : man.additionalTag,
+        date: localized ? null : man.date
     });
-    if (man.downloadOnly) row.querySelector('[data-action="view"]').remove();
-    row.querySelectorAll('[data-action]').forEach(button => { button.dataset.id = man.id; });
+    if (localized) {
+        renderLanguageActions(row, man, languageNames);
+    } else {
+        if (man.downloadOnly) row.querySelector('[data-action="view"]').remove();
+        row.querySelectorAll('[data-action]').forEach(button => { button.dataset.id = man.id; });
+    }
     list.appendChild(row);
 }
 
@@ -1072,9 +1200,10 @@ function renderManuals() {
     }
 
     const fragment = document.createDocumentFragment();
+    const languageNames = new Intl.DisplayNames([window.InoRobotI18n?.locale || 'ko'], {type: 'language'});
     for (const documents of groupDocuments(filtered).values()) {
         if (hasCategory(documents[0], 'cad')) renderCadModelCard(fragment, documents);
-        else renderManualDocument(fragment, documents[0]);
+        else renderManualDocument(fragment, documents[0], languageNames);
     }
     list.appendChild(fragment);
     updateResultCount(list.children.length);
@@ -1133,8 +1262,9 @@ function setupActions() {
     list.addEventListener('click', event => {
         const button = event.target.closest('[data-action]');
         if (!button || !list.contains(button)) return;
-        if (button.dataset.action === 'view') handleView(button.dataset.id);
-        if (button.dataset.action === 'download') handleDownload(button.dataset.id);
+        const edition = button.closest('[data-edition]')?.dataset.edition;
+        if (button.dataset.action === 'view') handleView(button.dataset.id, edition);
+        if (button.dataset.action === 'download') handleDownload(button.dataset.id, edition);
     });
 }
 
@@ -1155,19 +1285,23 @@ function isPdfPreview(path) {
     return /\.pdf$/i.test(path);
 }
 
-function handleView(id) {
+function handleView(id, edition) {
     const man = manualData.find(m => m.id === id);
-    if (!man || man.downloadOnly) return;
-    const path = man.previewPath || man.path;
+    const file = getManualEdition(man, edition);
+    if (!file || file.downloadOnly) return;
+    const path = file.previewPath || file.path;
+    const params = new URLSearchParams({ id });
+    if (edition && man.editions) params.set('edition', edition);
     const url = isPdfPreview(path)
-        ? 'pdf-preview.html?' + new URLSearchParams({ id: man.id })
+        ? 'pdf-preview.html?' + params
         : resolveManualUrl(path);
     window.open(url, '_blank', 'noopener');
 }
 
 function initPdfPreview() {
-    const id = new URLSearchParams(location.search).get('id');
-    const man = manualData.find(m => m.id === id);
+    const params = new URLSearchParams(location.search);
+    const id = params.get('id');
+    const man = getManualEdition(manualData.find(m => m.id === id), params.get('edition'));
     const path = man && (man.previewPath || man.path);
     if (!man || man.downloadOnly || !isPdfPreview(path)) return;
 
@@ -1186,8 +1320,8 @@ function initPdfPreview() {
     document.getElementById('pdfPreview').hidden = false;
 }
 
-function handleDownload(id) {
-    const man = manualData.find(m => m.id === id);
+function handleDownload(id, edition) {
+    const man = getManualEdition(manualData.find(m => m.id === id), edition);
     if (!man) return;
     const path = man.downloadPath || man.path;
     downloadFile(resolveManualUrl(path), man.downloadName || getFileName(path));

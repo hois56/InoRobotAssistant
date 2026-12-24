@@ -55,7 +55,7 @@ function fixture({ wobj = 0, tool = false, scara = false, trace = false } = {}) 
     state: { activeArticulatedModel: robot, virtualController: controller },
     el: { baseJogView: { classList: { contains: () => true } } },
     resolveWorkObjectIndex: value => Number(value) || 0, getWorkObjectWorldPose: () => workObject,
-    isVirtualControllerSourceLive: () => true, getVirtualControllerTargetRobot: () => robot,
+    getVirtualControllerTargetRobot: () => robot,
     refreshVirtualControllerUi() {}, setVirtualControllerStatus() {},
     setJointAngle: (joint, angle) => { joint.angle = angle; },
     getJointJogDisplaySpec: () => ({ fromDisplay: angle => angle * 20 / 360 }),

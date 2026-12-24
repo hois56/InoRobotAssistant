@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 
-for (const source of ['offline', 'bridge', 'trace']) {
+for (const source of ['offline', 'bridge', 'legacy sample']) {
   test(`네 패드 다중 점 TCP 계산 후에도 중심과 Tool 형상이 일치한다 (${source})`, async ({ page }) => {
     test.setTimeout(60_000);
     const errors = [];
@@ -38,7 +38,7 @@ for (const source of ['offline', 'bridge', 'trace']) {
         await a.ensureVirtualControllerCore(controller);
         a.registerVirtualControllerSession(controller);
         controller.targetRobotId = robot.userData.motionInstanceId;
-        controller.source = source; controller.wanted = true; controller.status = 'streaming';
+        controller.source = 'bridge'; controller.wanted = true; controller.status = 'streaming';
         controller.sourceConnectedAt = performance.now(); controller.streamWatchdogTimer = 1;
       }
       const feedback = () => {

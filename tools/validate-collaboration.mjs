@@ -166,8 +166,8 @@ assert.match(pageSource, /방 코드는 숫자로 된 4자리 코드여야 합�
 assert.match(serverSource, /const rawRoomCode = String\(message\.roomCode \|\| ''\)\.trim\(\)/);
 assert.match(serverSource, /collaborationCore\.isValidRoomCode\(rawRoomCode\)/);
 assert.doesNotMatch(styleSource, /\.viewer-control-dock > button\[data-panel-toggle="collaboration-panel"\]/);
-assert.match(styleSource, /\.collaboration-room-actions\s*\{[\s\S]*?grid-template-columns: minmax\(0, 1fr\) 5\.7rem/);
-assert.match(styleSource, /\.collaboration-join-row\s*\{[\s\S]*?grid-template-columns: minmax\(0, 1fr\) 4\.6rem/);
+assert.match(styleSource, /\.collaboration-room-actions\s*\{[\s\S]*?grid-template-columns: minmax\(0, 1fr\) minmax\(5\.7rem, max-content\)/);
+assert.match(styleSource, /\.collaboration-join-row\s*\{[\s\S]*?grid-template-columns: minmax\(0, 1fr\) minmax\(4\.6rem, max-content\)/);
 assert.match(styleSource, /\.collaboration-room-actions button,[\s\S]*?min-height: 32px/);
 assert.doesNotMatch(styleSource, /#collaboration-create-room,[\s\S]*?min-height: 42px/);
 

@@ -28,7 +28,8 @@ test('문서는 카드 대신 구분선 있는 행으로 나오고 결과 수가
     await expect(page.locator('.ambient-glow')).toHaveCount(0);
     const firstRow = rows.first();
     await expect(firstRow.locator('h3')).not.toBeEmpty();
-    await expect(firstRow.locator('time')).toHaveAttribute('datetime', /^\d{4}-\d{2}-\d{2}$/);
+    await expect(firstRow.locator('.manual-meta > *')).toHaveText(['SCARA', 'A03']);
+    await expect(rows.filter({has: page.locator('[data-edition]')}).locator('time')).toHaveCount(0);
 });
 
 test('필터를 고르면 선택 항목의 개수만큼 표시하고 선택은 하나만 강조된다', async ({page}) => {
@@ -82,13 +83,14 @@ test('미리보기와 다운로드는 해당 문서를 연결하고 CAD는 2D·3
         };
     });
     const first = page.locator('#manualList .manual-item').first();
-    const title = (await first.locator('h3').textContent()).trim();
-    await first.locator('[data-action="view"]').click();
-    await first.locator('[data-action="download"]').click();
+    const title = 'IR-S4&S7&S10 Series User Guide - Manipulator.pdf';
+    const english = first.locator('[data-edition="EN"]');
+    await english.locator('[data-action="view"]').click();
+    await english.locator('[data-action="download"]').click();
     const calls = await page.evaluate(() => ({opened: window.__opened, downloads: window.__downloads}));
     expect(calls.opened).toHaveLength(1);
     expect(calls.opened[0][1]).toBe('_blank');
-    expect(calls.opened[0][0]).toBe('pdf-preview.html?id=scara_s_guide');
+    expect(calls.opened[0][0]).toMatch(/^pdf-preview\.html\?id=scara_s_guide(&edition=EN)?$/);
     expect(calls.downloads).toHaveLength(1);
     expect(decodeURIComponent(calls.downloads[0][0])).toContain(title);
     expect(calls.downloads[0][1]).toBe(title);
@@ -97,6 +99,7 @@ test('미리보기와 다운로드는 해당 문서를 연결하고 CAD는 2D·3
     await page.locator('#cadFilters [data-cad="scara"]').click();
     const cadRow = page.locator('#manualList .manual-item').first();
     await expect(cadRow.locator('.manual-code')).toHaveText('CAD');
+    await expect(cadRow.locator('time')).toHaveAttribute('datetime', /^\d{4}-\d{2}-\d{2}$/);
     await expect(cadRow.locator('button')).toHaveText([/2D/, /3D/]);
     await cadRow.locator('button').first().click();
     const download = await page.evaluate(() => window.__downloads.at(-1));
@@ -107,7 +110,7 @@ test('셀렉션 가이드 필터의 다운로드 버튼으로 각 PDF 원본을 
     await openDocuments(page);
     await page.locator('#filterToggleHardware').click();
     await page.locator('#typeFilters [data-type="selection"]').click();
-    const buttons = page.locator('#manualList [data-action="download"]');
+    const buttons = page.locator('#manualList [data-edition="EN"] [data-action="download"]');
     const files = {
         sel_guide: /Selection Guide/i,
         sel_leaflet: /Selection Leaflet-EN/i,
@@ -152,7 +155,7 @@ test('Remote IO Excel 미리보기에서 두 시트와 그림을 읽고 원본�
         row.getByRole('button', {name: '다운로드'}).click()
     ]);
     expect(download.suggestedFilename()).toBe('Remote_IO_List.xlsx');
-    const original = await readFile(new URL('../../6_Document/Software_manual/Remote_IO_List.xlsx', import.meta.url));
+    const original = await readFile(new URL('../../6_Document/Software_manual/KR/Remote_IO_List.xlsx', import.meta.url));
     expect(await readFile(await download.path())).toEqual(original);
     await expect(preview.locator('meta[name="workbook-sha256"]')).toHaveAttribute('content', createHash('sha256').update(original).digest('hex'));
 });
@@ -162,7 +165,7 @@ test('홈 안내 데모가 쓰는 구조를 유지한다', async ({page}) => {
     expect(await page.evaluate(() => typeof window.renderManuals)).toBe('function');
     const item = page.locator('#manualList .manual-item').first();
     await expect(item.locator('h3')).toHaveCount(1);
-    await expect(item.locator('button')).toHaveCount(2);
+    await expect(item.locator('[data-edition="EN"] button')).toHaveCount(2);
     await expect(item.locator('button').nth(0)).toHaveAttribute('data-action', 'view');
     await expect(item.locator('button').nth(1)).toHaveAttribute('data-action', 'download');
     await expect(page.locator('#manualSearch')).toBeVisible();
@@ -171,7 +174,42 @@ test('홈 안내 데모가 쓰는 구조를 유지한다', async ({page}) => {
     }
 });
 
-test('언어를 바꿔도 선택한 필터와 결과를 유지하고 행 버튼도 번역한다', async ({page}) => {
+// Override only the test document, including its preview tab, regardless of published editions.
+async function setTestEditions(page, id, editions) {
+    await page.context().addInitScript(({id, editions}) => {
+        document.addEventListener('DOMContentLoaded', () => {
+            if (typeof manualData !== 'undefined') manualData.find(man => man.id === id).editions = editions;
+        });
+    }, {id, editions});
+}
+
+test('한국어 목록은 파일명에서 개정 번호와 KR을 분리하고 언어를 바꿔도 같은 문서를 찾는다', async ({page}) => {
+    await openDocuments(page);
+    const title = 'IR-S4 S7 S10 로봇 본체 사용 설명서.pdf';
+    const rows = page.locator('#manualList .manual-item');
+    await expect(rows.first().locator('h3')).toHaveText(title);
+    await expect(rows.first().locator('.manual-extra')).toHaveText('A03');
+    await page.locator('#manualSearch').fill(title);
+    await expect(rows).toHaveCount(1);
+    await page.locator('.inorobot-language-select').selectOption('en');
+    await expect(rows.locator('h3')).toHaveText('IR-S4&S7&S10 Series User Guide - Manipulator.pdf');
+    await expect(rows.locator('.manual-extra')).toHaveText('A03');
+    await page.locator('.inorobot-language-select').selectOption('ko');
+    await expect(rows.locator('h3')).toHaveText(title);
+});
+
+test('한영 개정 번호가 다를 때만 두 버전을 언어별로 구분한다', async ({page}) => {
+    await setTestEditions(page, 'scara_s_guide', {KR: {path: 'Hardware_manual/SCARA/KR/IR-S4 S7 S10 로봇 본체 사용 설명서 A02 KR.pdf'}});
+    await openDocuments(page);
+    const row = page.locator('#manualList .manual-item').first();
+    await expect(row.locator('.manual-extra')).toHaveText('KR A02 · EN A03');
+    await expect(row.locator('h3')).toHaveText('IR-S4 S7 S10 로봇 본체 사용 설명서.pdf');
+    await page.locator('.inorobot-language-select').selectOption('en');
+    await expect(row.locator('.manual-extra')).toHaveText('KR A02 · EN A03');
+});
+
+test('화면 언어를 바꿔도 문서 언어와 필터를 유지하고 아이콘 설명을 번역한다', async ({page}) => {
+    await setTestEditions(page, 'scara_s_guide', null);
     await openDocuments(page);
     await page.locator('#filterToggleHardware').click();
     await page.locator('#typeFilters [data-type="scara"]').click();
@@ -181,9 +219,66 @@ test('언어를 바꿔도 선택한 필터와 결과를 유지하고 행 버튼�
     await expect(page.locator('#typeFilters [data-type="scara"]')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('#manualCountValue')).toHaveText(count);
     await expect(page.locator('.result-count-unit')).toHaveText('items');
-    await expect(page.locator('#manualList .manual-item').first().locator('button')).toHaveText(['Preview', 'Download']);
+    const row = page.locator('#manualList .manual-item').first();
+    const english = row.locator('[data-edition="EN"]');
+    await expect(row.locator('[data-edition="KR"]')).toContainText('Coming soon');
+    await expect(row.locator('[data-edition="KR"] button')).toHaveCount(0);
+    await expect(english.locator('button')).toHaveText(['', '']);
+    await expect(english.getByRole('button', {name: 'English Preview'})).toHaveAttribute('title', 'English Preview');
+    await expect(english.getByRole('button', {name: 'English Download'})).toHaveAttribute('title', 'English Download');
     await page.locator('.inorobot-language-select').selectOption('ko');
-    await expect(page.locator('#manualList .manual-item').first().locator('button')).toHaveText(['미리보기', '다운로드']);
+    await expect(row.locator('[data-edition="KR"]')).toContainText('준비 중');
+    await expect(row.locator('h3')).toHaveText('IR-S4&S7&S10 Series User Guide - Manipulator.pdf');
+    await expect(row.locator('.manual-extra')).toHaveText('A03');
+    await expect(english.locator('button').first()).toHaveAccessibleName('영어 미리보기');
+    await expect(english.locator('button').last()).toHaveAccessibleName('영어 다운로드');
+});
+
+test('두 언어의 매뉴얼을 한 행에서 미리보고 선택한 파일을 그대로 다운로드한다', async ({page}) => {
+    const korean = 'Hardware_manual/ExpansionCard/KR/IRCB501 16점 디지털 입력 IO 확장 카드 사용 설명서 A00 KR.pdf';
+    const english = 'Hardware_manual/ExpansionCard/EN/IRCB501 Series 16-Channel Input IO Expansion Card User Guide.pdf';
+    await openDocuments(page);
+    await page.locator('#manualSearch').fill('16점 디지털 입력');
+    const row = page.locator('#manualList .manual-item');
+    await expect(row).toHaveCount(1);
+    await expect(row.locator('h3')).toHaveText('IRCB501 16점 디지털 입력 IO 확장 카드 사용 설명서.pdf');
+    await expect(row.locator('.manual-extra')).toHaveText('A00');
+    await expect(page.locator('#manualCountValue')).toHaveText('1');
+    await expect(row.locator('.manual-language-code')).toHaveText(['KR', 'EN']);
+    await expect(row.locator('button svg')).toHaveCount(4);
+    for (const width of [320, 375, 1024, 1280]) {
+        await page.setViewportSize({width, height: 800});
+        const boxes = await row.locator('button').evaluateAll(buttons => buttons.map(b => b.getBoundingClientRect().toJSON()));
+        expect(new Set(boxes.map(box => box.top)).size, String(width)).toBe(1);
+        for (const [index, box] of boxes.entries()) {
+            expect(box.width).toBeGreaterThanOrEqual(width <= 720 ? 44 : 40);
+            expect(box.right).toBeLessThanOrEqual(width);
+            if (index) expect(box.left).toBeGreaterThan(boxes[index - 1].right);
+        }
+    }
+    for (const [code, path] of [['KR', korean], ['EN', english]]) {
+        const actions = row.locator(`[data-edition="${code}"]`);
+        const name = path.split('/').pop();
+        const [preview] = await Promise.all([page.waitForEvent('popup'), actions.locator('[data-action="view"]').click()]);
+        await expect(preview).toHaveTitle(name);
+        const href = path.split('/').map(encodeURIComponent).join('/');
+        await expect(preview.locator('#pdfFrame')).toHaveAttribute('src', href);
+        await expect(preview.locator('#pdfDownload')).toHaveAttribute('href', href);
+        await expect(preview.locator('#pdfDownload')).toHaveAttribute('download', name);
+        await preview.close();
+        const [file] = await Promise.all([page.waitForEvent('download'), actions.locator('[data-action="download"]').click()]);
+        expect(file.suggestedFilename()).toBe(name);
+        const original = await readFile(new URL('../../6_Document/' + path, import.meta.url));
+        expect((await readFile(await file.path())).equals(original)).toBe(true);
+    }
+});
+
+test('등록되지 않은 언어로 미리보기를 요청하면 다른 언어 파일을 열지 않는다', async ({page}) => {
+    await setTestEditions(page, 'scara_s_guide', null);
+    await page.goto(documentPage + 'pdf-preview.html?id=scara_s_guide&edition=KR');
+    await expect(page.locator('#pdfMissing')).toBeVisible();
+    await expect(page.locator('#pdfFrame')).not.toHaveAttribute('src');
+    await expect(page.locator('#pdfDownload')).not.toHaveAttribute('href');
 });
 
 test('휴대폰 폭에서도 행 버튼 글자가 잘리지 않고 긴 CAD 버튼은 한 줄씩 놓인다', async ({page}) => {
@@ -309,9 +404,9 @@ test('문서 분류별 전체 버튼은 해당 분류만 표시한다', async ({
 
 test('PDF preview takes its visible title from the file name, not the PDF metadata', async ({page}) => {
     await openDocuments(page);
-    const button = page.locator('[data-action="view"][data-id="lab_user_guide"]');
+    const button = page.locator('[data-edition="EN"] [data-action="view"][data-id="lab_user_guide"]');
     const [preview] = await Promise.all([page.waitForEvent('popup'), button.click()]);
     await expect(preview).toHaveTitle('InoRobotLab User Guide.pdf');
     await expect(preview.getByRole('heading', {name: 'InoRobotLab User Guide.pdf', exact: true})).toBeVisible();
-    await expect(preview.locator('iframe')).toHaveAttribute('src', /Software_manual\/InoRobotLab%20User%20Guide\.pdf$/);
+    await expect(preview.locator('iframe')).toHaveAttribute('src', /Software_manual\/EN\/InoRobotLab%20User%20Guide\.pdf$/);
 });

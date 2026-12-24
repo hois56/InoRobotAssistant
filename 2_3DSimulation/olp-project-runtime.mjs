@@ -1,6 +1,6 @@
-import {OlpRuntime as ProgramRuntime,createOlpGlobalMemory} from './olp-runtime.mjs?v=20261218-cycle-clock-1';
+import {OlpRuntime as ProgramRuntime,createOlpGlobalMemory} from './olp-runtime.mjs?v=20261223b1';
 export {BIT_COUNT,BIT_START,WORD_COUNT,WORD_START,OLP_RUNTIME_BUILD,OlpRuntimeError,clampWord,normalizeAddress,
-    formatOlpTactCsv,olpTactMovesForCycle} from './olp-runtime.mjs?v=20261218-cycle-clock-1';
+    formatOlpTactCsv,olpTactMovesForCycle} from './olp-runtime.mjs?v=20261223b1';
 
 const name=path=>String(path).replaceAll('\\','/').split('/').at(-1).toLowerCase();
 

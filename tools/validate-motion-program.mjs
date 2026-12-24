@@ -676,7 +676,7 @@ const pageHideSource = mainSource.slice(
     mainSource.indexOf("document.addEventListener('inorobot:i18nready'")
 );
 assert.ok(
-    pageHideSource.includes('if (state.resetInProgress) return;')
+    pageHideSource.includes('if (state.resetInProgress || state.workspaceRecovery.unloading) return;')
         && pageHideSource.includes('void Promise.resolve(saveMotionProjectNow()).catch((error) => {')
         && pageHideSource.includes("console.warn('Final workspace save failed:', error)")
         && pageHideSource.includes('}).finally(() => {')
@@ -1104,7 +1104,7 @@ const workspaceCandidateSource = mainSource.slice(
     mainSource.indexOf('async function waitForWorkspaceRecoveryRevision(')
 );
 assert.ok(
-    workspaceCandidateSource.includes('record && !record.archived && workspaceSnapshotHasWork(record.state)')
+    workspaceCandidateSource.includes('record && !record.archived && workspaceSnapshotHasModels(record.state)')
         && workspaceCandidateSource.includes('WorkspaceRecovery.collapseWorkspaceRecoveryRecords(eligible, { sessionWorkspaceId })')
         && workspaceCandidateSource.includes('const candidates = await Promise.all(collapsed.map(async (candidate) => {')
         && workspaceCandidateSource.includes('const [probe, lease] = await Promise.all([')
@@ -1124,7 +1124,7 @@ assert.ok(
         && workspaceCandidateRefreshSource.includes('const latest = readLegacyWorkspaceCandidate();')
         && workspaceCandidateRefreshSource.includes('return { ...candidate, record: latest, live: false };')
         && workspaceCandidateRefreshSource.includes('let record = readWorkspaceExitSnapshot(await state.workspaceRecovery.db.getWorkspace(candidate.record.id));')
-        && workspaceCandidateRefreshSource.includes('record.archived || !workspaceSnapshotHasWork(record.state)')
+        && workspaceCandidateRefreshSource.includes('record.archived || !workspaceSnapshotHasModels(record.state)')
         && workspaceCandidateRefreshSource.includes('const [probe, lease] = await Promise.all([')
         && workspaceCandidateRefreshSource.includes('record = await waitForWorkspaceRecoveryRevision(record.id, probe.revision)')
         && workspaceCandidateRefreshSource.includes('record = await state.workspaceRecovery.db.getWorkspace(record.id) || record;')

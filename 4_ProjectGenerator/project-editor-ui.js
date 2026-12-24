@@ -161,6 +161,7 @@ window.ProjectEditUI = (() => {
         state.projectName = next.name; $('prjName').value = next.name;
         state.userEdits = {}; state.labelOverrides = {}; state.ptsOverrides = {}; state.warningOverrides = {};
         state.editMode = false;
+        initRobots();
         const model = $('cmbRobotModel');
         if (![...model.options].some(o => o.value === state.options.RobotName)) model.add(new Option(state.options.RobotName, state.options.RobotName));
         model.value = state.options.RobotName;
@@ -333,7 +334,7 @@ window.ProjectEditUI = (() => {
         const date = new Date();
         state.projectName = `InoProject_${String(date.getMonth() + 1).padStart(2, '0')}${String(date.getDate()).padStart(2, '0')}`;
         $('prjName').value = state.projectName;
-        $('cmbRobotModel').value = defaults.RobotName; $('btnNewProject').hidden = true;
+        initRobots(); $('btnNewProject').hidden = true;
         $('projectImportPanel').hidden = true; $('projectDeleted').replaceChildren();
         $('btnGenerate').textContent = t('Generate Project'); notice(t('New project mode')); $('projectEditStatus').hidden = true; addStep();
     }

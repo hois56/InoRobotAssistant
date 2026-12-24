@@ -4,34 +4,12 @@ export const VIRTUAL_CONTROLLER_HOST = '127.0.0.1';
 export const VIRTUAL_CONTROLLER_TARGET_PORT = 2222;
 export const VIRTUAL_CONTROLLER_BRIDGE_URL = 'ws://127.0.0.1:5055/ws';
 export const VIRTUAL_CONTROLLER_BRIDGE_HEALTH_URL = 'http://127.0.0.1:5055/api/health';
-export const VIRTUAL_CONTROLLER_TRACE_URL = 'ws://127.0.0.1:5000/ws';
 export const VIRTUAL_CONTROLLER_SAMPLE_INTERVAL_MS = 4;
 // K14 tracking feedback can arrive about every 20 ms with browser-side jitter.
 const TRACKING_SMOOTH_RADIUS_MS = 24;
 const TRACKING_SAMPLE_GAP_MS = 64;
 
-export const VIRTUAL_CONTROLLER_SOURCES = Object.freeze({
-    bridge: Object.freeze({
-        id: 'bridge',
-        label: '전용 브리지',
-        socketUrl: VIRTUAL_CONTROLLER_BRIDGE_URL,
-        healthUrl: VIRTUAL_CONTROLLER_BRIDGE_HEALTH_URL,
-        startCommand: 'startStream',
-        stopCommand: 'stopStream'
-    }),
-    trace: Object.freeze({
-        id: 'trace',
-        label: 'Trace 도구',
-        socketUrl: VIRTUAL_CONTROLLER_TRACE_URL,
-        startCommand: 'startTrace',
-        stopCommand: 'stopTrace'
-    })
-});
-
-export function getVirtualControllerSource(sourceId) {
-    return VIRTUAL_CONTROLLER_SOURCES[sourceId] || VIRTUAL_CONTROLLER_SOURCES.bridge;
-}
-
+// Retain legacy sample decoding independently of the Bridge-only connection.
 const TRACE_JOINT_KEYS = Array.from({ length: 6 }, (_, index) => {
     const jointNumber = index + 1;
     return [

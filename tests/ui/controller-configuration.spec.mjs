@@ -1,10 +1,12 @@
 import { test, expect } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
 
 async function setup(page) {
-    const errors = [], commands = [];
+    const errors = [], commands = [], endpoints = [];
     page.on('pageerror', error => errors.push(error.message));
     await page.route('http://127.0.0.1:5055/api/health', route => route.fulfill({ json: { service: 'InoRobotVirtualControllerBridge', pairingToken: 'config-test-token' } }));
     await page.routeWebSocket(/ws:\/\/127\.0\.0\.1:(5000|5055)\/ws/, socket => {
+        endpoints.push(socket.url());
         socket.onMessage(raw => {
             const command = JSON.parse(raw); commands.push(command);
             if (command.type === 'connect') socket.send(JSON.stringify({ type: 'connectResult', success: true }));
@@ -19,8 +21,85 @@ async function setup(page) {
     // Finish startup (including the first bridge health check) before tests replace its timers.
     await page.evaluate(() => window.__simulationReady);
     await page.evaluate(() => window.__controllerConfig.togglePanelVisibility('virtual-controller-panel'));
-    return { errors, commands };
+    return { errors, commands, endpoints };
 }
+
+test('컨트롤러 패널은 브리지만 제공하고 6개 언어로 다운로드 이름과 버전을 한 줄에 표시한다', async ({ page }) => {
+    test.setTimeout(90000);
+    const { errors } = await setup(page);
+    const panel = page.locator('#virtual-controller-panel');
+    await expect(panel).toBeVisible();
+    await expect.soft(panel.locator('#virtual-controller-source, .virtual-controller-trace-download')).toHaveCount(0, { timeout: 500 });
+    await expect.soft(panel).not.toContainText('연결 방식', { timeout: 500 });
+    await expect(panel.locator('#virtual-controller-add')).toBeVisible();
+    await expect(panel.locator('[data-panel-toggle="trace-panel"]')).toBeVisible();
+    const locales = ['en', 'ru', 'vi', 'tr', 'zh-CN', 'ko'];
+    for (const locale of locales) {
+        const name = await page.evaluate(async value => {
+            await window.InoRobotI18n.setLocale(value);
+            await document.fonts.ready;
+            return window.InoRobotI18n.translate('브리지 다운로드');
+        }, locale);
+        const download = panel.locator('.virtual-controller-bridge-download');
+        await expect.soft(download).toHaveAccessibleName(name + ' V2.2', { timeout: 1000 });
+        for (const width of [280, 250]) {
+            const layout = await panel.evaluate((root, width) => {
+                root.style.width = width + 'px';
+                root.style.maxHeight = '380px';
+                const actions = root.querySelector('.virtual-controller-bridge-actions');
+                const link = actions.querySelector('a');
+                const [icon, label, version] = [...link.children].map(el => el.getBoundingClientRect());
+                const bounds = link.getBoundingClientRect();
+                const range = document.createRange();
+                range.selectNodeContents(link.querySelector('span'));
+                return {
+                    lines: range.getClientRects().length,
+                    inside: icon.left > bounds.left && icon.right < label.left &&
+                        label.right < version.left && version.right < bounds.right,
+                    centered: Math.abs((icon.left + version.right) - (bounds.left + bounds.right)) <= 2,
+                    fits: [root.querySelector('.virtual-controller-content'), actions, ...actions.children]
+                        .every(node => node.scrollWidth <= node.clientWidth + 1) &&
+                        [...actions.children].every(node => node.scrollHeight <= node.clientHeight + 1)
+                };
+            }, width);
+            expect.soft(layout, locale + ' ' + width).toEqual({ lines: 1, inside: true, centered: true, fits: true });
+            if (locale === 'en' && width === 280) {
+                await expect.soft(panel.locator('.virtual-controller-header')).toHaveCSS('height', '40px');
+            }
+        }
+    }
+    expect(errors).toEqual([]);
+});
+
+test('이전 Trace 설정을 복원해도 명시적으로 연결할 때 인증된 브리지만 사용한다', async ({ page }) => {
+    test.setTimeout(90000);
+    const { errors, commands, endpoints } = await setup(page);
+    await page.locator('#model-select').selectOption('robot:IR-R7H-90');
+    await page.waitForFunction(() => window.__controllerConfig.getArticulatedRobots().length === 1);
+    await page.locator('#virtual-controller-ip').fill('127.0.0.9');
+    const result = await page.evaluate(async () => {
+        const a = window.__controllerConfig;
+        const snapshot = JSON.parse(JSON.stringify(a.serializeWorkspaceSnapshot()));
+        const saved = snapshot.controllerConnections.controllers[0];
+        saved.source = 'trace';
+        await a.restoreWorkspaceSnapshot(snapshot);
+        return { saved, restored: a.serializeWorkspaceSnapshot().controllerConnections.controllers[0],
+            source: a.state.virtualController.source, wanted: a.state.virtualController.wanted };
+    });
+    expect(result.restored).toEqual({ ...result.saved, source: 'bridge' });
+    expect(result.source).toBe('bridge');
+    expect(result.wanted).toBe(false);
+    expect(endpoints).toEqual([]);
+    await page.locator('#virtual-controller-connect').click();
+    await expect.poll(() => commands.map(c => c.type)).toContain('startStream');
+    expect(endpoints).toEqual(['ws://127.0.0.1:5055/ws']);
+    expect(commands[0]).toEqual({ type: 'hello', token: 'config-test-token' });
+    expect(commands[1]).toMatchObject({ type: 'connect', ip: '127.0.0.9', port: 2222 });
+    await page.locator('#virtual-controller-connect').click();
+    await expect.poll(() => commands.map(c => c.type)).toContain('stopStream');
+    expect(commands.some(c => /trace/i.test(c.type))).toBe(false);
+    expect(errors).toEqual([]);
+});
 
 test('전용 브리지는 기존 이름으로 다운로드된다', async ({ page }) => {
     await setup(page);
@@ -29,6 +108,8 @@ test('전용 브리지는 기존 이름으로 다운로드된다', async ({ page
     const [download] = await Promise.all([page.waitForEvent('download'), link.click()]);
     expect(download.suggestedFilename()).toBe('InoRobotVirtualControllerBridge.zip');
     expect(await download.failure()).toBeNull();
+    const archive = await readFile(new URL('../../2_3DSimulation/bridge/InoRobotVirtualControllerBridge.zip', import.meta.url));
+    expect((await readFile(await download.path())).equals(archive)).toBe(true);
 });
 
 test('미연결 구성도 순서대로 가상 IP를 배정하고 종류별 주소를 유지한다', async ({ page }) => {
@@ -80,10 +161,10 @@ test('로봇이 있는 작업에서 컨트롤러 구성만 수정해도 자동 �
     await page.waitForFunction(() => window.__controllerConfig.getArticulatedRobots().length === 1);
     await page.locator('#virtual-controller-ip').fill('127.0.0.9');
     await page.locator('#virtual-controller-add').click();
-    await page.locator('#virtual-controller-source').selectOption('trace');
+    await page.locator('#virtual-controller-kind').selectOption('real');
     await expect.poll(() => page.evaluate(() => {
         const controllers = window.__controllerConfig.state.workspaceRecovery.workspace?.state.controllerConnections?.controllers;
-        return controllers?.length === 2 && controllers[1].source === 'trace';
+        return controllers?.length === 2 && controllers[1].source === 'bridge' && controllers[1].controllerKind === 'real';
     })).toBe(true);
     const before = await page.evaluate(() => window.__controllerConfig.state.workspaceRecovery.workspace.state.controllerConnections);
     await page.reload({ waitUntil: 'domcontentloaded' });

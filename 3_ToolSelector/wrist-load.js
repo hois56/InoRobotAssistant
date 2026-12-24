@@ -28,7 +28,7 @@ globalThis.ToolWrist = (() => {
     profiles[name] = {
       figure, width, height, masses, folder: 'IR-' + folder,
       flange: './wrist-curves/' + name + '-flange.webp?v=20261215-hq',
-      pdf: '../6_Document/Hardware_manual/6-axis/' + encodeURIComponent(file) + '#page=' + page,
+      pdf: '../6_Document/Hardware_manual/6-axis/EN/' + encodeURIComponent(file) + '#page=' + page,
       image: './wrist-curves/' + name + '.png'
     };
   }

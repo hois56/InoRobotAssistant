@@ -47,7 +47,7 @@ test('TP200은 보호 커버 유무로 행을 나누고 각 사양의 CAD를 연
         }
     }
     await expect(page.locator('#manualCountValue')).toHaveText(String(await page.locator('#manualList .manual-item').count()));
-    await page.locator('#manualSearch').fill('IR-TP');
+    await page.locator('#manualSearch').fill('IR-TP-200');
     await expect(page.locator('#manualList .manual-item')).toHaveCount(2);
     await page.locator('#inorobot-language-select').selectOption('en');
     await expect(rows.locator('.manual-extra')).toHaveText(['Without Emergency-stop Protective Cover','With Emergency-stop Protective Cover']);
@@ -87,7 +87,7 @@ test('하드웨어 전체 모델은 해당 분류의 매뉴얼만 모으고 CAD�
     await all.click();
     await expect(cadCodes).toHaveCount(0);
     await expect(all).toHaveAttribute('aria-pressed','true');
-    const allManualIds=await page.locator('#manualList [data-action="download"]').evaluateAll(buttons=>buttons.map(button=>button.dataset.id).sort());
+    const allManualIds=await page.locator('#manualList .manual-item').evaluateAll(rows=>rows.map(row=>row.querySelector('[data-action="download"]').dataset.id).sort());
     const categoryManualIds=new Set();
     for(const type of ['scara','6axis','controller','expansion','safetyFunction','selection']){
         await page.locator('#typeFilters [data-type="'+type+'"]').click();

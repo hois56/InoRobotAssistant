@@ -1,6 +1,7 @@
 import { normalizeWorkObjectReference } from './workobject-core.mjs';
 
 export const INTERFERENCE_ZONE_COUNT = 16;
+export const INTERFERENCE_SIGNAL_COUNT = 256;
 export const INTERFERENCE_COORDINATE_MIN = -10000;
 export const INTERFERENCE_COORDINATE_MAX = 10000;
 export const INTERFERENCE_SAFETY_DISTANCE_MAX = 10000;
@@ -28,7 +29,32 @@ function normalizePoint(value, fallback = [0, 0, 0]) {
 
 function normalizeSignal(value) {
     const number = Number(value);
-    return Number.isInteger(number) && number >= 0 ? number : -1;
+    return Number.isInteger(number) && number >= 0 && number < INTERFERENCE_SIGNAL_COUNT ? number : -1;
+}
+
+// Wobj 0 is the robot's BASE for newly taught zones. Legacy files with no
+// reference robot retain their scene-space geometry until the next edit.
+export function normalizeInterferenceReference(reference, fallbackRobotId = null) {
+    const result = normalizeWorkObjectReference(reference, fallbackRobotId);
+    if (typeof reference?.robotId === 'string' && reference.robotId.trim()) {
+        result.robotId = reference.robotId.trim();
+    }
+    return result;
+}
+
+function dot(a, b) {
+    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+}
+
+// When the reference is changed, the original box axes need not coincide
+// with the new Wobj axes. Keep the taught points in Wobj coordinates.
+function boxAxes(axes) {
+    if (!Array.isArray(axes) || axes.length !== 3 || !axes.every(axis =>
+        Array.isArray(axis) && axis.length === 3 && axis.every(Number.isFinite))) return null;
+    if (!axes.every((a, i) => axes.every((b, j) => Math.abs(dot(a, b) - Number(i === j)) < 1e-6))) return null;
+    const [x, y, z] = axes;
+    const cross = [x[1]*y[2]-x[2]*y[1], x[2]*y[0]-x[0]*y[2], x[0]*y[1]-x[1]*y[0]];
+    return dot(cross, z) > 0 ? axes.map(axis => [...axis]) : null;
 }
 
 export function createDefaultInterferenceZone(id = 0) {
@@ -48,6 +74,7 @@ export function createDefaultInterferenceZone(id = 0) {
         triggerAlarmAndStop: true,
         safetyDistance: 0,
         geometry: {
+            axes: null,
             method: 'diagonal',
             p1: [0, 0, 0],
             p2: [100, 100, 100],
@@ -73,7 +100,7 @@ export function normalizeInterferenceZone(input, id = 0) {
         targetRobotId: typeof source.targetRobotId === 'string' && source.targetRobotId
             ? source.targetRobotId
             : 'all',
-        coordinateReference: normalizeWorkObjectReference(
+        coordinateReference: normalizeInterferenceReference(
             source.coordinateReference,
             source.targetRobotId !== 'all' && typeof source.targetRobotId === 'string'
                 ? source.targetRobotId
@@ -84,6 +111,9 @@ export function normalizeInterferenceZone(input, id = 0) {
             : Number.isInteger(Number(source.monitoringObjectId)) && Number(source.monitoringObjectId) >= 0
                 ? Number(source.monitoringObjectId)
                 : 'currentTcp',
+        // A user-selected slot must not be overwritten by a later zone import.
+        ...(Number.isInteger(source.controllerToolId) && source.controllerToolId >= 0
+            && source.controllerToolId === source.monitoringObjectId ? { controllerToolId: source.controllerToolId } : {}),
         inSignal: normalizeSignal(source.inSignal),
         outSignal: normalizeSignal(source.outSignal),
         insideOutside: source.insideOutside === 'outside' ? 'outside' : 'inside',
@@ -95,6 +125,7 @@ export function normalizeInterferenceZone(input, id = 0) {
             0
         ),
         geometry: {
+            axes: boxAxes(geometry.axes),
             method: geometry.method === 'datumOffset' ? 'datumOffset' : 'diagonal',
             p1: normalizePoint(geometry.p1, fallback.geometry.p1),
             p2: normalizePoint(geometry.p2, fallback.geometry.p2),
@@ -127,7 +158,13 @@ export function cloneInterferenceZones(zones) {
 
 function getRawBounds(zone) {
     const normalized = normalizeInterferenceZone(zone, zone?.id ?? 0);
-    const source = normalized.geometry.method === 'datumOffset'
+    const geometry = normalized.geometry;
+    if (geometry.axes) {
+        for (const key of ['p1', 'p2', 'datum', 'offset']) {
+            geometry[key] = geometry.axes.map(axis => dot(axis, geometry[key]));
+        }
+    }
+    const source = geometry.method === 'datumOffset'
         ? {
             min: normalized.geometry.datum.map((value, index) => (
                 value + Math.min(0, normalized.geometry.offset[index])

@@ -1,6 +1,6 @@
 import { uiText } from './ui-language.mjs';
 import * as THREE from 'three';
-import { EquipmentScene, equipmentObjectRef } from './equipment-scene.mjs?v=20261217-rotary-copy-1';
+import { EquipmentScene, equipmentObjectRef } from './equipment-scene.mjs?v=20261223b1';
 import { createEquipmentUi } from './equipment-ui.mjs?v=20261217-rotary-copy-1';
 import { EQUIPMENT_LABELS, normalizeEquipmentDefinition, validateEquipmentDefinitions, equipmentMotionGroups, equipmentReferences, normalizeEquipmentBindings } from './equipment-core.mjs?v=20261217-rotary-copy-1';
 

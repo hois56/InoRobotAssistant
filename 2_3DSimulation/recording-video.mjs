@@ -6,8 +6,7 @@ export async function selectFormat(width, height, bitrateLimit = Infinity, softw
     if (globalThis.VideoEncoder && globalThis.VideoFrame) {
         const pixels = width * height;
         const vp9 = pixels <= 1920 * 1080 ? 'vp09.00.41.08' : 'vp09.00.51.08';
-        // Scale less than linearly with resolution. A re-imported recording
-        // may already be far smaller than the normal target for its size.
+        // Scale less than linearly with resolution.
         const scale = (pixels / (1920 * 1080)) ** 0.8;
         const configs = [{ codec: 'vp8' }, { codec: vp9 }];
         if (!softwareOnly && height >= 720) configs.unshift({ codec: vp9, hardwareAcceleration: 'prefer-hardware' });

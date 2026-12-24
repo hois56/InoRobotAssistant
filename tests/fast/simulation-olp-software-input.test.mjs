@@ -4,12 +4,13 @@ import vm from 'node:vm';
 import test from 'node:test';
 import {normalizeAddress,clampWord} from '../../2_3DSimulation/olp-runtime.mjs';
 import * as io from '../../2_3DSimulation/io-simulator-core.mjs';
+import { INTERFERENCE_SIGNAL_COUNT } from '../../2_3DSimulation/interference-zone-core.mjs';
 const source=fs.readFileSync(new URL('../../2_3DSimulation/main.js',import.meta.url),'utf8');
 const gold=JSON.parse(fs.readFileSync(new URL('../fixtures/olp-native-language-gold.json',import.meta.url),'utf8'));
 function fixture() {
     const state={olp:{inputWords:new Uint16Array(128),outputWords:new Uint16Array(128),inputExtended:new Map(),outputExtended:new Map()},
         simulationIo:{inputs:[],outputs:[]}};
-    const c=vm.createContext({state,...io,OLP_BIT_START:512,OLP_BIT_COUNT:2048,OLP_WORD_START:32,OLP_WORD_COUNT:128,
+    const c=vm.createContext({state,...io,INTERFERENCE_SIGNAL_COUNT,OLP_BIT_START:512,OLP_BIT_COUNT:2048,OLP_WORD_START:32,OLP_WORD_COUNT:128,
         normalizeOlpAddress:normalizeAddress,clampWord,getOlpProject:()=>({labels:{}}),renderOlpIoMonitor(){},
         getOlpRuntimeRobot:()=>null});
     c.readRobotProgramIoBit=(_robot,direction,bit)=>c.readOlpSimulatorBit(direction,bit);

@@ -169,7 +169,7 @@ button.primary:not(:disabled), .shape-primary-button:not(:disabled), .import-pri
     border-radius: 0;
     box-shadow: none;
 }
-@media (max-width: 900px) {
+@media (max-width: 960px) {
     #topbar { --topbar-control-height: 32px; gap: 5px; padding-inline: 8px; }
     #topbar .logo { width: 80px; }
     #topbar .app-title { padding-left: 8px; }
@@ -180,6 +180,19 @@ button.primary:not(:disabled), .shape-primary-button:not(:disabled), .import-pri
         padding: 0;
         flex: 0 0 32px;
     }
+}
+/* The full site title is visible above 720px, including the longest locale. */
+@media (720px < width <= 832px) {
+    #topbar { --topbar-control-height: 28px; gap: 3px; padding-inline: 4px; }
+    #topbar .logo { width: 66px; }
+    #topbar .app-title { padding-left: 6px; }
+    #topbar .topbar-right, #topbar .topbar-center { gap: 2px; }
+    #topbar .topbar-right > button, #topbar .simulation-reset-btn, #topbar .workspace-list-btn {
+        width: 28px;
+        min-width: 28px;
+        flex-basis: 28px;
+    }
+    #btn-model-picker { padding-inline: 6px; }
 }
 @media (max-width: 768px) {
     #topbar .viewer-language-row { order: -1; }

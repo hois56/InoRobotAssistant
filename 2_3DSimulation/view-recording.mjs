@@ -1,11 +1,11 @@
 import * as THREE from 'three';
-import { SceneRecording } from './scene-recording.mjs?v=20261216-quality-1';
+import { SceneRecording } from './scene-recording.mjs?v=20261223b1';
 import { renderWithContactAO, disposeContactAO } from './contact-ambient-occlusion.mjs?v=20261216-quality-1';
 import { renderStudio, disposeStudio } from './studio-rendering.mjs?v=20261216-quality-1';
 import { usesSoftwareRasterizer, RenderFrameLimit } from './software-renderer.mjs?v=frame-limit-1';
 import { uiText, uiFormat } from './ui-language.mjs';
-import { FPS, recordingSize, selectFormat, encodeVideo } from './recording-video.mjs?v=20261215-record-1';
-import { createRecordingEditor } from './recording-editor.mjs?v=20261215-record-1';
+import { FPS, recordingSize, selectFormat, encodeVideo } from './recording-video.mjs?v=20261223b1';
+import { createRecordingEditor } from './recording-editor.mjs?v=20261223b1';
 
 function recordingRenderer(take) {
     const { width, height, display, timeline } = take;
@@ -37,7 +37,8 @@ function recordingRenderer(take) {
             const canvas = renderer.domElement;
             if (canvas.width !== renderWidth || canvas.height !== height) renderer.setSize(renderWidth, height, false);
             if (models.length !== timeline.modelRoots.size) models = [...timeline.modelRoots];
-            if (timeline.highQuality) renderStudio(renderer, timeline.scene, camera, models, software);
+            renderer.toneMappingExposure = display.toneMappingExposure * timeline.exposureScale;
+            if (timeline.highQuality) renderStudio(renderer, timeline.scene, camera, models, software, timeline.capture);
             else renderWithContactAO(renderer, timeline.scene, camera, models, { software });
             if (renderWidth === width && (allowRepeat || unchangedUntil <= time + 1000 / FPS)) return canvas;
             // Keep a stable background for a changing stopwatch or preview.
@@ -61,7 +62,8 @@ function recordingRenderer(take) {
 }
 
 class SimulationTake {
-    constructor(display, getOutputWidth, getBeltAnimation) {
+    constructor(display, getOutputWidth, getBeltAnimation, withCaptureBackground) {
+        this.withCaptureBackground = withCaptureBackground;
         this.display = display;
         this.getOutputWidth = getOutputWidth;
         this.name = 'InoRobot-3D-' + new Date().toISOString().replace(/[:.]/g, '-') + '.webm';
@@ -92,8 +94,12 @@ class SimulationTake {
         }
         if (idle && !this.pendingChange) return this.timeline.hold(time);
         this.pendingChange = false;
-        this.timeline.sample(state.scene, state.camera, time, state.models, discontinuous,
-            state.highQuality && !state.sketch.active);
+        const background = state.sketch.active ? undefined : state.captureBackground;
+        const capture = background !== undefined && Boolean(this.withCaptureBackground);
+        const sample = () => this.timeline.sample(state.scene, state.camera, time, state.models, discontinuous,
+            state.highQuality && !state.sketch.active, capture);
+        if (capture) this.withCaptureBackground(this.display, background, sample);
+        else sample();
     }
 
     pause(state) {
@@ -142,7 +148,7 @@ class SimulationTake {
     }
 }
 
-export function createViewRecording({ button, editButton, editorDialog, state, requestRender, download, status, getBeltAnimation, getOutputWidth }) {
+export function createViewRecording({ button, editButton, editorDialog, state, requestRender, download, status, getBeltAnimation, getOutputWidth, withCaptureBackground }) {
     const doc = button.ownerDocument;
     const finish = doc.getElementById('view-record-end');
     const save = doc.getElementById('view-record-save'), startLabel = button.querySelector('[data-record-label]');
@@ -195,7 +201,7 @@ export function createViewRecording({ button, editButton, editorDialog, state, r
                     const width = getOutputWidth();
                     await selectFormat(width, width * 9 / 16);
                 }
-                const take = new SimulationTake(state.renderer, getOutputWidth, getBeltAnimation);
+                const take = new SimulationTake(state.renderer, getOutputWidth, getBeltAnimation, withCaptureBackground);
                 try { take.resume(state, performance.now()); }
                 catch (error) { take.retire(); throw error; }
                 current = take;

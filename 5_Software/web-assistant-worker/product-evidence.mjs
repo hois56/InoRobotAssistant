@@ -1,7 +1,7 @@
 const ROOT = 'https://inovancerobot.com/6_Document/';
 const file=(path,page)=>({title:path.split('/').at(-1),url:ROOT+path.split('/').map(encodeURIComponent).join('/')+'#page='+page});
-const scaraManual=page=>file('Hardware_manual/SCARA/IR-S4&S7&S10 Series User Guide - Manipulator.pdf',page);
-const axisManual=page=>file('Hardware_manual/6-axis/IR-R4&R4H Series User Guide - Manipulator.pdf',page);
+const scaraManual=page=>file('Hardware_manual/SCARA/EN/IR-S4&S7&S10 Series User Guide - Manipulator.pdf',page);
+const axisManual=page=>file('Hardware_manual/6-axis/EN/IR-R4&R4H Series User Guide - Manipulator.pdf',page);
 const cert=(path,page)=>file('Certificate/'+path,page);
 const norm=q=>String(q||'').normalize('NFKC').replace(/[\u2010-\u2015\u2212]/g,'-');
 const scara=/스카라|scara/iu, axis=/다관절|6\s*축|6\s*[- ]?axis|articulated/iu;

@@ -10,10 +10,23 @@ async function setup(page, robotCount = 1) {
     return route.fulfill({ json: { service: 'InoRobotVirtualControllerBridge', pairingToken: 'test-token' } });
   });
   await page.routeWebSocket(/ws:\/\/127\.0\.0\.1:(5000|5055)\/ws/, socket => {
+    let stream;
+    const stopStream = () => clearInterval(stream);
+    socket.onClose(stopStream);
     socket.onMessage(raw => {
       const command = JSON.parse(raw);
       commands.push(command);
-      if (command.type === 'connect') socket.send(JSON.stringify({ type: 'connectResult', success: true }));
+      if (command.type === 'connect') {
+        stopStream();
+        socket.send(JSON.stringify({ type: 'connectResult', success: true }));
+        // Keep feedback flowing between repeated connect/disconnect operations.
+        const sendState = () => socket.send(JSON.stringify({ type: 'robotState', data: { joints: [0, 0, 0, 0, 0, 0] } }));
+        sendState();
+        stream = setInterval(sendState, 500);
+        stream.unref();
+      } else if (command.type === 'disconnect') {
+        stopStream();
+      }
     });
   });
   await page.route('**/2_3DSimulation/main.js*', async route => {
@@ -39,7 +52,6 @@ window.__controllerReconnect = { state, getArticulatedRobots, togglePanelVisibil
 test('브리지 상태 확인이 반복돼도 연결 목록 버튼을 다시 만들지 않는다', async ({ page }) => {
   test.setTimeout(60000);
   const { errors, health } = await setup(page);
-  await page.locator('#virtual-controller-source').selectOption('bridge');
   await page.locator('#virtual-controller-connect').click();
   const toggle = page.locator('.virtual-controller-connection-row [data-virtual-controller-action="disconnect"]');
   await expect(toggle).toBeVisible();
@@ -54,13 +66,12 @@ test('브리지 상태 확인이 반복돼도 연결 목록 버튼을 다시 만
   expect(errors).toEqual([]);
 });
 
-for (const source of ['bridge', 'trace']) {
-  test(`${source}: 연결 해제 후 목록·설정을 유지하고 같은 항목으로 다시 연결한다`, async ({ page }) => {
+for (const [kind, ip] of [['real', '192.168.50.20'], ['virtual', '127.0.0.8']]) {
+  test(`브리지 ${kind}: 연결 해제 후 목록·설정을 유지하고 같은 항목으로 다시 연결한다`, async ({ page }) => {
     test.setTimeout(60000);
     const { commands, errors } = await setup(page);
-    await page.locator('#virtual-controller-source').selectOption(source);
-    await page.locator('#virtual-controller-kind').selectOption('real');
-    await page.locator('#virtual-controller-ip').fill('192.168.50.20');
+    await page.locator('#virtual-controller-kind').selectOption(kind);
+    await page.locator('#virtual-controller-ip').fill(ip);
     await page.locator('#virtual-controller-connect').click();
     const row = page.locator('.virtual-controller-connection-row');
     await expect(row).toHaveClass(/\bconnected\b/);
@@ -71,9 +82,9 @@ for (const source of ['bridge', 'trace']) {
     await expect(row).toHaveCount(1);
     await expect(row).toHaveClass(/disconnected/);
     await expect(row).toContainText('연결 안 됨');
-    await expect(page.locator('#virtual-controller-ip')).toHaveValue('192.168.50.20');
-    await expect(page.locator('#virtual-controller-kind')).toHaveValue('real');
-    await expect(page.locator('#virtual-controller-source')).toHaveValue(source);
+    await expect(page.locator('#virtual-controller-ip')).toHaveValue(ip);
+    await expect(page.locator('#virtual-controller-kind')).toHaveValue(kind);
+    await expect(page.locator('#virtual-controller-source')).toHaveCount(0);
     await expect(page.locator('#virtual-controller-robot')).toHaveValue(targetRobotId);
     await test.info().attach('disconnected-controller', {
       body: await page.locator('#virtual-controller-panel').screenshot(), contentType: 'image/png'
@@ -92,7 +103,9 @@ for (const source of ['bridge', 'trace']) {
     await page.locator('#virtual-controller-connect').click();
     await expect(row).toHaveClass(/\bconnected\b/);
     await expect(row).toHaveCount(1);
-    expect(commands.filter(c => c.type === 'connect').map(c => c.ip)).toEqual(Array(3).fill('192.168.50.20'));
+    expect(commands.filter(c => c.type === 'connect').map(c => [c.ip, c.controllerKind, c.port]))
+        .toEqual(Array(3).fill([ip, kind, 2222]));
+    expect(commands.filter(c => c.type === 'hello')).toHaveLength(3);
     expect(commands.filter(c => c.type === 'disconnect')).toHaveLength(2);
     expect(errors).toEqual([]);
   });
@@ -101,7 +114,6 @@ for (const source of ['bridge', 'trace']) {
 test('다른 컨트롤러를 선택한 상태에서도 해제된 항목을 원래 IP·로봇으로 재연결한다', async ({ page }) => {
   test.setTimeout(90000);
   const { commands, errors } = await setup(page, 2);
-  await page.locator('#virtual-controller-source').selectOption('bridge');
   await page.locator('#virtual-controller-ip').fill('127.0.0.8');
   await page.locator('#virtual-controller-connect').click();
   const first = page.locator('.virtual-controller-connection-row').first();

@@ -33,6 +33,20 @@ async function upload(page, bytes) {
     expect(await page.evaluate(() => Boolean(window.ProjectEditUI.session))).toBe(true);
 }
 
+test('importing a GS60 keeps its original ID without adding a second choice', async ({ page }) => {
+    await page.goto('/4_ProjectGenerator/');
+    const original = 'IR-GS60-120Z40S-INT_01741360';
+    await page.evaluate(id => { state.options.RobotName = id; }, original);
+    await upload(page, await sourceProject(page, { metadata: true }));
+    const model = page.locator('#cmbRobotModel');
+    await expect(model).toHaveValue(original);
+    await expect(model.locator('option').filter({ hasText: 'GS60' })).toHaveText(['GS60-120']);
+    page.once('dialog', dialog => dialog.accept());
+    await page.locator('#btnNewProject').click();
+    await model.selectOption({ label: 'GS60-120' });
+    await expect(model).toHaveValue('IR-GS60-120Z40S5-C1LNSX-INT_01741178');
+});
+
 test('live source preview keeps robot syntax colors after file changes and edits without a highlighting CDN', async ({ page }) => {
     await page.route(/https:\/\/[^/]+\/.*prism/i, route => route.abort());
     await page.goto('/4_ProjectGenerator/');

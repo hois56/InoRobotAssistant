@@ -3,7 +3,7 @@
 
     const STORAGE_KEY = 'inorobot.locale';
     const LOCALE_PARAMETER = 'lang';
-    const TOOL_PAGE_PATH = /^\/(?:1_RobotModelSelect(?:\/models\/[a-z0-9-]+)?|2_3DSimulation|3_ToolSelector|4_ProjectGenerator|5_Software|6_Document|7_DebuggingTool(?:\/ZeroCalibration)?|Servo|privacy)\/$/i;
+    const TOOL_PAGE_PATH = /^\/(?:1_RobotModelSelect(?:\/models\/[a-z0-9-]+)?|2_3DSimulation|3_ToolSelector|4_ProjectGenerator|5_Software|6_Document|7_DebuggingTool(?:\/ZeroCalibration)?|Edu_Vedio|Servo|privacy)\/$/i;
     const CHANNEL_NAME = 'inorobot.locale.sync';
     const DEFAULT_LOCALE = 'ko';
     const SUPPORTED_LOCALES = ['ko', 'en', 'zh-CN', 'vi', 'tr', 'ru'];

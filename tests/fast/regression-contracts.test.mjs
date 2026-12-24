@@ -66,6 +66,26 @@ test('CAD 매니페스트의 모델과 파일이 실제로 존재한다', () => 
   }
 });
 
+test('문서의 원본·번역본과 미리보기 경로는 해당 언어 폴더의 실제 파일과 일치한다', () => {
+  const documents = evaluateBrowserData('6_Document/script.js', 'manualData');
+  const root = path.join(repoRoot, '6_Document');
+  for (const item of documents.filter(doc => ['KR', 'EN'].includes(doc.lang))) {
+    for (const [language, edition] of [[item.lang, item], ...Object.entries(item.editions || {})]) {
+      assert.ok(edition.path, item.id);
+      for (const file of [edition.path, edition.previewPath, edition.downloadPath]) {
+        if (!file || file.startsWith('https://')) continue;
+        assert.equal(path.posix.basename(path.posix.dirname(file)), language, item.id + ' ' + file);
+        let directory = root;
+        for (const segment of file.split('/')) {
+          assert.ok(fs.readdirSync(directory).includes(segment), file);
+          directory = path.join(directory, segment);
+        }
+        assert.ok(fs.statSync(directory).isFile(), file);
+      }
+    }
+  }
+});
+
 test('소프트웨어 버전별 다운로드 파일 연결이 승인된 기준과 일치한다', () => {
   const groups = evaluateBrowserData(
     '5_Software/script.js',

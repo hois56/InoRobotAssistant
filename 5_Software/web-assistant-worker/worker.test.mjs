@@ -38,7 +38,7 @@ test('controller hex alarms accept the shorthand without treating a year or mode
 });
 test('hardware questions send exact model-specific pages to Luna instead of a nearby SCARA chapter',async()=>{
  const site='https://inovancerobot.com';
- const scara=site+'/6_Document/Hardware_manual/SCARA/'+encodeURIComponent('IR-S4&S7&S10 Series User Guide - Manipulator.pdf');
+ const scara=site+'/6_Document/Hardware_manual/SCARA/EN/'+encodeURIComponent('IR-S4&S7&S10 Series User Guide - Manipulator.pdf');
  const readPages={prepare(sql){return {bind(){return {all:async()=>({results:sql.includes('FROM pages')?[{title:'Shared manual',url:scara,page:23,body:'S4-INT Technical Specifications: allowable J4 load inertia rated 0.005 kg·m², max 0.05 kg·m².'}]:[]})};}};}};
  const cases=[
   ['S7 스카라 J4 허용 부하 관성은?',85,/maximum 0\.12 kg·m²/u,'정격 0.01, 최대 0.12 kg·m²예요.'],
@@ -254,6 +254,7 @@ test('public model results exclude hidden and unlisted records and exact model o
   const exact=await evidenceFor(catalog,model.model+' model designation','10 kg six axis');
   assert.deepEqual(exact.map(x=>x.title),[model.model,'IR-S4&S7&S10 Series User Guide - Manipulator',manual.title]);
   assert.equal(new URL(exact[1].url).hash,'#page=19');
+  assert.equal(exact[2].url, 'https://inovancerobot.com/6_Document/Hardware_manual/SCARA/EN/IR-S4.pdf#page=7');
   assert.deepEqual(queries[1],['s440z15sint',0,'']);
 });
 
@@ -272,7 +273,7 @@ test('4g SCARA CAD lookup stays within 4 kg public models',async()=>{
 });
 
 test('Luna generates answers for former rule paths and gets the verified sources',async()=>{
- const u='https://inovancerobot.com',socket=u+'/6_Document/%EA%B5%90%EC%9C%A1/6.%20Socket%20%ED%86%B5%EC%8B%A0.pdf';
+ const u='https://inovancerobot.com',socket=u+'/6_Document/'+['교육 자료','초급과정','KR','6. Socket 통신.pdf'].map(encodeURIComponent).join('/');
  const cases=[
   ['InoRobotLab 소켓 통신 교육자료 PDF 링크',socket],
   ['IR-S4-40Z15S-INT 가격은 얼마야?', 'https://www.inovance.com/global/contact-us/form.html',/globalcontact@inovance\.com/],
@@ -282,7 +283,7 @@ test('Luna generates answers for former rule paths and gets the verified sources
   ['스카라 예상 납기는?',u+'/1_RobotModelSelect/',/클린형.*10주/],
   ['로봇 시뮬레이션 컨트롤러 연결 방법',u+'/2_3DSimulation/',/InoRobotLab 없이/]
  ];
- const base={...env,KNOWLEDGE_ASSETS:{fetch:async()=>Response.json([[socket,'Socket']])}};
+ const base={...env,KNOWLEDGE_ASSETS:{fetch:async()=>Response.json([[socket.replace('/KR/','/'),'Socket']])}};
  const real=globalThis.fetch;
  let i=0;
  try{
@@ -391,7 +392,7 @@ test('SCARA source preference keeps exact cleanroom and shared manual links',()=
  const root='https://inovancerobot.com/1_RobotModelSelect/';
  const standard={url:root+'models/IR-S4-40Z15S-INT/'};
  const clean={url:root+'Robot_CAD/SCARA/IR-S4-40/IR-S4-40Z12C-INT_3D.stp'};
- const manual={url:'https://inovancerobot.com/6_Document/Hardware_manual/SCARA/IR-S4%26S7%26S10%20Series%20User%20Guide%20-%20Manipulator.pdf#page=20'};
+ const manual={url:'https://inovancerobot.com/6_Document/Hardware_manual/SCARA/EN/IR-S4%26S7%26S10%20Series%20User%20Guide%20-%20Manipulator.pdf#page=20'};
  const ask=(q,p='')=>[standard,clean,manual].filter(scaraReferenceRule(q,p,leadCatalog));
  assert.deepEqual(ask('S4 스카라 CAD 도면'),[standard,manual]);
  assert.deepEqual(ask('S4 클린형 CAD 도면'),[clean,manual]);
@@ -444,8 +445,8 @@ test('citations combine same file by full path and keep two distinct certificate
 });
 
 test('answers cannot display invented evidence or a generic hub; PDF labels match the opened file',async()=>{
- const site='https://inovancerobot.com', pdf=site+'/6_Document/Software_manual/Teach%20Pendant%20User%20Manual.pdf';
- const row={title:'Unreliable search label',url:pdf,page:12,body:'The teach pendant displays the program list.'};
+ const site='https://inovancerobot.com', pdf=site+'/6_Document/Software_manual/EN/Teach%20Pendant%20User%20Manual.pdf';
+ const row={title:'Unreliable search label',url:pdf.replace('/EN/', '/'),page:12,body:'The teach pendant displays the program list.'};
  const data={prepare(sql){return{bind(){return{all:async()=>({results:sql.includes('FROM pages')?[row]:sql.includes('FROM site_content')?[{title:'Software index',url:site+'/5_Software/',body:'The software index has download cards.'}]:[]})}}}}};
  const original=globalThis.fetch;
  try{

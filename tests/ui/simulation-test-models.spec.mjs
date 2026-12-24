@@ -72,6 +72,8 @@ test('테스트 버튼의 Base 1000은 원래 STEP의 부품·형상·면 범위
     expect(bundled.meshes.reduce((sum, mesh) => sum + (mesh.faces?.length || 0), 0)).toBe(8_901);
 
     // A same-name source with different bytes must use the regular STEP converter.
+    // Both XCAF and the external fallback are unavailable offline.
+    await page.route('https://cdn.jsdelivr.net/npm/occt-import-js@*/**', route => route.abort());
     await page.route('**/Base_1000x1000x500.step', async route => {
         const response = await route.fetch();
         const body = Buffer.concat([await response.body(), Buffer.from('\n')]);

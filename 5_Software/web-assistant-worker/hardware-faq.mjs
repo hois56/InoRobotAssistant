@@ -28,7 +28,7 @@ const cModel=/(?<![A-Z0-9])IRCB[- ]?501(?:-([A-Z0-9]+(?:-[A-Z0-9]+)*))?(?![A-Z0-
 const cabVariants=new Set(['6LD','4AD','4CD','6FD','4ED']);
 const isFollow=q=>q.trim().length<85 && /은|는|그럼|그\s*(?:모델|제품|로봇)|그건|그거|what about|how about|and (?:the |its )?|what is its|还有|那|còn|peki|а (?:как|что|у)|^그/iu.test(q);
 const norm=s=>String(s??'').normalize('NFKC').replace(/[‐‑–—]/gu,'-');
-function source(doc,p,rows){return {title:doc[1],url:'https://inovancerobot.com/6_Document/Hardware_manual/'+doc[0]+'/'+encodeURIComponent(doc[1])+'#page='+p,body:'PDF p.'+p+' (printed p.'+(p-1)+'). '+rows.join(' '),curated:true,hardwareFaq:true};}
+function source(doc,p,rows){return {title:doc[1],url:'https://inovancerobot.com/6_Document/Hardware_manual/'+doc[0]+'/EN/'+encodeURIComponent(doc[1])+'#page='+p,body:'PDF p.'+p+' (printed p.'+(p-1)+'). '+rows.join(' '),curated:true,hardwareFaq:true};}
 function r7Rows(suffix,has){
   const rows=[['70S','722.3','0.015','31'],['90S','911.9','0.02','33']].filter(([s])=>!suffix||s===suffix.replace(/-INT$/u,''));
   const top=[], next=[];

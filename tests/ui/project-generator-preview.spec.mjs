@@ -1,16 +1,16 @@
 import { test, expect } from '@playwright/test';
 
-test('S60 and both GS60 part numbers export four monitored axes with SPC25 factors', async ({ page }) => {
+test('S60 and a single GS60 option export four monitored axes with SPC25 factors', async ({ page }) => {
     await page.goto('/4_ProjectGenerator/');
     await page.locator('#btnOption').click();
     await page.locator('#chkTorque').check();
     await page.locator('#btnApplyOptions').click();
     const models = page.locator('#cmbRobotModel');
-    await expect(models.locator('option')).toHaveCount(28);
+    await expect(models.locator('option')).toHaveCount(27);
+    await expect(models.locator('option').filter({ hasText: 'GS60' })).toHaveText(['GS60-120']);
     for (const [label, part, j3] of [
         ['S60-120', '01741335', '0.565012'],
-        ['GS60-120 (01741178)', '01741178', '0.450731'],
-        ['GS60-120 (01741360)', '01741360', '0.450731'],
+        ['GS60-120', '01741178', '0.450731'],
     ]) {
         await models.selectOption({ label });
         const [plc, vars] = await page.evaluate(() => [

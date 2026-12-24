@@ -60,5 +60,5 @@ test('R20H is selectable in project generator', async ({ page }) => {
   await page.goto('/4_ProjectGenerator/index.html');
   await expect(page.locator('#cmbRobotModel option').filter({ hasText: 'R20H-120' })).toHaveCount(1);
   await page.locator('#cmbRobotModel').selectOption({ label: 'R20H-120' });
-  await expect(page.locator('#cmbRobotModel')).toHaveValue('IR-R20H-120S5-INT');
+  await expect(page.locator('#cmbRobotModel')).toHaveValue('IR-R20H-120S5-C1NH-INT_01741447');
 });
