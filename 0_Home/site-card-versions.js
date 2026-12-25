@@ -5,7 +5,7 @@ window.SITE_CARD_VERSIONS = {
     robot3dViewer: '26.12.23',
     toolSelector: '26.12.22',
     projectGenerator: '26.12.22',
-    software: '26.12.23',
+    software: '26.12.25',
     manual: '26.12.23',
     debuggingTool: '26.12.24',
     videoGuides: '26.12.24'

@@ -74,11 +74,11 @@ const softwareGroups = [
         icon: "languages",
         versions: [
             {
-                tagName: "V2.0.1",
+                tagName: "V2.0.2",
                 description: "InoRobotLab·InoRobotTP R24C4 계열 표준·디스플레이 버전용 한글 패치기",
-                date: "2026-12-14",
+                date: "2026-12-25",
                 downloads: [
-                    { label: "Download Install", type: "install", size: "79MB", path: "InoRobotKoreanInstaller/InoRobotKoreanInstaller_V2.0.1.zip", previewLocal: true, url: "https://github.com/hois56/InoRobotAssistant/releases/download/inorobot-korean-installer-v2.0.1/InoRobotKoreanInstaller_V2.0.1.zip" }
+                    { label: "Download Install", type: "install", size: "79MB", path: "InoRobotKoreanInstaller/InoRobotKoreanInstaller_V2.0.2.zip", previewLocal: true, url: "https://github.com/hois56/InoRobotAssistant/releases/download/inorobot-korean-installer-v2.0.2/InoRobotKoreanInstaller_V2.0.2.zip" }
                 ]
             }
         ]
