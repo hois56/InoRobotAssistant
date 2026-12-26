@@ -3009,15 +3009,20 @@
     "수신 주파수": "Tần số nhận",
     "OLP 단계": "Giai đoạn OLP",
     "OLP 명령": "Lệnh OLP",
-    "OLP 대기": "Chờ OLP"
+    "OLP 대기": "Chờ OLP",
+    "로봇 종류": "Loại robot",
+    "천장형": "Treo trần",
+    "고강성": "Độ cứng cao",
+    "중공형": "Cổ tay rỗng",
+    "기타": "Khác",
+    "분류": "Phân loại",
+    "소형": "Nhỏ",
+    "중형": "Trung bình"
   },
-  "patterns": [],
-  "로봇 종류": "Loại robot",
-  "천장형": "Treo trần",
-  "고강성": "Độ cứng cao",
-  "중공형": "Cổ tay rỗng",
-  "기타": "Khác",
-  "분류": "Phân loại",
-  "소형": "Nhỏ",
-  "중형": "Trung bình"
+  "patterns": [
+    {
+      "source": "(IR-[A-Z0-9-]+) \\(임시\\)",
+      "target": "$1 (Tạm thời)"
+    }
+  ]
 }

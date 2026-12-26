@@ -3009,15 +3009,20 @@
     "수신 주파수": "Feedback rate",
     "OLP 단계": "OLP phase",
     "OLP 명령": "OLP command",
-    "OLP 대기": "OLP wait"
+    "OLP 대기": "OLP wait",
+    "로봇 종류": "Robot Type",
+    "천장형": "Ceiling",
+    "고강성": "Heavy Duty",
+    "중공형": "Hollow Wrist",
+    "기타": "Other",
+    "분류": "Class",
+    "소형": "Small",
+    "중형": "Medium"
   },
-  "patterns": [],
-  "로봇 종류": "Robot Type",
-  "천장형": "Ceiling",
-  "고강성": "Heavy Duty",
-  "중공형": "Hollow Wrist",
-  "기타": "Other",
-  "분류": "Class",
-  "소형": "Small",
-  "중형": "Medium"
+  "patterns": [
+    {
+      "source": "(IR-[A-Z0-9-]+) \\(임시\\)",
+      "target": "$1 (Temporary)"
+    }
+  ]
 }

@@ -276,6 +276,10 @@ window.INOROBOT_LOCALES = {
 "target": "$1주"
 },
 {
+"source": "(IR-[A-Z0-9-]+) \\(임시\\)",
+"target": "$1 (임시)"
+},
+{
 "source": "^RemoteIO 파싱 오류: (.+)$",
 "target": "RemoteIO 분석 오류: $1"
 }
@@ -3992,9 +3996,22 @@ window.INOROBOT_LOCALES = {
 "수신 주파수": "수신 주파수",
 "OLP 단계": "OLP 단계",
 "OLP 명령": "OLP 명령",
-"OLP 대기": "OLP 대기"
+"OLP 대기": "OLP 대기",
+"로봇 종류": "로봇 종류",
+"천장형": "천장형",
+"고강성": "고강성",
+"중공형": "중공형",
+"기타": "기타",
+"분류": "분류",
+"소형": "소형",
+"중형": "중형"
 },
-"patterns": []
+"patterns": [
+{
+"source": "(IR-[A-Z0-9-]+) \\(임시\\)",
+"target": "$1 (임시)"
+}
+]
 },
 "toolSelector": {
 "legacy": {
@@ -5160,6 +5177,10 @@ window.INOROBOT_LOCALES = {
 {
 "source": "^([0-9]+)주$",
 "target": "$1 weeks"
+},
+{
+"source": "(IR-[A-Z0-9-]+) \\(임시\\)",
+"target": "$1 (Temporary)"
 },
 {
 "source": "^RemoteIO 파싱 오류: (.+)$",
@@ -8878,9 +8899,22 @@ window.INOROBOT_LOCALES = {
 "수신 주파수": "Feedback rate",
 "OLP 단계": "OLP phase",
 "OLP 명령": "OLP command",
-"OLP 대기": "OLP wait"
+"OLP 대기": "OLP wait",
+"로봇 종류": "Robot Type",
+"천장형": "Ceiling",
+"고강성": "Heavy Duty",
+"중공형": "Hollow Wrist",
+"기타": "Other",
+"분류": "Class",
+"소형": "Small",
+"중형": "Medium"
 },
-"patterns": []
+"patterns": [
+{
+"source": "(IR-[A-Z0-9-]+) \\(임시\\)",
+"target": "$1 (Temporary)"
+}
+]
 },
 "toolSelector": {
 "legacy": {
@@ -10046,6 +10080,10 @@ window.INOROBOT_LOCALES = {
 {
 "source": "^([0-9]+)주$",
 "target": "$1 周"
+},
+{
+"source": "(IR-[A-Z0-9-]+) \\(임시\\)",
+"target": "$1 (临时)"
 },
 {
 "source": "^RemoteIO 파싱 오류: (.+)$",
@@ -13764,9 +13802,22 @@ window.INOROBOT_LOCALES = {
 "수신 주파수": "接收频率",
 "OLP 단계": "OLP 阶段",
 "OLP 명령": "OLP 指令",
-"OLP 대기": "OLP 等待"
+"OLP 대기": "OLP 等待",
+"로봇 종류": "机器人类型",
+"천장형": "倒装",
+"고강성": "高刚性",
+"중공형": "中空",
+"기타": "其他",
+"분류": "分类",
+"소형": "小型",
+"중형": "中型"
 },
-"patterns": []
+"patterns": [
+{
+"source": "(IR-[A-Z0-9-]+) \\(임시\\)",
+"target": "$1 (临时)"
+}
+]
 },
 "toolSelector": {
 "legacy": {
@@ -14932,6 +14983,10 @@ window.INOROBOT_LOCALES = {
 {
 "source": "^([0-9]+)주$",
 "target": "$1 tuần"
+},
+{
+"source": "(IR-[A-Z0-9-]+) \\(임시\\)",
+"target": "$1 (Tạm thời)"
 },
 {
 "source": "^RemoteIO 파싱 오류: (.+)$",
@@ -18650,9 +18705,22 @@ window.INOROBOT_LOCALES = {
 "수신 주파수": "Tần số nhận",
 "OLP 단계": "Giai đoạn OLP",
 "OLP 명령": "Lệnh OLP",
-"OLP 대기": "Chờ OLP"
+"OLP 대기": "Chờ OLP",
+"로봇 종류": "Loại robot",
+"천장형": "Treo trần",
+"고강성": "Độ cứng cao",
+"중공형": "Cổ tay rỗng",
+"기타": "Khác",
+"분류": "Phân loại",
+"소형": "Nhỏ",
+"중형": "Trung bình"
 },
-"patterns": []
+"patterns": [
+{
+"source": "(IR-[A-Z0-9-]+) \\(임시\\)",
+"target": "$1 (Tạm thời)"
+}
+]
 },
 "toolSelector": {
 "legacy": {
@@ -19818,6 +19886,10 @@ window.INOROBOT_LOCALES = {
 {
 "source": "^([0-9]+)주$",
 "target": "$1 hafta"
+},
+{
+"source": "(IR-[A-Z0-9-]+) \\(임시\\)",
+"target": "$1 (Geçici)"
 },
 {
 "source": "^RemoteIO 파싱 오류: (.+)$",
@@ -23536,9 +23608,22 @@ window.INOROBOT_LOCALES = {
 "수신 주파수": "Alım frekansı",
 "OLP 단계": "OLP aşaması",
 "OLP 명령": "OLP komutu",
-"OLP 대기": "OLP bekleme"
+"OLP 대기": "OLP bekleme",
+"로봇 종류": "Robot Tipi",
+"천장형": "Tavan Tipi",
+"고강성": "Yüksek Rijitlik",
+"중공형": "Boşluklu Bilek",
+"기타": "Diğer",
+"분류": "Sınıf",
+"소형": "Küçük",
+"중형": "Orta"
 },
-"patterns": []
+"patterns": [
+{
+"source": "(IR-[A-Z0-9-]+) \\(임시\\)",
+"target": "$1 (Geçici)"
+}
+]
 },
 "toolSelector": {
 "legacy": {
@@ -24704,6 +24789,10 @@ window.INOROBOT_LOCALES = {
 {
 "source": "^([0-9]+)주$",
 "target": "$1 недель"
+},
+{
+"source": "(IR-[A-Z0-9-]+) \\(임시\\)",
+"target": "$1 (Временно)"
 },
 {
 "source": "^RemoteIO 파싱 오류: (.+)$",
@@ -28422,9 +28511,22 @@ window.INOROBOT_LOCALES = {
 "수신 주파수": "Частота приёма",
 "OLP 단계": "Этап OLP",
 "OLP 명령": "Команда OLP",
-"OLP 대기": "Ожидание OLP"
+"OLP 대기": "Ожидание OLP",
+"로봇 종류": "Тип робота",
+"천장형": "Потолочный",
+"고강성": "Повыш. жёсткости",
+"중공형": "Полое запястье",
+"기타": "Прочее",
+"분류": "Класс",
+"소형": "Малые",
+"중형": "Средние"
 },
-"patterns": []
+"patterns": [
+{
+"source": "(IR-[A-Z0-9-]+) \\(임시\\)",
+"target": "$1 (Временно)"
+}
+]
 },
 "toolSelector": {
 "legacy": {

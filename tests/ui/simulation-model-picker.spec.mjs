@@ -138,6 +138,41 @@ test('INT 형번 검색은 기존 S7 표기와 PL 모델을 각각 한 번만 �
     await expect(dialog.locator('h3')).toHaveText('4축 팔레타이징 로봇 · 대형 (130~180)');
 });
 
+test('임시 모델 13종의 형번을 유지하고 언어별로 표시와 검색을 갱신한다', async ({ page }) => {
+    test.setTimeout(60000);
+    await page.goto('/2_3DSimulation/');
+    const open = page.locator('#btn-model-picker');
+    await open.click();
+    const dialog = page.locator('#robot-picker-dialog');
+    const cards = dialog.locator('.robot-picker-card');
+    const search = dialog.getByRole('searchbox');
+    const original = await cards.locator('.robot-picker-name').allTextContents();
+    expect(original.filter(name => name.endsWith(' (임시)'))).toHaveLength(13);
+    const setLanguage = locale => page.evaluate(value => window.InoRobotI18n.setLocale(value), locale);
+    for (const [locale, label] of Object.entries({
+        en: 'Temporary', 'zh-CN': '临时', vi: 'Tạm thời', tr: 'Geçici', ru: 'Временно', ko: '임시',
+    })) {
+        await setLanguage(locale);
+        const names = original.map(name => name.replace('(임시)', '(' + label + ')'));
+        await expect(cards.locator('.robot-picker-name')).toHaveText(names);
+        expect(await cards.evaluateAll(nodes => nodes.map(node => node.getAttribute('aria-label')))).toEqual(names);
+        await search.fill('(' + label + ')');
+        await expect(cards).toHaveCount(13);
+        await search.clear();
+    }
+    await setLanguage('en');
+    await dialog.getByRole('button', { name: 'IR-PL130-320S-INT (Temporary)', exact: true }).click();
+    const tree = page.locator('#model-tree');
+    await expect(tree).toContainText('IR-PL130-320S-INT (Temporary)', { timeout: 20000 });
+    await open.click();
+    await dialog.getByRole('button', { name: 'IR-R60-210S7 (Temporary)', exact: true }).click();
+    await expect(page.locator('#robot-model-choice-name')).toHaveText('IR-R60-210S7 (Temporary)');
+    await expect(page.locator('#robot-model-choice-description')).toContainText('IR-R60-210S7 (Temporary)');
+    await setLanguage('ko');
+    await expect(page.locator('#robot-model-choice-name')).toHaveText('IR-R60-210S7 (임시)');
+    await expect(tree).toContainText('IR-PL130-320S-INT (임시)');
+});
+
 test('카드에서 첫 로봇을 불러오고 같은 모델 추가와 선택 로봇 변경을 지원한다', async ({ page }) => {
     test.setTimeout(60000);
     await page.goto('/2_3DSimulation/', { waitUntil: 'domcontentloaded' });

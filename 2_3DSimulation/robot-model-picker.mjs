@@ -221,6 +221,7 @@ export function createRobotModelPicker(select) {
         const categoryText = formatCategoryLabel(item.spec.category, item.group);
         const parts = [
             item.name,
+            item.nameEl.textContent,
             item.name.replace(/S7 .+$/, 'S7-INT').replace('R50-250S-INT', 'R50-250S7-INT'),
             item.card.title,
             item.group,
@@ -235,6 +236,9 @@ export function createRobotModelPicker(select) {
     }
 
     function updateCardTexts(item) {
+        const displayName = uiText(item.name);
+        item.nameEl.textContent = displayName;
+        item.card.setAttribute('aria-label', displayName);
         if (item.spec.payload !== null) {
             item.payloadEl.textContent = `${item.spec.payload} kg`;
             item.payloadEl.hidden = false;
@@ -449,7 +453,6 @@ export function createRobotModelPicker(select) {
                 if (spec.payload !== null) card.dataset.payload = String(spec.payload);
                 if (spec.category) card.dataset.category = spec.category;
                 card.dataset.seriesRow = spec.seriesRow;
-                card.setAttribute('aria-label', option.textContent);
 
                 const thumb = document.createElement('div');
                 thumb.className = 'robot-picker-thumb';
@@ -462,7 +465,6 @@ export function createRobotModelPicker(select) {
                 meta.className = 'robot-picker-meta';
                 const nameEl = document.createElement('span');
                 nameEl.className = 'robot-picker-name';
-                nameEl.textContent = option.textContent;
                 const specsEl = document.createElement('div');
                 specsEl.className = 'robot-picker-specs';
                 const payloadEl = document.createElement('span');
@@ -485,6 +487,7 @@ export function createRobotModelPicker(select) {
                     group: section.label,
                     spec,
                     card,
+                    nameEl,
                     specsEl,
                     payloadEl,
                     reachEl,

@@ -4,7 +4,7 @@ import { PANEL_IDS, PANEL_STACK_IDS, panelOpen, panelAvailable, stackPanels, pan
 import { setupOlpLayout } from './olp-layout.mjs?v=20261220-2';
 import { uiText, uiFormat } from './ui-language.mjs';
 import { attachPalletizer, palletizerInverse, palletizerPoseAllowed } from './palletizer.mjs?v=20261226-s7-b7';
-import { createRobotModelPicker } from './robot-model-picker.mjs?v=20261226-s7-b14';
+import { createRobotModelPicker } from './robot-model-picker.mjs?v=20261226-row-i18n';
 import { StandardInputClient } from './standard-input-client.mjs?v=20261114-inputs65-1';
 import { applyCadLightweightGltfUnits } from './gltf-import-units.mjs?v=20261103-1';
 import {
@@ -2730,11 +2730,12 @@ function refreshRobotModelChoiceDialog() {
     const motionNote = motionLocked
         ? ` ${uiText('모션 실행 중에는 로봇 변경을 선택할 수 없습니다. 로봇 추가만 가능합니다.')}`
         : '';
-    if (el.robotModelChoiceName) el.robotModelChoiceName.textContent = modelDefinition.name || '-';
+    const displayName = uiText(modelDefinition.name || '-');
+    if (el.robotModelChoiceName) el.robotModelChoiceName.textContent = displayName;
     if (el.robotModelChoiceDescription) {
         el.robotModelChoiceDescription.textContent = uiFormat(
             '현재 로봇 모델이 {count}개 있습니다. 선택한 로봇만 {name}으로 변경할지 새 로봇으로 추가할지 선택하세요.',
-            { count: robotCount, name: modelDefinition.name || '-' }
+            { count: robotCount, name: displayName }
         ) + selectionNote + motionNote;
     }
     if (el.btnReplaceRobotModelChoice) {
@@ -2765,7 +2766,7 @@ function openRobotModelChoiceDialog(modelDefinition) {
     const replace = window.confirm(
         uiFormat(
             '현재 로봇 모델이 {count}개 있습니다. 선택한 로봇을 {name}으로 변경하시겠습니까?\n\n확인: 로봇 변경\n취소: 로봇 추가',
-            { count: robotCount, name: modelDefinition.name || '-' }
+            { count: robotCount, name: uiText(modelDefinition.name || '-') }
         )
     );
     resolveRobotModelChoice(replace && !motionLocked ? 'replace' : 'add');
