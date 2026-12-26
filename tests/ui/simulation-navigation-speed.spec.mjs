@@ -134,14 +134,11 @@ test('선택 중심 휠은 조밀한 모델 전체를 매번 교차 검사하지
   }
 });
 
-test('부하가 큰 장면에서는 조작 중에만 가볍게 그리고 캡처와 마지막 프레임은 고품질로 유지한다', async ({ page }) => {
-  await setup(page);
-  const result = await page.evaluate(() => {
+async function measureWheelQuality(page) {
+  return page.evaluate(() => {
     const a = window.__navigationSpeed, { state: s, THREE: T } = a;
-    const model = a.createPrimitiveShapeRoot('box', { x: 200, y: 300, z: 100 });
-    s.scene.add(model); s.models.push(model);
-    s.largeModelPerformanceMode = true;
     const renderer = s.renderer, render = renderer.render, frames = a.frames = [];
+    const before = s.camera.position.clone();
     renderer.render = function (world, ...args) {
       if (world === s.scene) frames.push(this.toneMapping === T.ACESFilmicToneMapping);
       return render.call(this, world, ...args);
@@ -152,9 +149,29 @@ test('부하가 큰 장면에서는 조작 중에만 가볍게 그리고 캡처�
     a.drawSimulationFrame(renderer, s.camera, true, null);
     const capture = frames.at(-1);
     frames.length = 0;
-    return { moving, capture, setting: s.highQuality };
+    return { moved: !s.camera.position.equals(before), moving, capture, setting: s.highQuality };
   });
-  expect(result).toEqual({ moving: false, capture: true, setting: true });
+}
+
+for (const folder of ['IR-R300-270', 'IR-PL130-320S7']) {
+  test(`${folder}: 고품질에서 휠로 축소해도 로봇이 일반 화질로 바뀌지 않는다`, async ({ page }) => {
+    test.setTimeout(90000);
+    await setup(page);
+    await page.locator('#model-select').selectOption(`robot:${folder}`);
+    await page.waitForFunction(() => window.__navigationSpeed.state.models.some(m => m.userData.tcpFrame));
+    expect(await measureWheelQuality(page)).toEqual({ moved: true, moving: true, capture: true, setting: true });
+  });
+}
+
+test('부하가 큰 장면에서는 조작 중에만 가볍게 그리고 캡처와 마지막 프레임은 고품질로 유지한다', async ({ page }) => {
+  await setup(page);
+  await page.evaluate(() => {
+    const { state: s, createPrimitiveShapeRoot } = window.__navigationSpeed;
+    const model = createPrimitiveShapeRoot('box', { x: 200, y: 300, z: 100 });
+    s.scene.add(model); s.models.push(model);
+    s.largeModelPerformanceMode = true;
+  });
+  expect(await measureWheelQuality(page)).toEqual({ moved: true, moving: false, capture: true, setting: true });
   await expect.poll(() => page.evaluate(() => window.__navigationSpeed.frames.at(-1))).toBe(true);
 });
 

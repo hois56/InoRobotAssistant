@@ -402,7 +402,8 @@
                   "`[수정]` 고품질 모드에서 TCP가 설치면 아래로 내려가면 베이스 그림자는 제자리에 유지하고 팔 아래의 가상 바닥 그림자는 서서히 사라지도록 수정했습니다.",
                   "`[수정]` 고품질 모드에서 카메라를 멀리 이동하면 가상 바닥의 사각 테두리와 가로줄이 보이는 문제를 수정했습니다.",
                   "`[수정]` 모델을 추가하거나 확대한 상태로 저장한 프로젝트나 뷰를 다시 열면 휠 확대·축소와 우클릭 이동이 느려지는 문제를 수정했습니다.",
-                  "`[수정]` 확대·축소와 우클릭 이동을 반복한 뒤 원래 구도로 돌아오면 왼쪽 버튼으로 화면을 회전할 때 중심이 달라지는 문제를 수정했습니다."
+                  "`[수정]` 확대·축소와 우클릭 이동을 반복한 뒤 원래 구도로 돌아오면 왼쪽 버튼으로 화면을 회전할 때 중심이 달라지는 문제를 수정했습니다.",
+                  "`[수정]` 로봇이 보이는 장면에서 화면을 회전·이동하거나 확대·축소할 때 고품질에서 일반 화질로 일시 전환되는 문제를 수정했습니다."
                 ]
               },
               {
@@ -2664,7 +2665,8 @@
                   "`[Fixed]` In high-quality mode, the base shadow now stays in place as the TCP moves below the mounting surface, and the shadow under the arm fades out on the virtual floor.",
                   "`[Fixed]` Fixed an issue in high-quality mode where zooming out revealed the rectangular edges of the virtual floor and horizontal bands across it.",
                   "`[Fixed]` Fixed slow wheel zoom and right-drag panning after adding a model or reopening a project or view saved while zoomed in.",
-                  "`[Fixed]` Fixed a shift in the rotation center when dragging with the left mouse button after zooming and panning back to the original view."
+                  "`[Fixed]` Fixed a shift in the rotation center when dragging with the left mouse button after zooming and panning back to the original view.",
+                  "`[Fixed]` Fixed a temporary drop from high to standard quality when rotating, panning or zooming the view with a robot visible."
                 ]
               },
               {
@@ -4926,7 +4928,8 @@
                   "`[修复]` 在高画质模式下，TCP 降至安装面以下时，底座阴影保持原位，机械臂下方虚拟地面上的阴影逐渐淡出。",
                   "`[修复]` 修复了在高画质模式下拉远相机时，虚拟地面出现矩形边框和横向条纹的问题。",
                   "`[修复]` 修复了添加模型或重新打开放大后保存的项目或视图时，滚轮缩放和按住右键平移变慢的问题。",
-                  "`[修复]` 修复了反复缩放和按住右键平移后回到原视图时，按住左键旋转的中心发生偏移的问题。"
+                  "`[修复]` 修复了反复缩放和按住右键平移后回到原视图时，按住左键旋转的中心发生偏移的问题。",
+                  "`[修复]` 修复了机器人可见时旋转、平移或缩放视图会从高画质短暂切换到普通画质的问题。"
                 ]
               },
               {
@@ -7188,7 +7191,8 @@
                   "`[Sửa lỗi]` Ở chế độ chất lượng cao, khi TCP hạ xuống dưới mặt lắp đặt, bóng của đế robot giữ nguyên vị trí và bóng của cánh tay trên sàn ảo mờ dần.",
                   "`[Sửa lỗi]` Đã sửa lỗi hiện viền hình chữ nhật và các sọc ngang trên sàn ảo khi đưa camera ra xa ở chế độ chất lượng cao.",
                   "`[Sửa lỗi]` Đã khắc phục tình trạng thu phóng bằng con lăn và kéo chuột phải để di chuyển bị chậm sau khi thêm mô hình hoặc mở lại dự án hay góc nhìn đã lưu khi phóng to.",
-                  "`[Sửa lỗi]` Đã sửa lỗi tâm xoay bị lệch khi kéo chuột trái sau khi thu phóng và kéo chuột phải nhiều lần để trở về góc nhìn ban đầu."
+                  "`[Sửa lỗi]` Đã sửa lỗi tâm xoay bị lệch khi kéo chuột trái sau khi thu phóng và kéo chuột phải nhiều lần để trở về góc nhìn ban đầu.",
+                  "`[Sửa lỗi]` Đã sửa lỗi chất lượng hình ảnh tạm thời chuyển từ cao sang thường khi xoay, di chuyển hoặc thu phóng góc nhìn trong lúc rô-bốt đang hiển thị."
                 ]
               },
               {
@@ -9450,7 +9454,8 @@
                   "`[Düzeltildi]` Yüksek kalite modunda TCP montaj yüzeyinin altına indiğinde taban gölgesi artık yerinde kalıyor ve kolun sanal zemindeki gölgesi giderek kayboluyor.",
                   "`[Düzeltildi]` Yüksek kalite modunda kamera uzaklaştırıldığında sanal zeminin dikdörtgen kenarlarının ve yatay şeritlerin görünmesi sorunu düzeltildi.",
                   "`[Düzeltildi]` Model ekledikten veya yakınlaştırılmış halde kaydedilen bir projeyi ya da görünümü yeniden açtıktan sonra tekerlekle yakınlaştırmanın ve sağ tuşla sürükleyerek kaydırmanın yavaşlaması düzeltildi.",
-                  "`[Düzeltildi]` Yakınlaştırma, uzaklaştırma ve sağ tuşla kaydırma işlemlerinden sonra ilk görünüme dönüldüğünde sol tuşla döndürme merkezinin kayması düzeltildi."
+                  "`[Düzeltildi]` Yakınlaştırma, uzaklaştırma ve sağ tuşla kaydırma işlemlerinden sonra ilk görünüme dönüldüğünde sol tuşla döndürme merkezinin kayması düzeltildi.",
+                  "`[Düzeltildi]` Robot görünürken görünümü döndürme, kaydırma veya yakınlaştırıp uzaklaştırma sırasında yüksek kalitenin geçici olarak standart kaliteye düşmesi sorunu düzeltildi."
                 ]
               },
               {
@@ -11712,7 +11717,8 @@
                   "`[Исправлено]` В режиме высокого качества при опускании TCP ниже плоскости установки тень основания остаётся на месте, а тень манипулятора на виртуальном полу плавно исчезает.",
                   "`[Исправлено]` Исправлена ошибка, из-за которой при отдалении камеры в режиме высокого качества были видны прямоугольные границы виртуального пола и горизонтальные полосы на нём.",
                   "`[Исправлено]` Устранено замедление масштабирования колёсиком и перемещения вида правой кнопкой мыши после добавления модели или повторного открытия проекта либо вида, сохранённого с увеличением.",
-                  "`[Исправлено]` Исправлено смещение центра вращения при перетаскивании левой кнопкой мыши после возврата к исходному виду с помощью масштабирования и перемещения правой кнопкой мыши."
+                  "`[Исправлено]` Исправлено смещение центра вращения при перетаскивании левой кнопкой мыши после возврата к исходному виду с помощью масштабирования и перемещения правой кнопкой мыши.",
+                  "`[Исправлено]` Исправлено временное переключение с высокого качества на стандартное при вращении, перемещении или масштабировании вида, когда в кадре виден робот."
                 ]
               },
               {

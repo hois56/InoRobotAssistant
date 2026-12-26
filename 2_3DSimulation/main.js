@@ -17538,6 +17538,9 @@ function isSimulationSnapInteractionActive() {
 let navigationPreviewTimer = null;
 
 function needsNavigationPreview() {
+    // Standard shading swaps robot geometry and finishes, making the robot
+    // visibly change as the camera starts and stops, even in mixed CAD scenes.
+    if (state.models.some(model => isArticulatedRobotModel(model) && isModelTreeVisible(model))) return false;
     if (navigationPreviewTimer !== null || state.largeModelPerformanceMode || usesSoftwareRasterizer(state.renderer)) return true;
     let triangles = 0;
     for (const model of state.models) {
