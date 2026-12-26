@@ -39,7 +39,7 @@
     --trace-active: #e6f1f8;
     --trace-strong: #63869e;
     --trace-mono: Consolas, "Cascadia Mono", monospace;
-    font: 13px/1.4 Inter, "Segoe UI", "Noto Sans KR", "Malgun Gothic", sans-serif;
+    font: 13px/1.4 var(--ui-font);
     color: var(--trace-ink);
     background: #fff;
     display: flex;

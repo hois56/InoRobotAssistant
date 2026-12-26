@@ -6,15 +6,7 @@
     --inorobot-language-border: var(--border);
     --inorobot-language-text: var(--text-1);
     --panel-shadow: 0 5px 18px rgba(22, 55, 82, .10);
-    --panel-heading-font: "Noto Sans", "Noto Sans KR", "Noto Sans SC", sans-serif;
-}
-
-:root:lang(ko) {
-    --panel-heading-font: "Noto Sans KR", "Noto Sans", sans-serif;
-}
-
-:root:lang(zh-CN) {
-    --panel-heading-font: "Noto Sans SC", "Noto Sans", sans-serif;
+    --panel-heading-font: var(--site-font);
 }
 
 #topbar, #stats-bar {

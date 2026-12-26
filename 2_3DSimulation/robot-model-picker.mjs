@@ -1,5 +1,170 @@
 import { uiText } from './ui-language.mjs';
 
+const CATEGORY_ORDER = ['small', 'medium', 'large', 'ceiling'];
+const PALLETIZER_GROUP = '4-Axis PL';
+
+const CATEGORY_LABELS = {
+    small: '소형',
+    medium: '중형',
+    large: '대형',
+    ceiling: '천장형',
+};
+
+const GROUP_CATEGORY_RANGES = {
+    SCARA: {
+        small: '4~10 kg',
+        medium: '25~35 kg',
+        large: '60 kg',
+        ceiling: '',
+    },
+    [PALLETIZER_GROUP]: { large: '130~180' },
+    '6-Axis': {
+        small: '4~11 kg',
+        medium: '15~80 kg',
+        large: '130~300 kg',
+    },
+};
+
+const SERIES_ORDER = [
+    'scara-s4-ts',
+    'scara-s7',
+    'scara-s10',
+    'scara-s25',
+    'scara-s35',
+    'scara-s60',
+    'axis-r4',
+    'axis-r7',
+    'axis-r10-11',
+    'axis-r15-20',
+    'axis-r16-25',
+    'axis-r30-35-185',
+    'axis-r35-320-80',
+    'axis-r130-220',
+    'axis-r245-300',
+    'pl',
+];
+
+const MODEL_ORDER_OVERRIDES = {
+    'IR-S4-40Z15S-INT': 1,
+    'IR-TS4-35Z15S-INT': 2,
+    'IR-TS5-55Z15S-INT': 3,
+    'IR-S60-120Z40S-INT': 1,
+    'IR-GS60-120Z40S-INT': 2,
+    'IR-R4-56S-INT': 1,
+    'IR-R4H-54S-INT': 2,
+    'IR-R11-90S-INT': 1,
+    'IR-R10-110S-INT': 2,
+    'IR-R10H-120S-INT': 3,
+    'IR-R10-140S-INT': 4,
+    'IR-R15H-145S-K-INT': 1,
+    'IR-R20H-120S-K-INT': 2,
+    'IR-R16-210S-INT': 1,
+    'IR-R25-178S-INT': 2,
+    'IR-R130-310S7 (임시)': 1,
+    'IR-R170-270S7 (임시)': 2,
+    'IR-R220-270S7 (임시)': 3,
+};
+
+export function parseRobotSpec(name, group = '') {
+    const match = String(name || '').match(/^IR-([A-Z]+)(\d+)(H)?-(\d+)(?:Z(\d+))?/i);
+    if (!match) {
+        return {
+            group,
+            payload: null,
+            reach: null,
+            zStroke: null,
+            variant: '',
+            category: '',
+            sectionCategory: '',
+            seriesRow: 'other',
+        };
+    }
+    const prefix = match[1].toUpperCase();
+    const payload = Number(match[2]);
+    const isHollow = Boolean(match[3]);
+    const reach = Number(match[4]) * 10;
+    const zStroke = match[5] ? Number(match[5]) * 10 : null;
+    let variant = '';
+    if (prefix === 'TS') variant = 'ceiling';
+    else if (prefix === 'GS') variant = 'heavy';
+    else if (isHollow) variant = 'hollow';
+
+    const isScara = group === 'SCARA' || prefix === 'S' || prefix === 'TS' || prefix === 'GS';
+    let category = '';
+    let sectionCategory = '';
+    let seriesRow = 'other';
+
+    if (isScara) {
+        if (variant === 'ceiling') {
+            category = 'ceiling';
+            sectionCategory = 'small';
+            seriesRow = 'scara-s4-ts';
+        } else if (payload <= 10) {
+            category = 'small';
+            sectionCategory = 'small';
+            if (payload <= 5) seriesRow = 'scara-s4-ts';
+            else if (payload === 7) seriesRow = 'scara-s7';
+            else seriesRow = 'scara-s10';
+        } else if (payload <= 35) {
+            category = 'medium';
+            sectionCategory = 'medium';
+            seriesRow = payload <= 25 ? 'scara-s25' : 'scara-s35';
+        } else {
+            category = 'large';
+            sectionCategory = 'large';
+            seriesRow = 'scara-s60';
+        }
+    } else {
+        if (payload <= 11) {
+            category = 'small';
+            sectionCategory = 'small';
+            if (payload <= 5) seriesRow = 'axis-r4';
+            else if (payload <= 7) seriesRow = 'axis-r7';
+            else seriesRow = 'axis-r10-11';
+        } else if (payload <= 80) {
+            category = 'medium';
+            sectionCategory = 'medium';
+            if (payload === 15 || payload === 20) seriesRow = 'axis-r15-20';
+            else if (payload === 16 || payload === 25) seriesRow = 'axis-r16-25';
+            else if (payload === 30 || (payload === 35 && reach === 1850)) seriesRow = 'axis-r30-35-185';
+            else seriesRow = 'axis-r35-320-80';
+        } else {
+            category = 'large';
+            sectionCategory = 'large';
+            seriesRow = prefix === 'PL' ? 'pl' : payload <= 220 ? 'axis-r130-220' : 'axis-r245-300';
+        }
+    }
+
+    return {
+        group,
+        payload,
+        reach,
+        zStroke,
+        variant,
+        category,
+        sectionCategory,
+        seriesRow,
+    };
+}
+
+function variantLabel(variant) {
+    if (variant === 'ceiling') return uiText('천장형');
+    if (variant === 'heavy') return uiText('고강성');
+    if (variant === 'hollow') return uiText('중공형');
+    return '';
+}
+
+function formatGroupLabel(group) {
+    if (group === PALLETIZER_GROUP) return uiText('4축 팔레타이징 로봇');
+    return group || uiText('전체');
+}
+
+function formatCategoryLabel(category, groupName = '') {
+    const base = uiText(CATEGORY_LABELS[category] || '기타');
+    const range = groupName ? GROUP_CATEGORY_RANGES[groupName]?.[category] : '';
+    return range ? `${base} (${range})` : base;
+}
+
 export function createRobotModelPicker(select) {
     const trigger = document.createElement('button');
     trigger.id = 'btn-model-picker';
@@ -22,21 +187,73 @@ export function createRobotModelPicker(select) {
             <button type="button" class="robot-picker-close"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
         </div>
         <div class="robot-picker-tools">
-            <div class="robot-picker-filters"></div>
-            <label class="robot-picker-search">
-                <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
-                <input type="search" autocomplete="off" spellcheck="false">
-            </label>
+            <div class="robot-picker-toolbar-row">
+                <div class="robot-picker-filters" role="group"></div>
+                <label class="robot-picker-search">
+                    <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+                    <input type="search" autocomplete="off" spellcheck="false">
+                </label>
+            </div>
+            <div class="robot-picker-subtools">
+                <span class="robot-picker-filter-label"></span>
+                <div class="robot-picker-category-filters" role="group"></div>
+            </div>
         </div>
         <div class="robot-picker-grid"></div>
         <p class="robot-picker-empty" role="status" hidden></p>`;
     document.body.append(dialog);
+
     const filters = dialog.querySelector('.robot-picker-filters');
+    const categoryLabel = dialog.querySelector('.robot-picker-filter-label');
+    const categoryFilters = dialog.querySelector('.robot-picker-category-filters');
     const grid = dialog.querySelector('.robot-picker-grid');
     const empty = dialog.querySelector('.robot-picker-empty');
     const search = dialog.querySelector('input');
     const close = dialog.querySelector('.robot-picker-close');
+
     let group = '';
+    let category = '';
+    let groupOrder = [];
+    let items = [];
+
+    function updateItemSearchText(item) {
+        const variant = variantLabel(item.spec.variant);
+        const categoryText = formatCategoryLabel(item.spec.category, item.group);
+        const parts = [
+            item.name,
+            item.name.replace(/S7 .+$/, 'S7-INT').replace('R50-250S-INT', 'R50-250S7-INT'),
+            item.card.title,
+            item.group,
+            formatGroupLabel(item.group),
+            categoryText,
+            item.spec.payload !== null ? `${item.spec.payload}kg ${item.spec.payload} kg` : '',
+            item.spec.reach !== null ? `${item.spec.reach}mm ${item.spec.reach} mm` : '',
+            item.spec.zStroke !== null ? `z${item.spec.zStroke} ${item.spec.zStroke}mm` : '',
+            variant,
+        ];
+        item.searchText = parts.join(' ').toLowerCase();
+    }
+
+    function updateCardTexts(item) {
+        if (item.spec.payload !== null) {
+            item.payloadEl.textContent = `${item.spec.payload} kg`;
+            item.payloadEl.hidden = false;
+        } else {
+            item.payloadEl.textContent = '';
+            item.payloadEl.hidden = true;
+        }
+
+        const details = [];
+        if (item.spec.reach !== null) details.push(`${item.spec.reach} mm`);
+        if (item.spec.zStroke !== null) details.push(`Z ${item.spec.zStroke}`);
+        const variant = variantLabel(item.spec.variant);
+        if (variant) details.push(variant);
+        item.reachEl.textContent = details.join(' · ');
+        item.reachEl.hidden = details.length === 0;
+        item.specsEl.hidden = item.payloadEl.hidden && item.reachEl.hidden;
+
+        updateItemSearchText(item);
+    }
 
     function localize() {
         trigger.querySelector('span').textContent = uiText('모델 선택');
@@ -45,74 +262,253 @@ export function createRobotModelPicker(select) {
         search.placeholder = uiText('형번 검색');
         search.setAttribute('aria-label', search.placeholder);
         empty.textContent = uiText('검색 결과가 없습니다.');
-        const all = filters.querySelector('[data-group=""]');
-        if (all) all.firstChild.textContent = uiText('전체');
+        categoryLabel.textContent = uiText('분류');
+        filters.setAttribute('aria-label', uiText('로봇 종류'));
+        categoryFilters.setAttribute('aria-label', uiText('분류'));
+
+        for (const button of filters.children) {
+            button.firstChild.textContent = formatGroupLabel(button.dataset.group);
+        }
+
+        for (const item of items) updateCardTexts(item);
+        if (items.length) renderGrid();
     }
 
-    function filterCards() {
+    function matchesCategoryFilter(item, catId) {
+        if (!catId) return true;
+        if (catId === 'small') return item.spec.sectionCategory === 'small';
+        return item.spec.category === catId;
+    }
+
+    function updateCategoryControls() {
+        const typeItems = items.filter(item => !group || item.group === group);
+        let selectedAvailable = false;
+
+        for (const button of categoryFilters.children) {
+            const catId = button.dataset.category;
+            const count = typeItems.filter(item => matchesCategoryFilter(item, catId)).length;
+            const labelText = catId ? formatCategoryLabel(catId, group) : uiText('전체');
+            button.firstChild.textContent = labelText;
+            const countEl = button.querySelector('span');
+            if (countEl) countEl.textContent = String(count);
+
+            const shouldHide = Boolean(catId) && count === 0;
+            button.hidden = shouldHide;
+            if (catId === category && !shouldHide) selectedAvailable = true;
+        }
+
+        if (category && !selectedAvailable) {
+            category = '';
+        }
+    }
+
+    function compareItems(a, b) {
+        const groupDiff = groupOrder.indexOf(a.group) - groupOrder.indexOf(b.group);
+        if (groupDiff !== 0) return groupDiff;
+        const catDiff = CATEGORY_ORDER.indexOf(a.spec.sectionCategory) - CATEGORY_ORDER.indexOf(b.spec.sectionCategory);
+        if (catDiff !== 0) return catDiff;
+        const seriesA = SERIES_ORDER.indexOf(a.spec.seriesRow);
+        const seriesB = SERIES_ORDER.indexOf(b.spec.seriesRow);
+        const seriesDiff = (seriesA === -1 ? 999 : seriesA) - (seriesB === -1 ? 999 : seriesB);
+        if (seriesDiff !== 0) return seriesDiff;
+        const overrideA = MODEL_ORDER_OVERRIDES[a.name] ?? 999;
+        const overrideB = MODEL_ORDER_OVERRIDES[b.name] ?? 999;
+        if (overrideA !== overrideB) return overrideA - overrideB;
+        const payloadDiff = (a.spec.payload ?? 9999) - (b.spec.payload ?? 9999);
+        if (payloadDiff !== 0) return payloadDiff;
+        const reachDiff = (a.spec.reach ?? 9999) - (b.spec.reach ?? 9999);
+        if (reachDiff !== 0) return reachDiff;
+        return a.name.localeCompare(b.name);
+    }
+
+    function renderGrid() {
         const query = search.value.trim().toLowerCase();
+        updateCategoryControls();
+
         for (const button of filters.children) {
             button.setAttribute('aria-pressed', String(group === button.dataset.group));
         }
-        let count = 0;
-        for (const card of grid.children) {
-            card.hidden = (group && card.dataset.group !== group) || !card.textContent.toLowerCase().includes(query);
-            if (!card.hidden) count++;
+        for (const button of categoryFilters.children) {
+            button.setAttribute('aria-pressed', String(category === button.dataset.category));
         }
-        empty.hidden = count !== 0;
-        grid.hidden = count === 0;
+
+        const visible = items.filter(item => {
+            if (group && item.group !== group) return false;
+            if (!matchesCategoryFilter(item, category)) return false;
+            if (query && !item.searchText.includes(query)) return false;
+            return true;
+        });
+
+        visible.sort(compareItems);
+        grid.replaceChildren();
+
+        if (visible.length === 0) {
+            empty.hidden = false;
+            grid.hidden = true;
+            return;
+        }
+
+        const sections = new Map();
+        for (const item of visible) {
+            const sectionCat = category === 'ceiling' ? 'ceiling' : item.spec.sectionCategory;
+            const catTitle = formatCategoryLabel(sectionCat, item.group);
+            const title = `${formatGroupLabel(item.group)} · ${catTitle}`;
+            if (!sections.has(title)) sections.set(title, { count: 0, rows: new Map() });
+            const sec = sections.get(title);
+            sec.count += 1;
+            const rowKey = item.spec.seriesRow;
+            if (!sec.rows.has(rowKey)) sec.rows.set(rowKey, []);
+            sec.rows.get(rowKey).push(item);
+        }
+
+        for (const [title, sec] of sections) {
+            const section = document.createElement('section');
+            section.className = 'robot-picker-section';
+            section.dataset.section = title;
+
+            const heading = document.createElement('div');
+            heading.className = 'robot-picker-section-head';
+            const headingTitle = document.createElement('h3');
+            headingTitle.textContent = title;
+            const headingCount = document.createElement('span');
+            headingCount.textContent = String(sec.count);
+            heading.append(headingTitle, headingCount);
+            section.append(heading);
+
+            const rowsWrap = document.createElement('div');
+            rowsWrap.className = 'robot-picker-section-rows';
+            for (const [rowKey, rowItems] of sec.rows) {
+                const cardsWrap = document.createElement('div');
+                cardsWrap.className = 'robot-picker-section-grid';
+                cardsWrap.dataset.seriesRow = rowKey;
+                for (const item of rowItems) {
+                    cardsWrap.append(item.card);
+                }
+                rowsWrap.append(cardsWrap);
+            }
+
+            section.append(rowsWrap);
+            grid.append(section);
+        }
+
+        empty.hidden = true;
+        grid.hidden = false;
         grid.scrollTop = 0;
     }
 
+    function buildCategoryFilters() {
+        categoryFilters.replaceChildren();
+        for (const catId of ['', ...CATEGORY_ORDER]) {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.dataset.category = catId;
+            const total = document.createElement('span');
+            total.textContent = '0';
+            button.append(catId ? formatCategoryLabel(catId) : uiText('전체'), total);
+            button.addEventListener('click', () => {
+                category = catId;
+                renderGrid();
+            });
+            categoryFilters.append(button);
+        }
+    }
+
     function populate() {
-        grid.replaceChildren();
+        items = [];
+        groupOrder = [];
         filters.replaceChildren();
+        buildCategoryFilters();
+
         const groups = [...select.querySelectorAll('optgroup')];
         const addFilter = (name, count) => {
             const button = document.createElement('button');
             button.type = 'button';
             button.dataset.group = name;
             const total = document.createElement('span');
-            total.textContent = count;
-            button.append(name || uiText('전체'), total);
-            button.addEventListener('click', () => { group = name; filterCards(); });
+            total.textContent = String(count);
+            button.append(formatGroupLabel(name), total);
+            button.addEventListener('click', () => {
+                group = name;
+                renderGrid();
+            });
             filters.append(button);
         };
+
         addFilter('', select.querySelectorAll('optgroup option').length);
         for (const section of groups) {
+            groupOrder.push(section.label);
             addFilter(section.label, section.children.length);
             for (const option of section.children) {
+                const spec = parseRobotSpec(option.textContent, section.label);
                 const card = document.createElement('button');
                 card.type = 'button';
                 card.className = 'robot-picker-card';
                 card.dataset.robotKey = option.value;
+                if (option.title) card.title = option.title;
                 card.dataset.group = section.label;
+                if (spec.payload !== null) card.dataset.payload = String(spec.payload);
+                if (spec.category) card.dataset.category = spec.category;
+                card.dataset.seriesRow = spec.seriesRow;
+                card.setAttribute('aria-label', option.textContent);
+
+                const thumb = document.createElement('div');
+                thumb.className = 'robot-picker-thumb';
                 const img = new Image();
                 img.alt = '';
-                img.src = './models/previews/' + encodeURIComponent(option.value.slice('robot:'.length)) + '.webp';
-                const name = document.createElement('span');
-                name.textContent = option.textContent;
-                card.append(img, name);
+                img.src = './models/previews/' + encodeURIComponent(option.value.slice('robot:'.length)) + '.webp?v=20261226-s7-b12';
+                thumb.append(img);
+
+                const meta = document.createElement('div');
+                meta.className = 'robot-picker-meta';
+                const nameEl = document.createElement('span');
+                nameEl.className = 'robot-picker-name';
+                nameEl.textContent = option.textContent;
+                const specsEl = document.createElement('div');
+                specsEl.className = 'robot-picker-specs';
+                const payloadEl = document.createElement('span');
+                payloadEl.className = 'robot-picker-payload';
+                const reachEl = document.createElement('span');
+                reachEl.className = 'robot-picker-reach';
+                specsEl.append(payloadEl, reachEl);
+                meta.append(nameEl, specsEl);
+
+                card.append(thumb, meta);
                 card.addEventListener('click', () => {
                     dialog.close();
                     select.value = option.value;
                     select.dispatchEvent(new Event('change', { bubbles: true }));
                 });
-                grid.append(card);
+
+                const item = {
+                    value: option.value,
+                    name: option.textContent,
+                    group: section.label,
+                    spec,
+                    card,
+                    specsEl,
+                    payloadEl,
+                    reachEl,
+                    searchText: '',
+                };
+                updateCardTexts(item);
+                items.push(item);
             }
         }
-        trigger.disabled = !grid.childElementCount;
+
+        trigger.disabled = items.length === 0;
+        renderGrid();
     }
 
     trigger.addEventListener('click', () => {
         group = '';
+        category = '';
         search.value = '';
-        filterCards();
+        renderGrid();
         dialog.showModal();
         if (window.matchMedia('(pointer: fine)').matches) search.focus();
     });
     close.addEventListener('click', () => dialog.close());
-    search.addEventListener('input', filterCards);
+    search.addEventListener('input', renderGrid);
     dialog.addEventListener('keydown', event => event.stopPropagation());
     localize();
     return { populate, localize };

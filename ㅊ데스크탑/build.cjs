@@ -1,5 +1,5 @@
 ﻿const fs=require('node:fs'),cp=require('node:child_process'),path=require('node:path');
-const version='0.1.0';
+const version='0.1.1';
 function compile(file,output,...options) {
   cp.execFileSync(path.join(process.env.WINDIR,'Microsoft.NET/Framework64/v4.0.30319/csc.exe'),
     ['/nologo','/target:winexe','/optimize+','/platform:x64','/win32icon:app.ico','/out:'+output,...options,file],{stdio:'inherit'});

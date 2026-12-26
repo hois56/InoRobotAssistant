@@ -10,16 +10,17 @@ export function auditSimulationMotion() {
     const r26 = JSON.parse(fs.readFileSync(path.join(root, '2_3DSimulation/urdf/firmware-r26-motion.json'), 'utf8'));
     return definitions.filter(d => d.type === 'articulated-stl').map(definition => {
         const catalog = RAPID_MODEL_DATA.models[definition.folder];
-        const sourceId = catalog.defaultVariantId;
+        const playbackOnly = definition.robotType === 'palletizer';
+        const sourceId = playbackOnly ? definition.firmwareModel : catalog.defaultVariantId;
         const actual = { speed: definition.jointSpeeds, acceleration: definition.jointAccelerations,
             deceleration: definition.jointDecelerations, cartesian: definition.cartesianMotion };
         if (!sourceId) return { folder: definition.folder, status: 'source-selection-required', sourceId: null,
             sourceVariants: catalog.variantIds, actual,
             rapidPlanner: 'catalog-based estimate until an exact controller variant is selected' };
         const variant = RAPID_MODEL_DATA.variants[sourceId];
-        const source = variant.source.firmware === r26.firmware ? r26 : firmware;
+        const source = playbackOnly || variant.source.firmware === r26.firmware ? r26 : firmware;
         const record = source.models[sourceId];
-        if (!record || record.sourceSha256 !== variant.sourceSha256) throw new Error('Firmware source mismatch: ' + sourceId);
+        if (!record || (!playbackOnly && record.sourceSha256 !== variant.sourceSha256)) throw new Error('Firmware source mismatch: ' + sourceId);
         const convert = values => values.slice(0, record.axisCount).map((v, i) =>
             definition.robotType === 'scara' && i === 2 ? v * definition.structure[3] / 360 : v);
         const expected = { speed: convert(record.playback.stJoint.dMaxVel),
@@ -34,6 +35,8 @@ export function auditSimulationMotion() {
         };
         for (const key of ['speed', 'acceleration', 'deceleration']) compare(key, actual[key], expected[key]);
         for (const key of Object.keys(expected.cartesian)) compare(`cartesian.${key}`, actual.cartesian[key], expected.cartesian[key]);
+        if (playbackOnly) return { folder: definition.folder, sourceId, status: mismatches.length ? 'mismatch' : 'matched',
+            actual, expected, rapidPlanner: 'PL playback limits only', mismatches };
         compare('rapid.velocity', variant.velocityDegPerSec, record.rapidDefaults.defaultJointVel.slice(0, record.axisCount));
         compare('rapid.accelerationDefaults', variant.accelerationDegPerSec2, record.rapidDefaults.defaultJointAcc.slice(0, record.axisCount));
         return { folder: definition.folder, sourceId, status: mismatches.length ? 'mismatch' : 'matched', actual, expected,

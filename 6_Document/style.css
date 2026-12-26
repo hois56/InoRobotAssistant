@@ -126,17 +126,19 @@ html:lang(ko) .result-count-unit, html:lang(zh-CN) .result-count-unit { margin-l
 /* Each edition keeps its language code beside the two actions, independent of the UI locale. */
 .manual-languages {
     --action-size: 40px;
+    --action-gap: 6px;
+    --code-width: 24px;
+    --code-gap: 4px;
     display: grid;
-    grid-auto-flow: column;
-    grid-auto-columns: 1fr;
+    grid-template-columns: repeat(2, calc(var(--code-width) + var(--code-gap) + 2 * var(--action-size) + 2 * var(--action-gap)));
     gap: 32px;
 }
 .manual-language {
     position: relative;
     display: flex;
     align-items: center;
-    justify-content: center;
-    gap: 6px;
+    justify-content: flex-start;
+    gap: var(--action-gap);
 }
 .manual-language + .manual-language::before {
     content: "";
@@ -146,14 +148,16 @@ html:lang(ko) .result-count-unit, html:lang(zh-CN) .result-count-unit { margin-l
     border-left: 1px solid var(--tool-line);
 }
 .manual-language-code {
-    margin-right: 4px;
+    flex: none;
+    width: var(--code-width);
+    margin-right: var(--code-gap);
     color: var(--tool-ink);
     font-size: 14px;
     font-weight: 700;
     letter-spacing: .03em;
 }
 .manual-pending {
-    width: calc(2 * var(--action-size) + 6px);
+    width: calc(2 * var(--action-size) + var(--action-gap));
     text-align: center;
     font-size: 14px;
     color: var(--tool-muted);
@@ -196,14 +200,13 @@ html:lang(ko) .result-count-unit, html:lang(zh-CN) .result-count-unit { margin-l
        so longer labels such as "2D Download" or "Скачать 2D" are never cut off. */
     .manual-actions { justify-content: stretch; }
     #manualList .manual-actions > .manual-action.astryx-button { flex: 1 1 0; width: auto; min-width: max-content; min-height: 44px; }
-    .manual-languages { --action-size: 44px; gap: 16px; }
+    .manual-languages { --action-size: 44px; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    .manual-language { justify-content: center; }
     .manual-language + .manual-language::before { left: -8px; }
-    .manual-language:only-child { justify-content: flex-start; }
 }
 @media (max-width: 360px) {
     .manual-item:has(.manual-languages) { padding-inline: 10px; }
-    .manual-language { gap: 4px; }
-    .manual-language-code { margin-right: 0; }
+    .manual-languages { --action-gap: 4px; --code-gap: 0px; }
 }
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }

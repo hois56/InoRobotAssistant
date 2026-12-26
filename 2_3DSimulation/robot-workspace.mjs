@@ -6,10 +6,16 @@ import { parseStl } from './stl-core.mjs';
 import { computeSmoothTriangleNormals } from './smooth-triangle-normals-core.mjs';
 import { buildCleanOutlinePositions } from './outline-geometry-core.mjs?v=20261213-detail-1';
 
+const STL_WORKSPACE_FOLDERS = new Set([
+    'IR-R30-185', 'IR-R35-185', 'IR-R35-320', 'IR-R50-250',
+    'IR-R245-310', 'IR-R300-270', 'IR-PL130-320S7', 'IR-PL180-320S7',
+    'IR-R60-210', 'IR-R80-210', 'IR-R130-310', 'IR-R170-270', 'IR-R220-270'
+]);
+
 async function readWorkspace(folder, signal) {
     const root = new URL('./models/' + encodeURIComponent(folder) + '/', import.meta.url);
     // These models already include an authored workspace in their STL sets.
-    if (folder === 'IR-R35-185' || folder === 'IR-R50-250') {
+    if (STL_WORKSPACE_FOLDERS.has(folder)) {
         const response = await fetch(new URL('work_range.stl', root), { signal });
         if (!response.ok) throw new Error('Workspace STL: HTTP ' + response.status);
         const { geometry } = parseStl(await response.arrayBuffer());

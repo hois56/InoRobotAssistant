@@ -469,7 +469,7 @@ subpages.forEach(({ file, localeFile, pageKey }) => {
     assert(html.includes('/Language/runtime/i18n.css'), file + ' is missing locale styles.');
     assert(html.includes('/Language/runtime/locales-data.js') && html.includes('/Language/runtime/i18n.js'), file + ' is missing locale scripts.');
     assert(html.includes('/Language/runtime/icon-fallback.js'), file + ' is missing the local icon fallback.');
-    assert(html.includes('Noto+Sans+KR') && html.includes('Noto+Sans+SC'), file + ' is missing multilingual fonts.');
+    assert(!html.includes('fonts.googleapis.com'), file + ' must use the local multilingual fonts.');
     assert(html.includes('name="description"'), file + ' is missing a meta description.');
     assert(html.includes('SUBPAGE-SEO:START') && html.includes('property="og:title"'), file + ' is missing generated SEO metadata.');
 
@@ -644,6 +644,14 @@ if (navigationLinkSource) {
     assert(guideLink.attributes.href === '/1_RobotModelSelect/?embed=manual', 'Manual guide embeds must stay unchanged.');
 }
 const localeStyles = read('Language/runtime/i18n.css');
+assert(localeStyles.includes('/shared/fonts/noto.css'), 'Missing shared font definitions.');
+const fontStyles = read('shared/fonts/noto.css');
+for (const family of ['Noto Sans', 'Noto Sans KR', 'Noto Sans SC']) {
+    assert(fontStyles.includes('font-family: "' + family + '"'), 'Missing web font: ' + family);
+}
+for (const [, asset] of fontStyles.matchAll(/url\("\.\/([^"]+\.woff2)"\)/g)) {
+    assert(fs.existsSync(path.join(root, 'shared/fonts', asset)), 'Missing web font file: ' + asset);
+}
 assert(localeStyles.includes('position: fixed !important') && localeStyles.includes('right: 18px !important') && localeStyles.includes('left: auto !important'), 'The language UI is not fixed to the upper-right corner.');
 assert(localeStyles.includes('top: calc(16px + env(safe-area-inset-top, 0px)) !important'), 'The language UI is not positioned inside the desktop top bar.');
 assert(localeStyles.includes('.inorobot-language-switcher[data-embedded="true"]') && localeStyles.includes('position: static !important'), 'Embedded language switchers are not detached from the global fixed position.');
@@ -700,17 +708,17 @@ simulationModels.forEach(model => {
     if (simulationModelGroup === 'Controller') return;
     articulatedRobotCount += 1;
     assert(model.type === 'articulated-stl', model.name + ' does not support articulated JOG.');
-    assert(['scara', 'six-axis'].includes(model.robotType), model.name + ' has an invalid robot type.');
+    assert(['scara', 'six-axis', 'palletizer'].includes(model.robotType), model.name + ' has an invalid robot type.');
     const isScara = model.robotType === 'scara';
     assert(Array.isArray(model.structure) && model.structure.length === (isScara ? 4 : 6), model.name + ' has invalid kinematic structure data.');
-    assert(Array.isArray(model.limits) && model.limits.length === (isScara ? 4 : 6), model.name + ' has invalid joint limits.');
-    const linkIndices = isScara ? [0, 1, 2, ...(model.j3Mesh ? [3] : []), 4] : [0, 1, 2, 3, 4, 5, 6];
+    assert(Array.isArray(model.limits) && model.limits.length === (model.robotType === 'six-axis' ? 6 : 4), model.name + ' has invalid joint limits.');
+    const linkIndices = isScara ? [0, 1, 2, ...(model.j3Mesh ? [3] : []), 4] : model.robotType === 'palletizer' ? [0, 1, 2, 3, 4, 5] : [0, 1, 2, 3, 4, 5, 6];
     linkIndices.forEach(index => {
         const linkPath = path.join(root, '2_3DSimulation', 'models', model.folder, `P${index}.stl`);
         assert(fs.existsSync(linkPath) && fs.statSync(linkPath).size > 0, model.name + ` is missing P${index}.stl.`);
     });
 });
-assert(articulatedRobotCount === 31, '3D Simulation robot catalog count is not 31.');
+assert(articulatedRobotCount === 42, '3D Simulation robot catalog count is not 42.');
 // Software rows are prerendered into index.html (checked as text nodes above); the script localizes counts.
 const softwareScript = read('5_Software/script.js');
 assert(softwareScript.includes("translateUiText('개')"), 'Software result counts are not localized.');

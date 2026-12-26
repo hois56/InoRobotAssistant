@@ -337,6 +337,160 @@ test('일반 화질에서 PNG 생성이 실패해도 배경과 선택 강조, �
     expect(errors).toEqual([]);
 });
 
+test('고품질에서 TCP가 설치면 아래로 내려가도 베이스 그림자 높이는 유지된다', async ({ page }) => {
+    const errors = await openSimulator(page);
+    await page.locator('#model-select').selectOption('robot:IR-R10-140');
+    await page.waitForFunction(() => window.studioTest.state.activeArticulatedModel?.userData.tcpFrame);
+    const samples = await page.evaluate(() => {
+        const { THREE, state, renderStudio, setJointAngle } = window.studioTest;
+        const { renderer, scene, camera, models, activeArticulatedModel: robot } = state;
+        const { joints, tcpFrame } = robot.userData;
+        const render = renderer.render;
+        let floor;
+        renderer.render = function (world, view) {
+            if (world === scene && !world.overrideMaterial) {
+                world.traverseVisible(node => {
+                    if (node.material?.isShadowMaterial) floor = node.position.z;
+                });
+            }
+            return render.apply(this, arguments);
+        };
+        try {
+            return [[0, 0], [-90, 0], [-110, 0], [0, 0], [-90, -250]].map(([angle, baseZ]) => {
+                robot.position.z = baseZ;
+                setJointAngle(joints[1], angle, false);
+                floor = undefined;
+                renderStudio(renderer, scene, camera, models, true);
+                return { tcp: tcpFrame.getWorldPosition(new THREE.Vector3()).z, floor };
+            });
+        } finally {
+            renderer.render = render;
+        }
+    });
+    expect(samples[0].tcp).toBeGreaterThan(0);
+    expect(samples[1].tcp).toBeLessThan(0);
+    expect(samples[2].tcp).toBeLessThan(samples[1].tcp);
+    expect(samples[3].tcp).toBeCloseTo(samples[0].tcp);
+    expect(samples[0].floor).toBeCloseTo(0, 0);
+    expect(samples.slice(0, 4).map(sample => sample.floor)).toEqual(Array(4).fill(samples[0].floor));
+    expect(samples[4].floor).toBeCloseTo(samples[0].floor - 250);
+    expect(errors).toEqual([]);
+});
+
+test('TCP 하강 시 가상 바닥의 팔 그림자만 서서히 사라지고 접지·설비 그림자는 유지된다', async ({ page }) => {
+    const errors = await openSimulator(page);
+    const samples = await page.evaluate(async () => {
+        const { THREE, state: { renderer }, renderStudio } = window.studioTest;
+        const { SceneRecording } = await import('/2_3DSimulation/scene-recording.mjs');
+        const scene = new THREE.Scene(), robot = new THREE.Group(), tcp = new THREE.Group();
+        robot.userData.manifest = { robotType: 'six-axis', workRadius: 1000 };
+        robot.userData.tcpFrame = tcp;
+        robot.add(tcp);
+        function box(x, z, width, height) {
+            const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, width, height),
+                new THREE.MeshStandardMaterial({ color: 0xb0b0b0 }));
+            mesh.position.set(x, 0, z);
+            return mesh;
+        }
+        const base = box(0, 65, 100, 130);
+        base.name = 'P0';
+        const arm = box(400, 130, 100, 20);
+        robot.add(base, arm, box(800, 130, 100, 20));
+        const table = box(840, 10, 260, 20);
+        scene.add(robot, table);
+        const camera = new THREE.OrthographicCamera(-150, 1050, 300, -300, 1, 2000);
+        camera.position.z = 1500;
+        const gl = renderer.getContext();
+        const recording = new SceneRecording(() => null);
+        // Move only the TCP. The same light map must give different floor opacity.
+        function sample(world, models) {
+            renderStudio(renderer, world, camera, models, false);
+            function red(x, y) {
+                const pixel = new Uint8Array(4);
+                gl.readPixels((x + 150) / 1200 * gl.drawingBufferWidth, (y + 300) / 600 * gl.drawingBufferHeight,
+                    1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+                return pixel[0];
+            }
+            return { base: red(40, 65), arm: red(450, 72), table: red(842, 62), lit: red(910, 62) };
+        }
+        const live = [50, -50, -300, 50].map((z, index) => {
+            tcp.position.set(400, 0, z);
+            recording.sample(scene, camera, index * 100, [robot, table]);
+            return sample(scene, [robot, table]);
+        });
+        recording.finish();
+        recording.play(200);
+        const replay = sample(recording.scene, [...recording.modelRoots]);
+        recording.dispose();
+        // A second base inside the first robot's reach keeps its contact shadow.
+        robot.remove(arm);
+        const second = new THREE.Group(), otherTcp = new THREE.Group();
+        second.userData.manifest = robot.userData.manifest;
+        second.userData.tcpFrame = otherTcp;
+        second.position.x = 400;
+        second.add(otherTcp, box(0, 65, 100, 130));
+        scene.add(second);
+        const pair = [50, -300].map(z => {
+            tcp.position.z = z;
+            return sample(scene, [robot, second, table]);
+        });
+        return { live, replay, pair };
+    });
+    const [high, mid, low, restored] = samples.live;
+    expect(mid.arm).toBeGreaterThan(high.arm + 2);
+    expect(low.arm).toBeGreaterThan(mid.arm + 2);
+    expect(low.table).toBeLessThan(low.lit - 5);
+    expect(low.table).toBe(high.table);
+    expect(low.base).toBe(high.base);
+    expect(restored).toEqual(high);
+    expect(samples.replay.arm).toBeCloseTo(low.arm, 0);
+    expect(samples.pair[1].arm).toBe(samples.pair[0].arm);
+    expect(errors).toEqual([]);
+});
+
+test('고품질 원거리 시점에서 로봇 그림자 밖의 가상 바닥은 배경과 일치한다', async ({ page }) => {
+    test.setTimeout(90_000);
+    const errors = await openSimulator(page, true);
+    await page.locator('#model-select').selectOption('robot:IR-R300-270');
+    await page.waitForFunction(() => window.studioTest.state.activeArticulatedModel?.userData.tcpFrame);
+    const difference = await page.evaluate(() => {
+        const { THREE, state: { renderer, activeArticulatedModel: robot }, renderStudio } = window.studioTest;
+        const scene = new THREE.Scene();
+        const parent = robot.parent;
+        const camera = new THREE.PerspectiveCamera(45, 1.5, 0.1, 1e7);
+        camera.up.set(0, 0, 1);
+        camera.position.set(-9000, -15000, 10000);
+        camera.lookAt(600, 0, 900);
+        const gl = renderer.getContext();
+        const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight;
+        function frame(models) {
+            renderStudio(renderer, scene, camera, models, false);
+            const pixels = new Uint8Array(w * h * 4);
+            gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+            return pixels;
+        }
+        const blank = frame([]);
+        scene.add(robot);
+        try {
+            const shaded = frame([robot]);
+            // Compare both sides of the receiver, including its front and back halves.
+            let maxDifference = 0;
+            for (let y = Math.round(h * 0.25); y < h * 0.7; y += 3) {
+                for (let x = Math.round(w * 0.28); x < w * 0.72; x += 3) {
+                    if (Math.abs(x / w - 0.5) < 0.13) continue;
+                    const i = (y * w + x) * 4;
+                    maxDifference = Math.max(maxDifference, Math.abs(blank[i] - shaded[i]));
+                }
+            }
+            return maxDifference;
+        } finally {
+            parent.add(robot);
+        }
+    });
+    expect(difference).toBeLessThanOrEqual(1);
+    expect(errors).toEqual([]);
+});
+
 test('고품질 바닥에서 높이 띄운 팔의 그림자는 옅어지고 가장자리가 부드러워진다', async ({ page }) => {
     const errors = await openSimulator(page);
     const profiles = await page.evaluate(() => {

@@ -340,6 +340,8 @@
     "프로젝트를 불러왔지만 일부 항목을 복원하지 못했습니다.": "Đã tải dự án nhưng không thể khôi phục một số mục.",
     "{name}을(를) 불러왔습니다.": "Đã tải {name}.",
     "시뮬레이션 프로젝트 불러오기에 실패했습니다.": "Không thể tải dự án mô phỏng.",
+    "4축 팔레타이징 로봇": "Robot xếp pallet 4 trục",
+    "대형": "Lớn",
     "로봇 모델 선택": "Chọn model robot",
     "로봇 모델을 변경하거나 추가할 수 있습니다. 아래에서 작업을 선택하세요.": "Bạn có thể thay thế hoặc thêm model robot. Hãy chọn thao tác bên dưới.",
     "현재 로봇 모델이 {count}개 있습니다. 선택한 로봇만 {name}으로 변경할지 새 로봇으로 추가할지 선택하세요.": "Hiện có {count} model robot. Hãy chọn thay thế chỉ robot đang chọn bằng {name} hoặc thêm model này thành robot mới.",
@@ -748,6 +750,10 @@
     "치수 기준 모델 배치": "Đặt mô hình theo kích thước",
     "포인트 번호": "Số điểm",
     "포인트 라벨": "Nhãn điểm",
+    "출발점에서 수직 상승할 높이": "Độ cao nâng thẳng đứng từ điểm đầu",
+    "베이스 좌표계의 중간 Z 높이": "Độ cao Z trung gian trong hệ tọa độ cơ sở",
+    "도착점까지 수직 하강할 높이": "Độ cao hạ thẳng đứng tới điểm đích",
+    "수평 이동 중 최고점 위치": "Vị trí đỉnh trên hành trình ngang",
     "전환 방식": "Chuyển động qua điểm",
     "비연속": "Dừng",
     "연속": "Liên tục",
@@ -3005,5 +3011,13 @@
     "OLP 명령": "Lệnh OLP",
     "OLP 대기": "Chờ OLP"
   },
-  "patterns": []
+  "patterns": [],
+  "로봇 종류": "Loại robot",
+  "천장형": "Treo trần",
+  "고강성": "Độ cứng cao",
+  "중공형": "Cổ tay rỗng",
+  "기타": "Khác",
+  "분류": "Phân loại",
+  "소형": "Nhỏ",
+  "중형": "Trung bình"
 }

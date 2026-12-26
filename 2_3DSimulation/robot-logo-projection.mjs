@@ -18,6 +18,7 @@ export async function applyRobotLogoProjection(mesh, projection) {
                 robotLogoBodyColor: { value: bodyColor },
                 robotLogoNegative: { value: new THREE.Vector4(...projection.negative) },
                 robotLogoPositive: { value: new THREE.Vector4(...projection.positive) },
+                robotLogoSlope: { value: projection.slope ?? 0 },
                 robotLogoMinDepth: { value: projection.minDepth }
             });
             shader.vertexShader = shader.vertexShader.replace('#include <common>', `#include <common>
@@ -31,6 +32,7 @@ uniform vec3 robotLogoColor;
 uniform vec3 robotLogoBodyColor;
 uniform vec4 robotLogoNegative;
 uniform vec4 robotLogoPositive;
+uniform float robotLogoSlope;
 uniform float robotLogoMinDepth;
 varying vec3 vRobotLogoPosition;
 varying float vRobotLogoFacing;`).replace('#include <color_fragment>', `#include <color_fragment>
@@ -39,7 +41,12 @@ if (distance(diffuse, robotLogoBodyColor) < 0.0001
     && abs(vRobotLogoPosition.y) > robotLogoMinDepth
     && vRobotLogoFacing * sign(vRobotLogoPosition.y) > 0.8) {
     vec4 logoRect = vRobotLogoPosition.y < 0.0 ? robotLogoNegative : robotLogoPositive;
-    vec2 logoUv = (vRobotLogoPosition.xz - logoRect.xy) / logoRect.zw;
+    // Rotate both axes on the inclined PL arm, preserving the lettering aspect.
+    vec2 along = vec2(1.0, robotLogoSlope);
+    vec2 across = vec2(-robotLogoSlope, 1.0);
+    vec2 local = vRobotLogoPosition.xz - logoRect.xy - 0.5 * logoRect.zw;
+    local.y -= 0.5 * robotLogoSlope * logoRect.z;
+    vec2 logoUv = vec2(0.5) + vec2(dot(local, along), dot(local, across)) / (dot(along, along) * logoRect.zw);
     if (vRobotLogoPosition.y > 0.0) logoUv.x = 1.0 - logoUv.x;
     if (all(greaterThanEqual(logoUv, vec2(0.0))) && all(lessThanEqual(logoUv, vec2(1.0)))) {
         // Transparent-pixel bounds of the supplied 3347 x 897 logo image.

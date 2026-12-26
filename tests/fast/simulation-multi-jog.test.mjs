@@ -102,6 +102,19 @@ test('한 로봇이 한계에 도달하면 관절 동시 JOG 전체를 되돌린
   assert.deepEqual(robots.map(robot => robot.userData.joints[0].angle), [0, 89, 40]);
 });
 
+test('동시 JOG에서 두 번째 로봇이 J2/J3 연동 한계에 닿으면 첫 로봇까지 복원한다', () => {
+  const { robots, state, context } = fixture();
+  state.jogSelectedRobotIds = new Set(['robot-0', 'robot-1']);
+  const [first, second] = robots.map(robot => robot.userData.joints[0]);
+  for (const joint of [first, second]) joint.definition = { name: 'J3', type: 'revolute', min: -110, max: 20 };
+  second.angle = -47.2;
+  second.coupledLimits = () => ({ min: -47.2, max: 20 });
+  assert.equal(context.applyJointJogValue(robots[0], first, -1), false);
+  assert.deepEqual([first.angle, second.angle], [0, -47.2]);
+  assert.equal(context.applyJointJogValue(robots[0], first, 1), true);
+  assert.deepEqual([first.angle, second.angle], [1, -46.2]);
+});
+
 test('두 번째 로봇의 IK 실패는 앞서 움직인 로봇의 관절과 TCP 목표까지 복원한다', () => {
   const { robots, context } = fixture();
   const before = robots.map(robot => robot.userData.baseJogTarget.position.clone());

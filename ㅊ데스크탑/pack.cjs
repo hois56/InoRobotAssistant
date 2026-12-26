@@ -39,8 +39,9 @@ function transform(f,s){
     if(!s.includes('entry.replaceWith(view);')) throw Error('Simulator mount changed');
     s=s.replace('entry.replaceWith(view);',"$&\n    window.configureDesktopController();");
   }
-  if(f==='2_3DSimulation/main.js' || f==='2_3DSimulation/virtual-controller-core.mjs'){
-    if(!s.includes('127.0.0.1:5055/ws')) throw Error('Bridge endpoint changed in '+f);
+  if(f==='2_3DSimulation/main.js' || f==='2_3DSimulation/virtual-controller-core.mjs' || f==='2_3DSimulation/conveyor-tracking-app.mjs'){
+    if(f==='2_3DSimulation/virtual-controller-core.mjs' && (!s.includes('127.0.0.1:5055/ws') || !s.includes('127.0.0.1:5055/api/health'))) throw Error('Bridge endpoint changed in '+f);
+    if(f==='2_3DSimulation/main.js' && (!s.includes('core.VIRTUAL_CONTROLLER_BRIDGE_URL') || !s.includes('127.0.0.1:8765/virtualbus/'))) throw Error('Bridge endpoint changed in '+f);
     s=s.replaceAll('127.0.0.1:5055/',"127.0.0.1:'+window.desktopBridgePort+'/")
       .replaceAll('127.0.0.1:8765/virtualbus/',"'+location.host+'/virtualbus/")
       .replace(/function launchVirtualControllerBridge\(\) \{[\s\S]*?(?=function closeVirtualControllerSocket\()/,'')

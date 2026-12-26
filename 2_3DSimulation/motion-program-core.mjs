@@ -1,8 +1,8 @@
 import { normalizeToolLoad } from './tool-data-core.mjs';
 import { planFirmwareSCurve } from './firmware-scurve.mjs?v=20261102-scurve160-1';
 import { buildS7RapidMoveLimits } from './s7-rapid-dynamics.mjs?v=20261218-setacc-1';
-import { buildRobotRapidMoveLimits, resolveRapidDynamicsModel } from './robot-rapid-dynamics.mjs?v=20261218-setacc-1';
-import { planAdaptiveJoint } from './spc25-motion.mjs?v=20261218-setacc-1';
+import { buildRobotRapidMoveLimits, resolveRapidDynamicsModel } from './robot-rapid-dynamics.mjs?v=20261226-s7-b10';
+import { planAdaptiveJoint } from './spc25-motion.mjs?v=20261226-s7-b10';
 import { normalizeWorkObjects } from './workobject-core.mjs?v=20261031-tool-wobj-1';
 import { VIEW_PRESET_COUNT } from './view-preset-core.mjs';
 import { engine } from './wasm/engine.mjs';
@@ -555,8 +555,87 @@ export function resolveDirectionalMotionType(motion, direction) {
 }
 
 export function isProgramSpeedValid(motion, speed, maxLinearSpeed = MAX_MOVL_SPEED) {
-    const limit = motion === 'MOVJ' ? 100 : Math.min(maxLinearSpeed, MAX_MOVL_SPEED);
+    const limit = motion === 'MOVJ' || motion === 'JUMP' ? 100 : Math.min(maxLinearSpeed, MAX_MOVL_SPEED);
     return Number.isFinite(speed) && speed >= 1 && speed <= limit;
+}
+
+// Inovance Instructions Guide §4.5. LH/RH are relative, MH is base-frame TCP Z.
+export const JUMP_LIMITS = Object.freeze({ lh: [0, 2000], mh: [-2000, 2000], rh: [0, 2000], pl: [20, 80] });
+
+export function normalizeJump(profile = {}) {
+    if (!profile || typeof profile !== 'object' || Array.isArray(profile)) throw new Error('Invalid Jump settings.');
+    const jump = { lh: 0, mh: 0, rh: 0, pl: 50 };
+    for (const [key, [min, max]] of Object.entries(JUMP_LIMITS)) {
+        const value = profile[key] === undefined ? jump[key] : profile[key];
+        if (!Number.isFinite(value) || value < min || value > max || (key === 'pl' && !Number.isInteger(value))) {
+            throw new Error(`Jump ${key.toUpperCase()}: ${min}–${max}`);
+        }
+        jump[key] = value;
+    }
+    return jump;
+}
+
+export function pointMotionSettings(step) {
+    const zone = normalizeProgramZone(step.zone);
+    return step.motion === 'JUMP'
+        ? { speed: Number(step.speed), zone: '0', jump: normalizeJump(step.jump) }
+        : { speed: Number(step.speed), zone };
+}
+
+export function planScaraJump(start, end, joints, startZ, profile, speed) {
+    if (!isProgramSpeedValid('JUMP', speed)) throw new Error('Jump V: 1–100%');
+    const { lh, mh, rh, pl } = normalizeJump(profile);
+    if (start.every((angle, i) => Math.abs(angle - end[i]) < 1e-7)) {
+        return { points: [start.slice()], duration: 0, sample: () => end };
+    }
+    const lift = start[2] + lh, peak = mh - (startZ - start[2]), approach = end[2] + rh;
+    const { min, max } = joints[2].definition;
+    for (const [key, z] of Object.entries({ LH: lift, MH: peak, RH: approach })) {
+        if (!Number.isFinite(z) || z < min - 1e-7 || z > max + 1e-7) {
+            throw new Error(`Jump ${key}: J3 ${z.toFixed(3)} mm (${min} … ${max})`);
+        }
+    }
+    // SCARA J3 translates the TCP vertically without changing its orientation.
+    // Approximate the two shoulders with quadratic curves in joint space.
+    const points = [start.slice()];
+    const times = [0];
+    const travel = start.map(() => 0);
+    function append(fraction, z) {
+        const angles = start.map((a, i) => i === 2 ? z : a + (end[i] - a) * fraction);
+        const cost = Math.max(...angles.map((a, i) => {
+            const distance = Math.abs(a - points.at(-1)[i]);
+            travel[i] += distance;
+            return distance / rapidMoveJointRate(joints[i]);
+        }));
+        if (cost <= 1e-12) return;
+        points.push(angles);
+        times.push(times.at(-1) + cost);
+    }
+    const split = pl / 100;
+    append(0, lift);
+    for (let i = 1; i <= 24; i++) {
+        const t = i / 24;
+        append(split * t * t, peak + (lift - peak) * (1 - t) ** 2);
+    }
+    for (let i = 1; i <= 24; i++) {
+        const t = i / 24;
+        append(1 - (1 - split) * (1 - t) ** 2, peak + (approach - peak) * t * t);
+    }
+    append(1, end[2]);
+    const total = times.at(-1);
+    const duration = total === 0 ? 0 : 1000 * Math.max(
+        total * S_CURVE_PEAK_VELOCITY * 100 / speed,
+        calculateMovjDuration(start.map(() => 0), travel, joints, speed)
+    );
+    function sample(progress) {
+        if (progress <= 0) return start;
+        if (progress >= 1 || !total) return end;
+        const time = progress * total;
+        const i = times.findIndex(value => value >= time);
+        const t = (time - times[i - 1]) / (times[i] - times[i - 1]);
+        return points[i].map((a, j) => points[i - 1][j] + (a - points[i - 1][j]) * t);
+    }
+    return { points, duration, sample };
 }
 
 export function normalizeProgramZone(value) {
@@ -575,10 +654,14 @@ export function resolveMotionSegmentCommand(steps, cursor, direction) {
         && isMotionPointMotion(sourceStep?.motion)
         ? sourceStep
         : targetStep;
-    return {
-        motion: commandStep.motion,
-        speed: commandStep.speed
-    };
+    const command = { motion: commandStep.motion, speed: commandStep.speed };
+    if (command.motion === 'JUMP') {
+        const jump = normalizeJump(commandStep.jump);
+        command.jump = commandStep === sourceStep
+            ? { lh: jump.rh, mh: jump.mh, rh: jump.lh, pl: 100 - jump.pl }
+            : jump;
+    }
+    return command;
 }
 
 
@@ -611,7 +694,7 @@ export function createEmptyMotionProgram(included = true) {
 }
 
 export function isMotionPointMotion(motion) {
-    return motion === 'MOVJ' || motion === 'MOVL';
+    return motion === 'MOVJ' || motion === 'MOVL' || motion === 'JUMP';
 }
 
 
@@ -752,8 +835,8 @@ export function cloneMotionProgram(program) {
                             ? 'WAIT'
                         : step.motion === 'HOME'
                             ? 'HOME'
-                        : step.motion === 'MOVL'
-                            ? 'MOVL'
+                        : isMotionPointMotion(step.motion)
+                            ? step.motion
                             : 'MOVJ';
             const pointMetadata = isMotionPointMotion(motion)
                 ? clonePointMetadata(step, fallbackPointIndex++)
@@ -779,8 +862,8 @@ export function cloneMotionProgram(program) {
                 ...(pointMetadata || {}),
                 ...(motion === 'DELAY'
                     ? { delaySeconds: Number(step.delaySeconds) }
-                    : motion === 'MOVJ' || motion === 'MOVL'
-                        ? { speed: Number(step.speed), zone: normalizeProgramZone(step.zone) }
+                    : isMotionPointMotion(motion)
+                        ? pointMotionSettings(step)
                     : motion === 'VIEW'
                             ? { viewSlot, ...(step.viewTransitionSeconds == null ? {} : {
                                 viewTransitionSeconds: normalizeViewTransitionSeconds(step.viewTransitionSeconds)
@@ -899,14 +982,10 @@ function normalizeStep(step, jointCount, index, fallbackPointIndex) {
                     ? 'WAIT'
                 : step?.motion === 'HOME'
                     ? 'HOME'
-                : step?.motion === 'MOVL'
-                    ? 'MOVL'
-                    : step?.motion === 'MOVJ'
-                        ? 'MOVJ'
-                        : null;
+                : isMotionPointMotion(step?.motion) ? step.motion : null;
     if (!motion) throw new Error(`Step ${index + 1} has an unsupported motion type.`);
     const delaySeconds = motion === 'DELAY' ? Number(step.delaySeconds) : null;
-    const speed = motion === 'MOVJ' || motion === 'MOVL' ? Number(step.speed) : null;
+    const speed = isMotionPointMotion(motion) ? Number(step.speed) : null;
     const viewSlot = motion === 'VIEW' ? Number(step.viewSlot) : null;
     const gripObjectRef = null;
     const waitRobotInstanceId = motion === 'WAIT'
@@ -917,7 +996,7 @@ function normalizeStep(step, jointCount, index, fallbackPointIndex) {
         if (!Number.isFinite(delaySeconds) || delaySeconds < MIN_DELAY_SECONDS || delaySeconds > MAX_DELAY_SECONDS) {
             throw new Error(`Step ${index + 1} delay is outside the supported seconds range.`);
         }
-    } else if (motion === 'MOVJ' || motion === 'MOVL') {
+    } else if (isMotionPointMotion(motion)) {
         if (!isProgramSpeedValid(motion, speed)) {
             throw new Error(`Step ${index + 1} speed is outside the ${motion} range.`);
         }
@@ -975,8 +1054,8 @@ function normalizeStep(step, jointCount, index, fallbackPointIndex) {
         ...(pointMetadata || {}),
         ...(motion === 'DELAY'
             ? { delaySeconds }
-            : motion === 'MOVJ' || motion === 'MOVL'
-                ? { speed, zone: normalizeProgramZone(step.zone) }
+            : isMotionPointMotion(motion)
+                ? pointMotionSettings(step)
                 : motion === 'VIEW'
                     ? { viewSlot, ...(step.viewTransitionSeconds == null ? {} : {
                         viewTransitionSeconds: normalizeViewTransitionSeconds(step.viewTransitionSeconds)
@@ -1009,15 +1088,12 @@ export function normalizeMotionProject(input) {
         if (!Number.isInteger(jointCount) || jointCount < 1 || jointCount > 12) {
             throw new Error(`Robot ${index + 1} has an invalid joint count.`);
         }
-        const robotType = robot.robotType === 'scara'
-            ? 'scara'
-            : robot.robotType === 'six-axis'
-                ? 'six-axis'
-                : null;
+        const robotType = ['scara', 'six-axis', 'palletizer'].includes(robot.robotType) ? robot.robotType : null;
         if (!robotType) throw new Error(`Robot ${index + 1} has an invalid robot type.`);
         let fallbackPointIndex = 0;
         const steps = (robot.steps || []).filter(step => !['GRIP_USE','GRIP_RELEASE'].includes(step?.motion)).map((step, stepIndex) => {
             const normalized = normalizeStep(step, jointCount, stepIndex, fallbackPointIndex);
+            if (normalized.motion === 'JUMP' && robotType !== 'scara') throw new Error('Jump: SCARA only.');
             if (isMotionPointMotion(normalized.motion)) fallbackPointIndex += 1;
             return normalized;
         });

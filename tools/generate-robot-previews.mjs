@@ -25,13 +25,14 @@ try {
             const scene = new THREE.Scene();
             scene.add(robot, new THREE.HemisphereLight(0xeaf3ff, 0x8994af, 1.45));
             const key = new THREE.DirectionalLight(0xfffdfa, 2.1);
-            key.position.set(3, -4, 6);
+            key.position.set(3, 4, 6);
             const rim = new THREE.DirectionalLight(0xd8eaff, 1.3);
-            rim.position.set(-2, 3, 2);
+            rim.position.set(-2, -3, 2);
             scene.add(key, rim);
             const camera = new THREE.OrthographicCamera(-1.35, 1.35, 1, -1, 1, 30000);
             camera.up.set(0, 0, 1);
-            camera.position.set(5200, -10000, 3900);
+            // Match the large six-axis cards. Only framing varies with model size.
+            camera.position.set(-5400, 10000, 2700);
             camera.lookAt(0, 0, 0);
             camera.updateMatrixWorld();
             robot.updateMatrixWorld(true);

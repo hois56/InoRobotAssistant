@@ -23,7 +23,11 @@ test('robot mounting-hole centers correspond to circular openings in each base S
           vertices.add(`${px.toFixed(2)},${py.toFixed(2)}`);
         }
       }
-      assert.ok(vertices.size >= 7, `${folder}: missing opening at ${x}, ${y}, ${z} (${vertices.size} vertices)`);
+      // Studio exports PL openings as hexagons. R30 has coarse open slots on the R35 pattern.
+      const slot = folder === 'IR-R30-185';
+      if (slot) assert.deepEqual(holes, ROBOT_MOUNTING_HOLES['IR-R35-185']);
+      const minimum = slot ? 2 : folder.startsWith('IR-PL') ? 6 : 7;
+      assert.ok(vertices.size >= minimum, `${folder}: missing opening at ${x}, ${y}, ${z} (${vertices.size} vertices)`);
     }
   }
 });

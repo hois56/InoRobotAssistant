@@ -1,3 +1,4 @@
+import { loadS7Motors } from '../../2_3DSimulation/studio-parts.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -67,6 +68,7 @@ async function fixture(folder = 'IR-R7H-90') {
   const context = vm.createContext({ THREE, performance, measureScaraToolSeat, RAPID_MOVE_DEFAULTS,
     ROBOT_LOGO_FACES: {}, ROBOT_LOGO_PROJECTIONS: {}, createRobotLogoIndex: () => null,
     WOBJ_WORLD_INDEX: 0, TCP_PROFILE_COUNT: 1, TCP_AXES_LOCAL_SIZE: 100, TCP_AXES_SCREEN_PIXELS: 80,
+    loadS7Motors,
     loadSTL: async url => ({ geometry: stlGeometry(folder, url.split('/').at(-1)) }),
     createSTLMesh: geometry => new THREE.Mesh(geometry, new THREE.MeshBasicMaterial()),
     createScaraTubeMesh: () => new THREE.Group(), updateScaraTube() {},

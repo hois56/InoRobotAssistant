@@ -33,7 +33,6 @@ html body[data-design-page] {
     color-scheme: light;
     color: var(--tool-ink);
     background: var(--tool-paper);
-    font-family: Inter, "Segoe UI", "Noto Sans KR", "Malgun Gothic", "Microsoft YaHei", sans-serif;
 }
 body[data-design-page] [data-theme-accent] {
     --page-button: var(--tool-action);

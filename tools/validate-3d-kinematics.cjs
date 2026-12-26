@@ -172,6 +172,14 @@ async function validateScaraConduitMapping(catalog) {
 }
 
 function createManifest(model) {
+    if (model.robotType === 'palletizer') {
+        const [a,b,c,d,h,z] = model.structure;
+        const tcp = [a+c+d, 0, z+b-h];
+        return {tcp, joints: [[0,0,0], [a,0,z], [a,0,z+b], tcp].map((pivot,i) => ({
+            pivot, axis: i===0 || i===3 ? [0,0,1] : [0,1,0], mesh: ['P1.stl','P2.stl','P3.stl','P5.stl'][i],
+            direction: i===0 || i===3 ? REVOLUTE_DIRECTION_POSITIVE : REVOLUTE_DIRECTION_NEGATIVE
+        }))};
+    }
     if (model.robotType === 'scara') {
         const [arm1, arm2] = model.structure;
         const secondArmDirection = model.kinematicVariant === 'ceiling-scara' ? -1 : 1;
@@ -266,7 +274,8 @@ assert(/const REVOLUTE_DIRECTION_NEGATIVE\s*=\s*-1\s*;/.test(viewerSource), 'Vie
 assert(/const REVOLUTE_DIRECTION_POSITIVE\s*=\s*1\s*;/.test(viewerSource), 'Viewer must define the positive revolute Joint direction');
 assert(/const CONTROLLER_PRISMATIC_DIRECTION\s*=\s*1\s*;/.test(viewerSource), 'Viewer prismatic Joint direction must match the controller convention');
 assert(viewerSource.includes('jointDirection: REVOLUTE_DIRECTION_POSITIVE'), 'SCARA J1, J2, and J4 must use the positive direction');
-assert((viewerSource.match(/direction: REVOLUTE_DIRECTION_POSITIVE/g) || []).length === 3, 'Six-axis J1, J4, and J6 must use the positive direction');
+const sixAxisManifest = viewerSource.slice(viewerSource.indexOf('const [shoulderOffset, upperArm, elbowOffset, forearm, wristLength, shoulderHeight] = structure;'), viewerSource.indexOf('function resetModelImportWorkerSession'));
+assert((sixAxisManifest.match(/direction: REVOLUTE_DIRECTION_POSITIVE/g) || []).length === 3, 'Six-axis J1, J4, and J6 must use the positive direction');
 assert(/const ROBOT_BODY_COLOR\s*=\s*['"]#ece9dd['"]\s*;/.test(viewerSource), 'Robot body material must use the approved ivory color');
 assert(/const AXIS_COLORS\s*=\s*Object\.freeze\(\{\s*x:\s*['"]#d32f2f['"],\s*y:\s*['"]#388e3c['"],\s*z:\s*['"]#1976d2['"]\s*\}\)/.test(viewerSource), 'Coordinate axes must use the subdued red, green, and blue palette');
 assert((viewerSource.match(/applyAxesHelperColors\(/g) || []).length >= 3, 'Every coordinate AxesHelper must use the shared RGB palette');
@@ -321,7 +330,7 @@ assert(viewerSource.includes("Math.max(0, -(geometries[0].boundingBox?.min.z || 
 assert((viewerHtml.match(/data-base-rotation-row=/g) || []).length === 3, 'BASE JOG must expose three filterable rotation rows');
 assert((viewerHtml.match(/id="tcp-(?:x|y|z|rx|ry|rz)" type="number"/g) || []).length === 6, 'TCP readouts must be directly editable');
 const robots = catalog.filter((entry) => entry.type === 'articulated-stl');
-assert(robots.length === 31, `Expected 31 articulated robots, found ${robots.length}`);
+assert(robots.length === 42, `Expected 42 articulated robots, found ${robots.length}`);
 assert(new Set(robots.map((robot) => robot.name)).size === robots.length, 'Robot names must be unique');
 assert(new Set(robots.map((robot) => robot.folder)).size === robots.length, 'Robot folders must be unique');
 
@@ -335,7 +344,7 @@ assert(Math.abs(r11WristHeight - 893.86734) <= 1e-5
     && Math.abs(r11Manifest.tcp[2] - r11WristHeight) <= 1e-9,
     'R11 J4-J6 and TCP must share the corrected CAD wrist axis');
 
-const typeCounts = { scara: 0, 'six-axis': 0 };
+const typeCounts = { scara: 0, 'six-axis': 0, palletizer: 0 };
 let jointCount = 0;
 let meshCount = 0;
 let tubeCount = 0;
@@ -345,8 +354,8 @@ let scaraPoseChecks = 0;
 for (const model of robots) {
     assert(Object.hasOwn(typeCounts, model.robotType), `${model.name}: unsupported robotType`);
     typeCounts[model.robotType] += 1;
-    const expectedJointCount = model.robotType === 'scara' ? 4 : 6;
-    assert(model.structure.length === expectedJointCount, `${model.name}: invalid structure length`);
+    const expectedJointCount = model.robotType === 'six-axis' ? 6 : 4;
+    assert(model.structure.length === (model.robotType === 'scara' ? 4 : 6), `${model.name}: invalid structure length`);
     assert(model.limits.length === expectedJointCount, `${model.name}: invalid limits length`);
     assert(model.jointSpeeds.length === expectedJointCount, `${model.name}: invalid joint speed count`);
     model.jointSpeeds.forEach((speed, index) => {
@@ -366,6 +375,8 @@ for (const model of robots) {
     const manifest = createManifest(model);
     const folder = path.join(modelsRoot, model.folder);
     const meshNames = new Set(['P0.stl', ...manifest.joints.map((joint) => joint.mesh)]);
+    if (model.robotType === 'palletizer') for (const part of ['P4','A1','A2','A3','D1','D2']) meshNames.add(part + '.stl');
+    if (model.balanceCylinder) for (const part of ['C1','C2']) meshNames.add(part + '.stl');
     for (const meshName of meshNames) {
         const meshPath = path.join(folder, meshName);
         assert(fs.existsSync(meshPath) && fs.statSync(meshPath).size > 0, `${model.name}: missing ${meshName}`);
@@ -450,8 +461,9 @@ for (const model of robots) {
 }
 
 assert(typeCounts.scara === 17, `Expected 17 SCARA models, found ${typeCounts.scara}`);
-assert(typeCounts['six-axis'] === 14, `Expected 14 six-axis models, found ${typeCounts['six-axis']}`);
-assert(jointCount === 152, `Expected 152 joints, found ${jointCount}`);
+assert(typeCounts['six-axis'] === 23, `Expected 23 six-axis models, found ${typeCounts['six-axis']}`);
+assert(typeCounts.palletizer === 2, 'Expected 2 PL models');
+assert(jointCount === 214, `Expected 214 joints, found ${jointCount}`);
 assert(tubeCount === 15, `Expected 15 SCARA CD conduit assets, found ${tubeCount}`);
 assert(robots.filter((model) => model.kinematicVariant === 'ceiling-scara').map((model) => model.folder).sort().join(',') === 'IR-TS4-35Z15,IR-TS5-55Z15', 'Ceiling SCARA variants must be TS4 and TS5');
 

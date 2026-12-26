@@ -163,7 +163,7 @@ input[type="number"]::-webkit-outer-spin-button {
 .cad-panel h3 {
   margin: 0 0 12px;
   color: var(--tool-accent);
-  font-family: 'Outfit', sans-serif;
+  font-family: var(--site-font);
   font-size: 13px;
   letter-spacing: .04em;
 }
@@ -362,7 +362,7 @@ input[type="number"]::-webkit-outer-spin-button {
   border-radius: 9px;
   background: var(--tool-inset);
   color: var(--tool-muted);
-  font: 700 10px 'Outfit', sans-serif;
+  font: 700 10px var(--site-font);
   letter-spacing: .04em;
   cursor: pointer;
 }
@@ -392,7 +392,7 @@ input[type="number"]::-webkit-outer-spin-button {
   border-radius: 9px;
   background: var(--tool-inset);
   color: var(--tool-muted);
-  font: 700 10px 'Outfit', sans-serif;
+  font: 700 10px var(--site-font);
   letter-spacing: .04em;
   cursor: pointer;
 }
@@ -615,7 +615,7 @@ input[type="number"]::-webkit-outer-spin-button {
   border-radius: 7px;
   background: var(--tool-inset);
   color: var(--tool-muted);
-  font: 700 9px/1 'Noto Sans KR', sans-serif;
+  font: 700 9px/1 var(--site-font);
   cursor: pointer;
 }
 
@@ -703,7 +703,7 @@ input[type="number"]::-webkit-outer-spin-button {
   font: 9px/1.35 ui-monospace, SFMono-Regular, Consolas, monospace;
 }
 
-.cad-axis-directions b { font-family: 'Outfit', sans-serif; }
+.cad-axis-directions b { font-family: var(--site-font); }
 .cad-axis-directions div:nth-child(1) b { color: #d32f2f; }
 .cad-axis-directions div:nth-child(2) b { color: #388e3c; }
 .cad-axis-directions div:nth-child(3) b { color: #1976d2; }
@@ -739,7 +739,7 @@ input[type="number"]::-webkit-outer-spin-button {
 
 .cad-result-value {
   color: var(--tool-ink);
-  font: 700 21px 'Outfit', sans-serif;
+  font: 700 21px var(--site-font);
 }
 
 .cad-result-values {

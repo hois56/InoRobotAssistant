@@ -62,25 +62,40 @@ partial class Setup {
         string file=Path.Combine(dir,relative);
         return relative.EndsWith(".stp",StringComparison.OrdinalIgnoreCase)||relative.EndsWith(".dxf",StringComparison.OrdinalIgnoreCase)?file+".gz":file;
     }
-    static IEnumerable<string> PreviousBetas(string root){
-        var release=Build.Version.Split('b')[0];
-        int number=Build.Version.Contains("b")?int.Parse(Build.Version.Split('b')[1]):int.MaxValue;
+    static Tuple<Version,int> ParseVersion(string name){
+        var m=Regex.Match(name,@"^(\d+\.\d+\.\d+)(?:b(\d+))?$");
+        if(!m.Success)return null;
+        Version v;
+        if(!Version.TryParse(m.Groups[1].Value,out v))return null;
+        int beta=m.Groups[2].Success?int.Parse(m.Groups[2].Value):int.MaxValue;
+        return Tuple.Create(v,beta);
+    }
+    static bool IsOlderVersion(Tuple<Version,int> a,Tuple<Version,int> b){
+        int cmp=a.Item1.CompareTo(b.Item1);
+        return cmp!=0?cmp<0:a.Item2<b.Item2;
+    }
+    static IEnumerable<string> InstalledVersions(string root){
         if(!Directory.Exists(root)||IsLink(root))return Enumerable.Empty<string>();
-        return Directory.GetDirectories(root).Where(dir=>{
-            var name=Path.GetFileName(dir);
-            int beta;
-            return Regex.IsMatch(name,"^"+Regex.Escape(release)+@"b\d+$")&&
-                int.TryParse(name.Substring(release.Length+1),out beta)&&beta<number&&!IsLink(dir)&&
-                File.Exists(Path.Combine(dir,"InoRobot.exe"))&&File.Exists(Path.Combine(dir,"ready"))&&
-                File.ReadAllText(Path.Combine(dir,"ready")).Trim()==name;
-        }).OrderByDescending(dir=>int.Parse(Path.GetFileName(dir).Substring(release.Length+1))).ToArray();
+        return Directory.GetDirectories(root).Select(dir=>new{dir,name=Path.GetFileName(dir),ver=ParseVersion(Path.GetFileName(dir))})
+            .Where(x=>x.ver!=null&&!IsLink(x.dir)&&
+                File.Exists(Path.Combine(x.dir,"InoRobot.exe"))&&File.Exists(Path.Combine(x.dir,"ready"))&&
+                File.ReadAllText(Path.Combine(x.dir,"ready")).Trim()==x.name)
+            .OrderByDescending(x=>x.ver.Item1).ThenByDescending(x=>x.ver.Item2)
+            .Select(x=>x.dir).ToArray();
+    }
+    static IEnumerable<string> PreviousBetas(string root){
+        var current=ParseVersion(Build.Version);
+        return InstalledVersions(root).Where(dir=>{
+            var ver=ParseVersion(Path.GetFileName(dir));
+            return ver.Item2!=int.MaxValue&&IsOlderVersion(ver,current);
+        }).ToArray();
     }
     static bool IsLink(string path){return (File.GetAttributes(path)&FileAttributes.ReparsePoint)!=0;}
     static string Previous(string target){
         foreach(string dir in Same(target,DefaultRoot)?new[]{target,LegacyRoot}:new[]{target}){
             string current=Path.Combine(dir,Build.Version);
             if(File.Exists(Path.Combine(current,"ready")))return current;
-            string previous=PreviousBetas(dir).FirstOrDefault();
+            string previous=InstalledVersions(dir).FirstOrDefault();
             if(previous!=null)return previous;
         }
         return Path.Combine(target,Build.Version);
@@ -416,14 +431,25 @@ partial class Setup {
                     Action<int> advance=count=>{done+=count;report(name);};
                     try{
                         string prior=DataPath(previous,relative);
+                        bool reused=false;
                         if(row[5]=="embedded") {
                             using(var input=Resource(row[3]))Transfer(input,file,row,advance,ct);
+                            reused=true;
                         }else if(File.Exists(local)){
                             using(var input=File.OpenRead(local))Transfer(input,file,row,advance,ct);
+                            reused=true;
                         }else if(File.Exists(prior)){
-                            using(var input=File.OpenRead(prior))
-                            using(var data=compressed?(Stream)new GZipStream(input,CompressionMode.Decompress):input)Transfer(data,file,row,advance,ct);
-                        }else{
+                            long before=done;
+                            try{
+                                using(var input=File.OpenRead(prior))
+                                using(var data=compressed?(Stream)new GZipStream(input,CompressionMode.Decompress):input)Transfer(data,file,row,advance,ct);
+                                reused=true;
+                            }catch(InvalidDataException){
+                                done=before;
+                                if(File.Exists(file))File.Delete(file);
+                            }
+                        }
+                        if(!reused){
                             using(var response=client.GetAsync(row[5],HttpCompletionOption.ResponseHeadersRead,ct).GetAwaiter().GetResult()){
                                 response.EnsureSuccessStatusCode();
                                 using(var input=response.Content.ReadAsStreamAsync().GetAwaiter().GetResult())

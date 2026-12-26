@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { renderCopySource } from './render-copy.mjs?v=20261215-record-2';
 import { deformScaraConduit } from './scara-conduit.mjs?v=20261215-record-2';
-import { materialShaderBeforeAO } from './contact-ambient-occlusion.mjs?v=20261216-quality-1';
+import { materialShaderBeforeAO } from './contact-ambient-occlusion.mjs?v=20261226-shadow-b5';
 
 function sameValues(a, b) {
     if (!b || a.length !== b.length) return false;
@@ -95,8 +95,8 @@ function copyNode(source) {
     copy.matrixWorldAutoUpdate = true;
     // Only retain the display hints required for replay, never the live robot.
     if (source.userData.manifest) {
-        const { robotType, structure } = source.userData.manifest;
-        copy.userData.manifest = { robotType, structure: structure?.slice() };
+        const { robotType, kinematicVariant, workRadius, structure } = source.userData.manifest;
+        copy.userData.manifest = { robotType, kinematicVariant, workRadius, structure: structure?.slice() };
     }
     if (source.userData.conduit?.anchor?.isVector3 && source.userData.fitting?.inlet) {
         const { anchor, sourceSpan } = source.userData.conduit;
@@ -398,6 +398,7 @@ export class SceneRecording {
                 node.skeletonReady = source.skeleton.bones.every(bone => this.nodes.has(bone));
             }
             if (source.target && this.nodes.has(source.target)) copy.target = this.nodes.get(source.target).copy;
+            if (source.userData.tcpFrame) copy.userData.tcpFrame = this.nodes.get(source.userData.tcpFrame)?.copy;
         }
     }
 

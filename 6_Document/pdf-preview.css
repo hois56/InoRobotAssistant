@@ -1,6 +1,8 @@
+@import url("../shared/fonts/noto.css");
+
 :root {
     color-scheme: light dark;
-    font: 15px/1.4 system-ui, sans-serif;
+    font: 15px/1.4 var(--site-font);
 }
 body { margin: 0; }
 [hidden] { display: none !important; }

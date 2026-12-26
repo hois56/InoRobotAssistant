@@ -1,3 +1,4 @@
+import { loadS7Motors } from '../../2_3DSimulation/studio-parts.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -32,6 +33,7 @@ async function fixture(robotType = 'scara', kinematicVariant = 'standard', heigh
     state: { tcpAxesVisible: true },
     TCP_PROFILE_COUNT: 1, TCP_AXES_LOCAL_SIZE: 100, TCP_AXES_SCREEN_PIXELS: 80,
     createRobotManifest: () => manifest,
+    loadS7Motors,
     loadSTL: async () => ({ geometry: geometry.clone() }),
     createSTLMesh: geometry => new THREE.Mesh(geometry, new THREE.MeshBasicMaterial()),
     normalizeWorkObjects: () => [], ensureRobotWorkObjects() {},

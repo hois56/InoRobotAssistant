@@ -23,13 +23,11 @@ async function verify(url,selected,bridgePort) {
    if(['','2_3DSimulation','6_Document','Edu_Vedio'].includes(route)) await page.screenshot({path:'tmp/'+(route||'home')+'.png'});
    if(route==='2_3DSimulation'){
      assert.equal(await page.locator('.virtual-controller-bridge-actions,.virtual-controller-bridge-download,#virtual-controller-bridge-start,#virtual-controller-bridge-stop').count(),0);
-     assert.deepEqual(await page.locator('#virtual-controller-source option').evaluateAll(options=>options.map(o=>o.value)),['bridge','trace']);
      assert.deepEqual(await page.locator('#virtual-controller-kind option').evaluateAll(options=>options.map(o=>o.value)),['virtual','real']);
-     assert.match(await page.locator('#virtual-controller-source option[value=bridge]').textContent(),/내장 브리지/);
+     assert.equal(await page.locator('button[data-panel-toggle="trace-panel"]').count(),1);
      const result=await page.evaluate(async()=>{
        const core=await import('./virtual-controller-core.mjs');
-       const bridge=core.getVirtualControllerSource('bridge');
-       const health=await (await fetch(bridge.healthUrl)).json();
+       const health=await (await fetch(core.VIRTUAL_CONTROLLER_BRIDGE_HEALTH_URL)).json();
        const pair=(address,token)=>new Promise((resolve,reject)=>{
          const socket=new WebSocket(address);
          const timer=setTimeout(()=>{socket.close();reject(Error('Pairing timed out'));},5000);
@@ -38,11 +36,10 @@ async function verify(url,selected,bridgePort) {
          socket.onerror=()=>reject(Error('Pairing failed'));
        });
        const bus=await (await fetch('/api/virtualbus-token')).json();
-       return [bridge.healthUrl,health.implementation,health.connected,health.virtualVisionVersion,
-         await pair(bridge.socketUrl,health.pairingToken),await pair('ws://'+location.host+'/virtualvision/',bus.token),
-         core.getVirtualControllerSource('trace').socketUrl];
+       return [core.VIRTUAL_CONTROLLER_BRIDGE_HEALTH_URL,health.implementation,health.connected,health.virtualVisionVersion,
+         await pair(core.VIRTUAL_CONTROLLER_BRIDGE_URL,health.pairingToken),await pair('ws://'+location.host+'/virtualvision/',bus.token)];
      });
-     assert.deepEqual(result,[healthUrl,'rust',false,1,'bridgeReady','ready','ws://127.0.0.1:5000/ws']);
+     assert.deepEqual(result,[healthUrl,'rust',false,1,'bridgeReady','ready']);
      console.log('Browser pairing verified: embedded bridge and virtual vision, no controller connected');
      assert.deepEqual(await page.evaluate(()=>[typeof JSZip,typeof saveAs]),['function','function']);
      await page.locator('#model-select').selectOption('robot:IR-R10H-120',{force:true,timeout:10000});

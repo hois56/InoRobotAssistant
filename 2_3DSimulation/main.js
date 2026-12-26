@@ -3,7 +3,8 @@ import { updateOrbitTransition, followSelectedCenter, resizeOrthographicCamera }
 import { PANEL_IDS, PANEL_STACK_IDS, panelOpen, panelAvailable, stackPanels, panelResizeEdge, fitPanel, resizePanel, dragPanel } from './wasm/panels.mjs';
 import { setupOlpLayout } from './olp-layout.mjs?v=20261220-2';
 import { uiText, uiFormat } from './ui-language.mjs';
-import { createRobotModelPicker } from './robot-model-picker.mjs';
+import { attachPalletizer, palletizerInverse, palletizerPoseAllowed } from './palletizer.mjs?v=20261226-s7-b7';
+import { createRobotModelPicker } from './robot-model-picker.mjs?v=20261226-s7-b14';
 import { StandardInputClient } from './standard-input-client.mjs?v=20261114-inputs65-1';
 import { applyCadLightweightGltfUnits } from './gltf-import-units.mjs?v=20261103-1';
 import {
@@ -21,35 +22,35 @@ import { curveSegmentKeys, orderConnectedCurves, planarFaceTriangleRanges } from
 import {OlpSocketService} from './olp-socket-service.mjs?v=20261107-vision-1';
 import {evaluateOlpHomeStatus} from './olp-home-status.mjs?v=20261102-generator-2';
 import {OlpTorqueFeedback,sampleOlpJointMotion,finishOlpJointMotion,getOlpJointMotionSample} from './olp-torque-feedback.mjs?v=20261218-setacc-1';
-import {RAPID_MODEL_DATA} from './rapid-model-data.mjs?v=20261214-int-1';
-import { resolveRapidDynamicsModel } from './robot-rapid-dynamics.mjs?v=20261218-setacc-1';
+import {RAPID_MODEL_DATA} from './rapid-model-data.mjs?v=20261226-s7-b10';
+import { resolveRapidDynamicsModel } from './robot-rapid-dynamics.mjs?v=20261226-s7-b10';
 import { motionPolicy, projectMotionSource, planAdaptiveJoint, planPlaybackJoint, planPlaybackLinear,
-    planSpc25Transition, withJointDirection, spc25StrokeTiming } from './spc25-motion.mjs?v=20261218-setacc-1';
+    planSpc25Transition, withJointDirection, spc25StrokeTiming } from './spc25-motion.mjs?v=20261226-s7-b10';
 import { createPositionPointsUi, nextPositionPointMetadata } from './position-points-ui.mjs?v=20261123-live-settings';
 import { normalizeToolLoad, buildToolParamFile, buildWobjParamFile, combineToolLoads } from './tool-data-core.mjs?v=20261102-dat-export-1';
 import { VIEW_PRESET_COUNT } from './view-preset-core.mjs';
-import { createViewRecording } from './view-recording.mjs?v=20261223b1';
-import { disposeContactAO, holdStandardBatches } from './contact-ambient-occlusion.mjs?v=20261216-quality-1';
-import { createBackdrop, renderStandard, renderStudio, suspendStudio, disposeStudio, prepareStepSurfaces } from './studio-rendering.mjs?v=20261220-ports-1';
+import { createViewRecording } from './view-recording.mjs?v=20261226-shadow-b5';
+import { disposeContactAO, holdStandardBatches } from './contact-ambient-occlusion.mjs?v=20261226-shadow-b5';
+import { createBackdrop, renderStandard, renderStudio, suspendStudio, disposeStudio, prepareStepSurfaces } from './studio-rendering.mjs?v=20261226-s7-b12&shadow=20261226-b5&navigation=20261226-b1';
 import { shareStepGeometry, stepOutlinePositions } from './step-geometry.mjs?v=20261216-large-2';
 import { findOpenStep, openStepKey, rememberOpenStep } from './step-live-import.mjs?v=20261216-step-fast-1';
-import { raycastStepMesh } from './step-picking.mjs?v=1';
-import { registerStudioPart, loadStudioParts, loadR16Motor } from './studio-parts.mjs?v=20261214-motors-1';
-import { loadRobotWorkspace } from './robot-workspace.mjs?v=20261215-2';
+import { nearestSurfaceDistance, raycastStepMesh } from './step-picking.mjs?v=20261226-b1';
+import { registerStudioPart, loadStudioParts, loadR16Motor, loadS7Motors } from './studio-parts.mjs?v=20261226-s7-b12';
+import { loadRobotWorkspace } from './robot-workspace.mjs?v=20261226-s7-b2';
 import { usesSoftwareRasterizer, renderPacedSoftwareFrame, RenderFrameLimit } from './software-renderer.mjs?v=frame-limit-1';
-import { ROBOT_MOUNTING_HOLES } from './robot-mounting-holes.mjs?v=20261029-2';
-import { collectTeachingPoints, normalizeTeachingPointSettings } from './teaching-point-core.mjs?v=20261214-point-labels-1';
+import { ROBOT_MOUNTING_HOLES } from './robot-mounting-holes.mjs?v=20261226-s7-b2';
+import { collectTeachingPoints, normalizeTeachingPointSettings } from './teaching-point-core.mjs?v=20261226-jump-b15';
 import { TeachingPointScene, teachingJointMatrix } from './teaching-point-scene.mjs?v=20261214-point-labels-1';
 import { buildCleanOutlinePositions, buildRobotOutlinePositions } from './outline-geometry-core.mjs?v=20261213-detail-1';
 import { computeSmoothTriangleNormals } from './smooth-triangle-normals-core.mjs';
 import { SCARA_CONDUIT_FITTINGS, deformScaraConduit, splitScaraGlandGeometry } from './scara-conduit.mjs?v=20261215-record-2';
-import { applyMotorFinish, applyScaraHardwareFinish, attachR16Motors } from './robot-hardware.mjs?v=20261214-motors-1';
+import { applyMotorFinish, applyScaraHardwareFinish, attachR16Motors, attachS7Motor } from './robot-hardware.mjs?v=20261226-s7-b12';
 import { polishScaraSpindle } from './scara-spindle-material.mjs?v=20261123-3';
 import { armQuadrant, scaraArmParameters, sixAxisArmParameters } from './arm-parameter-core.mjs';
 import { inverseJointStep, outsideSixAxisReach, scaraInverse } from './inverse-kinematics.mjs?v=20261216-reach-1';
-import { ROBOT_LOGO_COLOR, ROBOT_LOGO_FACES, ROBOT_LOGO_PROJECTIONS, createRobotLogoIndex } from './robot-logo-material-core.mjs?v=20261031-r35-r50-1';
-import { ROBOT_JOINT_ACCENT_COLOR, applyRobotJointAccent } from './robot-joint-accent.mjs?v=20261213-spline-1';
-import { applyRobotLogoProjection } from './robot-logo-projection.mjs';
+import { ROBOT_LOGO_COLOR, ROBOT_LOGO_FACES, ROBOT_LOGO_PROJECTIONS, createRobotLogoIndex } from './robot-logo-material-core.mjs?v=20261226-s7-b8';
+import { ROBOT_JOINT_ACCENT_COLOR, applyRobotJointAccent } from './robot-joint-accent.mjs?v=20261226-s7-b12';
+import { applyRobotLogoProjection } from './robot-logo-projection.mjs?v=20261226-s7-b3';
 import { buildCadAssemblyTree } from './cad-assembly-tree.mjs';
 import { writeWorkspaceArchive } from './workspace-archive.mjs?v=20261215-stream-1';
 import { TEST_MODEL_CATALOG, getTestModelSelection, getTestModelSelectionForRobot, getEducationalModelSelection, getImportedModelColor } from './test-model-catalog.mjs?v=20261118-language-1';
@@ -102,6 +103,7 @@ import {
     slerpQuaternion,
     isProgramSpeedValid,
     normalizeProgramZone,
+    JUMP_LIMITS, normalizeJump, pointMotionSettings, planScaraJump,
     normalizeProgramSpeedOverride,
     advanceMotionSpeedClock,
     calculateMovjDuration,
@@ -121,7 +123,7 @@ import {
     normalizeMotionProject,
     normalizeRegisteredPositions,
     copyMotionPointTarget
-} from './motion-program-core.mjs?v=20261218-setacc-1';
+} from './motion-program-core.mjs?v=20261226-jump-b15';
 import {
     INTERFERENCE_ZONE_COUNT,
     INTERFERENCE_SIGNAL_COUNT,
@@ -442,16 +444,31 @@ function handleNumericInputChange(event) {
     if (isNumericInputTarget(event.target)) sanitizeNumericInputValue(event.target);
 }
 
+function getNumericInputCaretOffsetFromPoint(input, clientX, clientY) {
+    const doc = input.ownerDocument || document;
+    if (typeof doc.caretPositionFromPoint === 'function') {
+        const position = doc.caretPositionFromPoint(clientX, clientY);
+        if (position?.offsetNode === input && Number.isInteger(position.offset)) {
+            return Math.max(0, Math.min(input.value.length, position.offset));
+        }
+    }
+    return null;
+}
+
 function handleNumericInputPointerDown(event) {
     const input = event.target;
     if (!isNumericInputTarget(input) || event.button !== 0 || input.disabled || input.readOnly
         || input.hasAttribute('data-test-quantity')) return;
+    const wasNumberType = input.type === 'number';
     const needsFocus = (input.ownerDocument || document).activeElement !== input;
     prepareNumericInputForEditing(input);
-    if (needsFocus) {
-        event.preventDefault();
-        input.focus({ preventScroll: true });
-        setNumericInputSelection(input, 0);
+    if (needsFocus && wasNumberType) {
+        const caretOffset = getNumericInputCaretOffsetFromPoint(input, event.clientX, event.clientY);
+        if (caretOffset !== null) {
+            event.preventDefault();
+            input.focus({ preventScroll: true });
+            setNumericInputSelection(input, caretOffset);
+        }
     }
 }
 
@@ -478,7 +495,7 @@ function setupNumericInputGuards() {
 }
 
 function getDefaultMotionSpeed(robot, motion) {
-    if (motion === 'MOVJ') return DEFAULT_MOVJ_SPEED;
+    if (motion === 'MOVJ' || motion === 'JUMP') return DEFAULT_MOVJ_SPEED;
     const maximum = Number(robot?.userData?.manifest?.cartesianMotion?.maxSpeed);
     return Math.min(
         DEFAULT_MOVL_SPEED,
@@ -502,7 +519,7 @@ const SIMULATION_WORKSPACE_FILE_SCHEMA_VERSION = 1;
 const MOTION_PROGRAM_FILE_FORMAT = 'inorobot-motion-program';
 const MOTION_PROGRAM_FILE_SCHEMA_VERSION = 1;
 const MOTION_PROGRAM_FILE_MOTIONS = new Set([
-    'MOVJ', 'MOVL', 'DELAY', 'TIME_START', 'TIME_OUT', 'VIEW',
+    'MOVJ', 'MOVL', 'JUMP', 'DELAY', 'TIME_START', 'TIME_OUT', 'VIEW',
       'WAIT', 'HOME', 'IO_OUT', 'IO_WAIT'
 ]);
 let simulationWorkspaceFileBusy = false;
@@ -4943,17 +4960,25 @@ function isValidViewPreset(value) {
         && value.camera.up.every(Number.isFinite));
 }
 
+function copyPresetCamera(camera) {
+    return {
+        position: [...camera.position],
+        target: [...camera.target],
+        up: [...camera.up],
+        zoom: Number.isFinite(Number(camera.zoom)) ? Number(camera.zoom) : 1,
+        orbitTargetOffset: Number.isFinite(camera.orbitTargetOffset) && camera.orbitTargetOffset > 0
+            ? camera.orbitTargetOffset : undefined,
+        navigationDistance: Number.isFinite(camera.navigationDistance) && camera.navigationDistance > 0
+            ? camera.navigationDistance : undefined
+    };
+}
+
 function serializeViewConfiguration() {
     return {
         viewPresets: state.viewPresets.map((preset) => preset && {
             name: preset.name,
             transitionSeconds: normalizeViewTransitionSeconds(preset.transitionSeconds ?? state.viewTransitionSeconds),
-            camera: {
-                position: [...preset.camera.position],
-                target: [...preset.camera.target],
-                up: [...preset.camera.up],
-                zoom: Number.isFinite(preset.camera.zoom) ? preset.camera.zoom : 1
-            }
+            camera: copyPresetCamera(preset.camera)
         })
     };
 }
@@ -4980,12 +5005,7 @@ function loadViewConfiguration() {
                 state.viewPresets[slot] = {
                     name: String(preset.name || getDefaultViewPresetName(slot)).slice(0, 24),
                     transitionSeconds: normalizeViewTransitionSeconds(preset.transitionSeconds ?? state.viewTransitionSeconds),
-                    camera: {
-                        position: preset.camera.position.map(Number),
-                        target: preset.camera.target.map(Number),
-                        up: preset.camera.up.map(Number),
-                        zoom: Number.isFinite(Number(preset.camera.zoom)) ? Number(preset.camera.zoom) : 1
-                    }
+                    camera: copyPresetCamera(preset.camera)
                 };
             });
         }
@@ -5019,7 +5039,10 @@ function captureViewPreset(slot, name = '', transitionSeconds = getViewPreset(sl
             position: view.camera.position.toArray(),
             target: view.target.toArray(),
             up: view.up.toArray(),
-            zoom: Number.isFinite(view.zoom) ? view.zoom : 1
+            zoom: Number.isFinite(view.zoom) ? view.zoom : 1,
+            orbitTargetOffset: state.sketch.active
+                ? state.sketch.previousCamera?.orbitTargetOffset : mainOrbitTargetOffsets.get(state.controls),
+            navigationDistance: currentNavigationDistance()
         }
     };
 }
@@ -5551,7 +5574,9 @@ function updateMainViewTransition(timestamp = performance.now()) {
     controls.update();
     // A drag or wheel event can interrupt at any frame, before the controls'
     // start event cancels the transition. Use the distance already on screen.
-    resetMainOrbitControlDistances(controls, { preserveTarget: true });
+    resetMainOrbitControlDistances(controls, { preserveTarget: true,
+        orbitTargetOffset: transition.completed ? transition.orbitTargetOffset : undefined,
+        navigationDistance: transition.completed ? transition.navigationDistance : undefined });
     if (state.snapMoveMode) captureSimulationSnapMarkerReferenceDistance();
 }
 
@@ -5572,6 +5597,7 @@ function applyViewPreset(slot, {
     setCameraUpFromPreset(destination, preset.camera.up);
     const target = new THREE.Vector3().fromArray(preset.camera.target);
     destination.lookAt(target);
+    const toDistance = destination.position.distanceTo(target);
     const duration = normalizeViewTransitionSeconds(durationSeconds ?? preset.transitionSeconds ?? state.viewTransitionSeconds) * 1000;
     const transition = {
         camera: state.camera, controls: state.controls, session,
@@ -5579,7 +5605,9 @@ function applyViewPreset(slot, {
         fromTarget: state.controls.target.clone(), toTarget: target,
         fromQuaternion: state.camera.quaternion.clone(), toQuaternion: destination.quaternion.clone(),
         fromDistance: state.camera.position.distanceTo(state.controls.target),
-        toDistance: destination.position.distanceTo(target),
+        toDistance,
+        orbitTargetOffset: preset.camera.orbitTargetOffset,
+        navigationDistance: restoredNavigationDistance(preset.camera, toDistance),
         fromUp: state.camera.up.clone().normalize(), toUp: destination.up.clone(),
         upRotation: new THREE.Quaternion().setFromUnitVectors(state.camera.up.clone().normalize(), destination.up),
         fromZoom: state.camera.zoom,
@@ -12909,6 +12937,8 @@ function enterSketchMode({ editModel = null, editMode = 'sketch' } = {}) {
     if (state.primitiveShapeOverlay.dimensionMode) setPrimitiveShapeDimensionMode(false);
     sketch.previousCamera = {
         position: state.camera.position.clone(),
+        orbitTargetOffset: mainOrbitTargetOffsets.get(state.controls),
+        navigationDistance: currentNavigationDistance(),
         quaternion: state.camera.quaternion.clone(),
         up: state.camera.up.clone(),
         target: state.controls.target.clone(),
@@ -14503,13 +14533,18 @@ function preventMiddleButtonAutoscroll(event) {
 }
 
 const mainMiddleDragZoomStates = new WeakMap();
-const mainPanReferenceDistances = new WeakMap();
+// A wheel or pan may leave the eye almost on the orbit target. That radius
+// determines the pose, not the world distance of the next mouse gesture.
+const mainNavigationDistances = new WeakMap();
 const mainPanDragStates = new WeakMap();
 const mainDragSpeedStates = new WeakMap();
 const mainRotationStarts = new WeakMap();
 // No entry means the default world-origin orbit. After a pan or zoom, check
 // the depth once and keep the resulting pivot across successive drags.
 const mainOrbitFocus = new WeakMap();
+// Signed distance lost when the eye crosses its pivot. A screen-space pan
+// translates both points equally, so only the axial correction is needed.
+const mainOrbitTargetOffsets = new WeakMap();
 
 function trackMainOrbitControlPointer(event) {
     if (event?.pointerId !== undefined) state.orbitControlPointerIds.add(event.pointerId);
@@ -14530,7 +14565,7 @@ function trackMainOrbitControlPointer(event) {
             && state.camera?.isPerspectiveCamera && controls.enabled && controls.enablePan
             && !mainPanDragStates.has(controls)) {
             const distance = controls.getDistance();
-            const reference = mainPanReferenceDistances.get(controls);
+            const reference = lockNavigationDistance(controls);
             if (distance > 0 && reference > 0) {
                 mainPanDragStates.set(controls, { pointerId: event.pointerId, panSpeed: controls.panSpeed });
                 // Cancel OrbitControls' radius factor so each drag moves the
@@ -14555,6 +14590,7 @@ function trackMainOrbitControlPointer(event) {
     }
     if (event.button === 1 && event.pointerType === 'mouse' && !state.sketch.active
         && controls?.enabled && controls.enableZoom && !mainMiddleDragZoomStates.has(controls)) {
+        lockNavigationDistance(controls);
         mainMiddleDragZoomStates.set(controls, { pointerId: event.pointerId, zoomSpeed: controls.zoomSpeed });
         controls.zoomSpeed *= 0.2;
     }
@@ -14567,6 +14603,8 @@ function updateMainOrbitDrag(event) {
     const start = mainRotationStarts.get(controls);
     if (start && event.type === 'pointermove' && (event.clientX !== start.clientX || event.clientY !== start.clientY)) {
         mainRotationStarts.delete(controls);
+        // A real rotation establishes a new viewing axis. A click does not.
+        mainOrbitTargetOffsets.delete(controls);
         // Resolve depth only once, before OrbitControls applies the first rotation.
         // A plain selection click must not change the view or run a mesh query.
         if (state.viewNavigationActive && controls.enabled && controls.enableRotate
@@ -14688,6 +14726,10 @@ function restoreMain3DViewAfterSketch(previousCamera, previousControls, restoreC
     recreateMainOrbitControls(restoredControls);
     state.controls.target.copy(target);
     state.controls.update();
+    if (restoreCamera) resetMainOrbitControlDistances(state.controls, {
+        orbitTargetOffset: previousCamera?.orbitTargetOffset,
+        navigationDistance: previousCamera?.navigationDistance
+    });
 }
 
 function findSceneModelAncestor(object) {
@@ -17492,6 +17534,32 @@ function isSimulationSnapInteractionActive() {
     return isSimulationSnapPicking() && !state.viewNavigationActive && !state.transformControls?.dragging;
 }
 
+let navigationPreviewTimer = null;
+
+function needsNavigationPreview() {
+    if (navigationPreviewTimer !== null || state.largeModelPerformanceMode || usesSoftwareRasterizer(state.renderer)) return true;
+    let triangles = 0;
+    for (const model of state.models) {
+        if (model.visible) triangles += model.userData.renderTriangleCount || 0;
+        if (triangles >= LARGE_MODEL_PERFORMANCE_MIN_TRIANGLES) return true;
+    }
+    return false;
+}
+
+function onMainCameraChange() {
+    // Wheel start and end both fire before the next paint. Keep the preview
+    // alive across consecutive events and always schedule a final studio draw.
+    if (state.viewNavigationActive && state.highQuality && !state.sketch.active && state.models.length
+        && needsNavigationPreview()) {
+        clearTimeout(navigationPreviewTimer);
+        navigationPreviewTimer = setTimeout(() => {
+            navigationPreviewTimer = null;
+            requestRender();
+        }, 200);
+    }
+    requestRender();
+}
+
 function beginSimulationViewNavigation(event) {
     cancelMainViewTransition();
     if (state.viewNavigationActive) return;
@@ -17502,7 +17570,10 @@ function beginSimulationViewNavigation(event) {
         state.controls.target.set(0, 0, 0);
         state.controls.update();
     }
-    if (!equipmentVacuumPick && !curveTrajectoryApp.isPicking() && !event?.surfaceWheelZoom) updateSelectedViewPivot(true);
+    // A second pan must continue where the first ended. Only an orbit
+    // should recenter the view on the selected part.
+    if (!equipmentVacuumPick && !curveTrajectoryApp.isPicking() && !event?.surfaceWheelZoom
+        && !mainPanDragStates.has(state.controls)) updateSelectedViewPivot(true);
     state.viewNavigationActive = true;
     // Camera movement can generate a pointermove for every orbit/pan step.
     // Cancel any pending snap work before those events reach the snap picker.
@@ -19718,7 +19789,7 @@ function captureMainOrbitControlState(controls) {
         screenSpacePanning: controls.screenSpacePanning,
         rotateSpeed: drag?.rotateSpeed ?? controls.rotateSpeed,
         panSpeed: mainPanDragStates.get(controls)?.panSpeed ?? drag?.panSpeed ?? controls.panSpeed,
-        zoomSpeed: controls.zoomSpeed,
+        zoomSpeed: mainMiddleDragZoomStates.get(controls)?.zoomSpeed ?? controls.zoomSpeed,
         keyPanSpeed: controls.keyPanSpeed,
         minDistance: controls.minDistance,
         maxDistance: controls.maxDistance,
@@ -19802,17 +19873,23 @@ function getSelectedViewPivotReference() {
     if (object === link && robot.flangeFrame && link.userData.robotJointIndex === robot.joints.length - 1) {
         return { object, center: robot.flangeFrame.getWorldPosition(new THREE.Vector3()) };
     }
+    const bounds = getViewObjectBounds(object);
+    const center = bounds.isEmpty() ? object.getWorldPosition(new THREE.Vector3()) : bounds.getCenter(new THREE.Vector3());
+    return { object, center };
+}
+
+function getViewObjectBounds(object) {
     object.updateWorldMatrix(true, true);
     const bounds = new THREE.Box3();
+    const worldBox = new THREE.Box3();
     object.traverse(child => {
         // Camera-scaled axes and selection outlines must not move the pivot.
         if (!(child.isMesh || child.userData?.sketchFeatureLine || child.userData?.cad2dSnapLine)
             || child.userData?.simulationSnapFaceOverlay || !child.geometry?.getAttribute('position')) return;
         if (!child.geometry.boundingBox) child.geometry.computeBoundingBox();
-        if (child.geometry.boundingBox) bounds.union(child.geometry.boundingBox.clone().applyMatrix4(child.matrixWorld));
+        if (child.geometry.boundingBox) bounds.union(worldBox.copy(child.geometry.boundingBox).applyMatrix4(child.matrixWorld));
     });
-    const center = bounds.isEmpty() ? object.getWorldPosition(new THREE.Vector3()) : bounds.getCenter(new THREE.Vector3());
-    return { object, center };
+    return bounds;
 }
 
 function updateOrbitSelectedViewPivot(pivot, camera, controls, reference, force = false, { preserveView = false } = {}) {
@@ -19840,6 +19917,7 @@ function updateSelectedViewPivot(force = false, { preserveView = false } = {}) {
     // Space can enable selection focus immediately after zooming past the
     // previous target. Restore the depth before translating to the selection.
     if (reference && !preserveView && (force || pivot.object !== reference.object)) {
+        mainOrbitTargetOffsets.delete(state.controls);
         stabilizeMainOrbitDepth({ center: reference.center });
     }
     updateOrbitSelectedViewPivot(pivot, state.camera, state.controls, reference, force, { preserveView });
@@ -19868,10 +19946,9 @@ function recreateMainOrbitControls(previousState = undefined) {
     const controls = new OrbitControls(state.camera, state.renderer.domElement);
     configureMainOrbitControlDefaults(controls);
     state.controls = controls;
-    state.controls.addEventListener('change', requestRender);
+    state.controls.addEventListener('change', onMainCameraChange);
     state.controls.addEventListener('start', beginSimulationViewNavigation);
     state.controls.addEventListener('end', endSimulationViewNavigation);
-    state.controls.addEventListener('end', scheduleMotionProjectSave);
     if (restoredState) {
         applyMainOrbitControlState(controls, restoredState);
     }
@@ -19880,13 +19957,55 @@ function recreateMainOrbitControls(previousState = undefined) {
 }
 
 const WHEEL_ZOOM_SPEED = 1.5;
-const mainWheelZoomSteps = new WeakMap();
 const forwardedWheelEvents = new WeakSet();
 
-function resetMainOrbitControlDistances(controls, { preserveTarget = false } = {}) {
-    mainPanReferenceDistances.set(controls, controls.getDistance());
-    mainWheelZoomSteps.delete(controls);
-    if (preserveTarget || mainOrbitFocus.has(controls)) mainOrbitFocus.set(controls, 'fixed');
+function currentNavigationDistance() {
+    if (state.sketch.active) return state.sketch.previousCamera?.navigationDistance;
+    return mainNavigationDistances.get(state.controls) ?? state.controls.getDistance();
+}
+
+function lockNavigationDistance(controls) {
+    if (!mainNavigationDistances.has(controls)) mainNavigationDistances.set(controls, controls.getDistance());
+    return mainNavigationDistances.get(controls);
+}
+
+function resetMainOrbitControlDistances(controls, { preserveTarget = false, navigationDistance, orbitTargetOffset } = {}) {
+    if (Number.isFinite(navigationDistance) && navigationDistance > 0) mainNavigationDistances.set(controls, navigationDistance);
+    else mainNavigationDistances.delete(controls);
+    if (Number.isFinite(orbitTargetOffset) && orbitTargetOffset > 0 && orbitTargetOffset <= state.camera.far) {
+        mainOrbitTargetOffsets.set(controls, orbitTargetOffset);
+        mainOrbitFocus.set(controls, 'pending');
+    } else {
+        mainOrbitTargetOffsets.delete(controls);
+        if (preserveTarget || mainOrbitFocus.has(controls)) mainOrbitFocus.set(controls, 'fixed');
+    }
+}
+
+function distanceForModelSize(distance, size) {
+    // An old close-up can leave a radius of just a few millimetres in a
+    // metre-scale scene. Leave ordinary views and small parts alone.
+    return Number.isFinite(size) && size > distance * 4 ? size : distance;
+}
+
+function restoredNavigationDistance(camera, radius) {
+    const saved = camera?.navigationDistance;
+    if (Number.isFinite(saved) && saved > 0 && saved <= state.camera.far) return saved;
+    // Older workspaces only stored the pose. Use individual model sizes so
+    // widely spaced objects cannot inflate the speed. Never refit the view.
+    let size = 0;
+    for (const model of state.models) {
+        if (!isModelTreeVisible(model)) continue;
+        size = Math.max(size, getViewObjectBounds(model).getSize(new THREE.Vector3()).length());
+    }
+    return distanceForModelSize(radius, size);
+}
+
+function adjustNavigationForAddedModel(model, bounds) {
+    if (state.workspaceRecovery.restoring || state.sketch.active || !state.controls) return;
+    const distance = currentNavigationDistance();
+    const size = (bounds || getViewObjectBounds(model)).getSize(new THREE.Vector3()).length();
+    const adjusted = distanceForModelSize(distance, size);
+    if (adjusted !== distance) mainNavigationDistances.set(state.controls, adjusted);
 }
 
 function getMainWheelSpeedMultiplier(event) {
@@ -19920,15 +20039,21 @@ function applyMainForwardWheelZoom(event, camera, controls, step) {
     event.stopImmediatePropagation();
     mainOrbitFocus.set(controls, 'pending');
     controls.dispatchEvent({ type: 'start', surfaceWheelZoom: true });
-    const offset = controls.target.clone().sub(camera.position).normalize()
-        .multiplyScalar(event.deltaY < 0 ? step : -step);
-    const distance = controls.getDistance();
-    camera.position.add(offset);
+    const forward = controls.target.clone().sub(camera.position).normalize();
+    const travel = event.deltaY < 0 ? step : -step;
+    const offset = mainOrbitTargetOffsets.get(controls) ?? 0;
+    const depth = controls.getDistance() - offset - travel;
+    camera.position.addScaledVector(forward, travel);
     const minimumDistance = Math.max(controls.minDistance, camera.near * 2);
-    if (event.deltaY < 0 && distance - step < minimumDistance) {
-        // Keep looking forward when the camera passes its old orbit target.
-        const forward = camera.getWorldDirection(new THREE.Vector3());
-        controls.target.copy(camera.position).addScaledVector(forward, Math.max(step, minimumDistance));
+    if (depth < minimumDistance) {
+        // OrbitControls needs a point in front of the eye even while the
+        // original pivot is behind it. Remember how far we pushed it forward.
+        const temporaryDepth = Math.max(step, minimumDistance);
+        controls.target.copy(camera.position).addScaledVector(forward, temporaryDepth);
+        mainOrbitTargetOffsets.set(controls, temporaryDepth - depth);
+    } else if (offset) {
+        controls.target.addScaledVector(forward, -offset);
+        mainOrbitTargetOffsets.delete(controls);
     }
     controls.update();
     requestRender();
@@ -19946,12 +20071,12 @@ function getMainOrbitSurfaceDepth(start, forward, radius) {
     const { camera, sceneSelectionRaycaster: raycaster } = state;
     const meshes = getMainViewSurfaceMeshes();
     raycaster.set(camera.position, forward);
-    let depth = raycaster.intersectObjects(meshes, false)[0]?.distance;
+    let depth = nearestSurfaceDistance(raycaster, meshes);
     // A gap between robot links may reveal a distant wall. Prefer the pressed
     // part in that case, but keep the pivot on the original viewing axis.
     if ((!depth || depth > 2 * radius) && setSceneSelectionRay(start)) {
-        const hit = raycaster.intersectObjects(meshes, false)[0];
-        const pressedDepth = hit && hit.distance * raycaster.ray.direction.dot(forward);
+        const hit = nearestSurfaceDistance(raycaster, meshes);
+        const pressedDepth = hit && hit * raycaster.ray.direction.dot(forward);
         if (pressedDepth > 0 && (!depth || depth > 2 * pressedDepth)) depth = pressedDepth;
     }
     return depth;
@@ -19960,8 +20085,14 @@ function getMainOrbitSurfaceDepth(start, forward, radius) {
 function stabilizeMainOrbitDepth({ start, center }) {
     const { camera, controls } = state;
     if (mainOrbitFocus.get(controls) !== 'pending' || !camera.isPerspectiveCamera || !state.models.length) return;
-    const forward = camera.getWorldDirection(new THREE.Vector3());
     const radius = controls.getDistance();
+    // Depth recovery is for close-ups only. At a normal viewing distance
+    // a wall visible through a gap must not take over the current pivot.
+    if (radius * 2 >= currentNavigationDistance()) {
+        mainOrbitFocus.set(controls, 'fixed');
+        return;
+    }
+    const forward = camera.getWorldDirection(new THREE.Vector3());
     const depth = center ? center.clone().sub(camera.position).dot(forward)
         : getMainOrbitSurfaceDepth(start, forward, radius);
     if (!(depth > 0)) return;
@@ -19982,25 +20113,23 @@ function handleMainSurfaceWheelZoom(event) {
         applyNativeWheelZoom(event, controls);
         return;
     }
-    if (!mainWheelZoomSteps.has(controls)) {
-        mainWheelZoomSteps.set(controls, Math.max(controls.getDistance() * 0.05, camera.near * 2));
-    }
-    const step = mainWheelZoomSteps.get(controls) * controls.zoomSpeed * 0.8 * WHEEL_ZOOM_SPEED * getMainWheelSpeedMultiplier(event);
+    const baseStep = Math.max(lockNavigationDistance(controls) * 0.05, camera.near * 2);
+    const step = baseStep * controls.zoomSpeed * 0.8 * WHEEL_ZOOM_SPEED * getMainWheelSpeedMultiplier(event);
     if (!state.selectedViewPivot.enabled) {
         applyMainForwardWheelZoom(event, camera, controls, step);
         return;
     }
     if (!setSceneSelectionRay(event)) return;
     const raycaster = state.sceneSelectionRaycaster;
-    const hit = raycaster.intersectObjects(getMainViewSurfaceMeshes(), false)[0];
-    if (!hit) {
+    const distance = nearestSurfaceDistance(raycaster, getMainViewSurfaceMeshes());
+    if (distance === undefined) {
         applyMainForwardWheelZoom(event, camera, controls, step);
         return;
     }
     const forward = camera.getWorldDirection(new THREE.Vector3());
     const cosine = raycaster.ray.direction.dot(forward);
     if (cosine <= 0) return;
-    const depth = hit.distance * cosine;
+    const depth = distance * cosine;
     // Use the pointed surface depth instead of the old orbit radius. Translating
     // along the pointer ray keeps that surface point fixed on screen, while a
     // target on the view axis preserves the camera's orientation.
@@ -20010,12 +20139,14 @@ function handleMainSurfaceWheelZoom(event) {
     event.stopImmediatePropagation();
     mainOrbitFocus.set(controls, 'fixed');
     controls.dispatchEvent({ type: 'start', surfaceWheelZoom: true });
+    mainOrbitTargetOffsets.delete(controls);
     camera.position.addScaledVector(raycaster.ray.direction, (depth - nextDepth) / cosine);
     // The surface limits wheel travel. Keep the selected centre's depth for
     // orbiting so refocusing on press cannot push the eye into the part.
     const center = state.selectedViewPivot.center;
     const centerDepth = center ? center.clone().sub(camera.position).dot(forward) : 0;
-    controls.target.copy(camera.position).addScaledVector(forward, Math.max(nextDepth, centerDepth));
+    const orbitDepth = centerDepth >= Math.max(controls.minDistance, camera.near * 2) ? centerDepth : nextDepth;
+    controls.target.copy(camera.position).addScaledVector(forward, orbitDepth);
     controls.update();
     requestRender();
     controls.dispatchEvent({ type: 'end' });
@@ -21685,6 +21816,11 @@ function setupEventListeners() {
     el.programStepList?.addEventListener('contextmenu', handleProgramStepContextMenu);
     document.getElementById('program-add-io-output')?.addEventListener('click', () => addIoMotionStep('IO_OUT'));
     document.getElementById('program-add-io-wait')?.addEventListener('click', () => addIoMotionStep('IO_WAIT'));
+    el.programStepList?.addEventListener('pointerdown', event => {
+        const row = event.target.closest('[data-program-step-id]');
+        // Let native text selection and menus take precedence over row dragging.
+        if (row) row.draggable = !event.target.closest('input, select, textarea, button');
+    }, { capture: true });
     el.programStepList?.addEventListener('dragstart', handleProgramStepDragStart);
     el.programStepList?.addEventListener('dragover', handleProgramStepDragOver);
     el.programStepList?.addEventListener('drop', handleProgramStepDrop);
@@ -23362,7 +23498,7 @@ function handlePanelAction(action, panelId) {
 }
 
 function applyPanelWindowStyles(popup, panelId) {
-    const useLoadedStyles = ['position-points-panel', 'jog-panel', 'view-presets-panel', 'trace-panel', 'virtual-controller-panel'].includes(panelId);
+    const useLoadedStyles = ['position-points-panel', 'program-panel', 'jog-panel', 'view-presets-panel', 'trace-panel', 'virtual-controller-panel'].includes(panelId);
     document.querySelectorAll('link[rel="stylesheet"]').forEach((source) => {
         if (useLoadedStyles) {
             // Apply the loaded local styles immediately, as in the detached view window.
@@ -27313,6 +27449,8 @@ async function loadModelFromServer(modelDefinition, options = {}) {
             && !replacingRobot
             && (!appendModel || state.models.length === 1)) {
             fitCamera();
+        } else if (!options.suppressFit) {
+            adjustNavigationForAddedModel(model);
         }
         setStatus(appendModel ? '{name} 추가 완료' : '{name} 불러오기 완료', '#22c55e', { name });
         return model;
@@ -27366,7 +27504,16 @@ async function loadArticulatedRobot(modelDefinition, onProgress) {
     const loadStartedAt = performance.now();
     const manifest = createRobotManifest(modelDefinition);
     const baseUrl = `./models/${modelDefinition.folder}/`;
-    const meshDefinitions = [manifest.base, ...manifest.joints, ...(manifest.tube ? [manifest.tube] : [])];
+    const balanceDefs = manifest.balanceCylinder
+        ? [
+            { name: 'Balance cylinder', mesh: manifest.balanceCylinder.cylinderMesh, color: manifest.balanceCylinder.color },
+            { name: 'Balance rod', mesh: manifest.balanceCylinder.rodMesh, color: '#8f949b' }
+        ]
+        : [];
+    const plParts = manifest.robotType === 'palletizer'
+        ? ['A1', 'A2', 'A3', 'D1', 'D2', 'P4'].map(name => ({ name, mesh: name + '.stl', color: modelDefinition.bodyColor })) : [];
+    const balanceStartIndex = 1 + manifest.joints.length + (manifest.tube ? 1 : 0);
+    const meshDefinitions = [manifest.base, ...manifest.joints, ...(manifest.tube ? [manifest.tube] : []), ...balanceDefs, ...plParts];
     let loadedCount = 0;
 
     const meshAssets = await Promise.all(meshDefinitions.map(async (definition) => {
@@ -27377,6 +27524,7 @@ async function loadArticulatedRobot(modelDefinition, onProgress) {
         if (onProgress) onProgress(Math.round((loadedCount / meshDefinitions.length) * 100));
         return asset;
     }));
+    const s7Request = loadS7Motors(modelDefinition.folder, meshAssets);
     const motorRequest = modelDefinition.folder === 'IR-R16-210' ? loadR16Motor(meshAssets[1].geometry) : null;
     const geometries = meshAssets.map((asset, index) => {
         const geometry = asset?.geometry || null;
@@ -27460,6 +27608,7 @@ async function loadArticulatedRobot(modelDefinition, onProgress) {
 
     let parent = controllerBaseFrame;
     let parentPivot = new THREE.Vector3();
+    const s7Motors = await s7Request;
     const motor = motorRequest && await motorRequest;
 
     manifest.joints.forEach((jointDefinition, index) => {
@@ -27491,6 +27640,7 @@ async function loadArticulatedRobot(modelDefinition, onProgress) {
             linkMesh.userData.robotJointIndex = index;
             jointGroup.add(linkMesh);
             if (index === 0 && motor) attachR16Motors(linkMesh, motor);
+            if (s7Motors?.[index + 1]) attachS7Motor(linkMesh, s7Motors[index + 1]);
             if (glandParts) {
                 applyScaraHardwareFinish(baseMesh, linkMesh, tube, modelDefinition.folder);
                 if (fitting.cableFaces) {
@@ -27540,6 +27690,54 @@ async function loadArticulatedRobot(modelDefinition, onProgress) {
         parent = jointGroup;
         parentPivot = pivot;
     });
+
+    if (plParts.length) {
+        const parts = Object.fromEntries(plParts.map((part, i) => {
+            const index = balanceStartIndex + i;
+            const mesh = createSTLMesh(geometries[index], part, meshAssets[index].collisionGeometry, modelDefinition.folder);
+            return [part.name, mesh];
+        }));
+        robot.userData.updatePalletizer = attachPalletizer(THREE, robot.userData.joints, parts);
+        robot.userData.updatePalletizer();
+    }
+
+    if (manifest.balanceCylinder && robot.userData.joints.length >= 2) {
+        const { j1Pivot, j2Pivot, rodMeshPivot } = manifest.balanceCylinder;
+        const [j1, j2] = robot.userData.joints;
+        const j2Origin = j2.definition.pivot;
+        const c1Geometry = geometries[balanceStartIndex];
+        const c2Geometry = geometries[balanceStartIndex + 1];
+        if (c1Geometry && c2Geometry) {
+            const c1Group = new THREE.Group();
+            c1Group.name = 'Balance cylinder pivot';
+            c1Group.position.fromArray(j1Pivot);
+            const c1Mesh = createSTLMesh(c1Geometry, balanceDefs[0], null, modelDefinition.folder);
+            c1Mesh.position.set(-j1Pivot[0], -j1Pivot[1], -j1Pivot[2]);
+            c1Mesh.userData.collisionDisabled = true;
+            c1Group.add(c1Mesh);
+            j1.group.add(c1Group);
+
+            const c2Group = new THREE.Group();
+            c2Group.name = 'Balance rod pivot';
+            c2Group.position.set(j2Pivot[0] - j2Origin[0], j2Pivot[1] - j2Origin[1], j2Pivot[2] - j2Origin[2]);
+            const c2Mesh = createSTLMesh(c2Geometry, balanceDefs[1], null, modelDefinition.folder);
+            // The S7 rod eye is authored 28 mm below the J2 lug. Seat its bore on the pin.
+            c2Mesh.position.fromArray(rodMeshPivot).negate();
+            c2Mesh.userData.collisionDisabled = true;
+            c2Group.add(c2Mesh);
+            j2.group.add(c2Group);
+
+            robot.userData.balanceCylinder = {
+                c1Group,
+                c2Group,
+                j1Pivot: [...j1Pivot],
+                j2Pivot: [...j2Pivot],
+                j2Origin: [...j2Origin],
+                meshAngle: Math.atan2(-(rodMeshPivot[2] - j1Pivot[2]), rodMeshPivot[0] - j1Pivot[0])
+            };
+            updateBalanceCylinder(robot);
+        }
+    }
 
     const logoProjection = ROBOT_LOGO_PROJECTIONS[modelDefinition.folder];
     if (logoProjection) {
@@ -27636,7 +27834,8 @@ function createRobotManifest(modelDefinition) {
         },
         j3Mesh = false,
         j3ControllerLimits = null,
-        wristAxisZOffset = 0
+        wristAxisZOffset = 0,
+        balanceCylinder = null
     } = modelDefinition;
     if (!Array.isArray(structure) || !Array.isArray(limits) || !Array.isArray(jointSpeeds)) {
         throw new Error(`Robot kinematics are missing for ${name}.`);
@@ -27753,6 +27952,24 @@ function createRobotManifest(modelDefinition) {
         'IR-R25-178': { j3: [165, 0, 255], j4: [803.99910578037, -0.2, 48.3608313356] }
     }[modelDefinition.folder] || {};
 
+    if (robotType === 'palletizer') {
+        const [offset, arm, forearm, nose, drop, height] = structure;
+        const tcp = [offset + forearm + nose, 0, height + arm - drop];
+        return {
+            name, robotType, structure: [...structure], tcp, ikRotationAxes: ['z'],
+            workRadius: offset + arm * Math.sin(-limits[1][0] * Math.PI / 180) + forearm + nose,
+            jointDirection: REVOLUTE_DIRECTION_NEGATIVE, toolAxes: SCARA_TOOL_AXES,
+            cartesianMotion: normalizedCartesianMotion, rapidMove: normalizedRapidMove,
+            base: { name: 'P0', mesh: 'P0.stl', color: bodyColor },
+            joints: [
+                joint(0, 'P1.stl', [0, 0, 0], [0, 0, 1], { direction: REVOLUTE_DIRECTION_POSITIVE }),
+                joint(1, 'P2.stl', [offset, 0, height], [0, 1, 0]),
+                joint(2, 'P3.stl', [offset, 0, height + arm], [0, 1, 0]),
+                joint(3, 'P5.stl', tcp, [0, 0, 1], { direction: REVOLUTE_DIRECTION_POSITIVE, color: '#303030' })
+            ]
+        };
+    }
+
     if (robotType === 'scara') {
         const [arm1, arm2] = structure;
         // TS4/TS5 are authored at a folded ceiling-mount zero pose. Their second
@@ -27832,6 +28049,14 @@ function createRobotManifest(modelDefinition) {
         ikRotationAxes: ['x', 'y', 'z'],
         toolAxes: SIX_AXIS_TOOL_AXES,
         base: { name: 'P0', mesh: 'P0.stl', color: bodyColor },
+        balanceCylinder: balanceCylinder ? {
+            cylinderMesh: balanceCylinder.cylinderMesh,
+            rodMesh: balanceCylinder.rodMesh,
+            j1Pivot: [...balanceCylinder.j1Pivot],
+            j2Pivot: [...balanceCylinder.j2Pivot],
+            rodMeshPivot: [...(balanceCylinder.rodMeshPivot ?? balanceCylinder.j2Pivot)],
+            color: bodyColor
+        } : null,
         joints: [
             joint(0, 'P1.stl', [0, 0, 0], [0, 0, 1], { direction: REVOLUTE_DIRECTION_POSITIVE }),
             joint(1, 'P2.stl', [shoulderOffset, 0, shoulderHeight], [0, 1, 0]),
@@ -30980,6 +31205,7 @@ async function handle3DImport(options = {}) {
 
         reportProgress(100);
         updateUIStatus({ changedModels: options.testModel ? null : [importedModel] });
+        if (placement === 'scene') adjustNavigationForAddedModel(importedModel, bounds);
         if (!options.preserveSelection) {
             selectSceneModel(importedModel);
             updateSelectedViewPivot(false, { preserveView: true });
@@ -31556,6 +31782,23 @@ function updateScaraTube(robot) {
     // J2 turns the mounting ring. The swivel tracks the conduit in the BASE frame.
     const armYaw = THREE.MathUtils.degToRad(j1.angle * j1.axis.z + j2.angle * j2.axis.z);
     group.rotation.z = yaw - armYaw;
+}
+
+function updateBalanceCylinder(robot) {
+    const balance = robot?.userData.balanceCylinder;
+    if (!balance) return;
+    const j2 = robot.userData.joints?.[1];
+    if (!j2) return;
+    const a = THREE.MathUtils.degToRad(j2.angle * j2.axis.y);
+    const cosA = Math.cos(a);
+    const sinA = Math.sin(a);
+    const rx = balance.j2Pivot[0] - balance.j2Origin[0];
+    const rz = balance.j2Pivot[2] - balance.j2Origin[2];
+    const qx = balance.j2Origin[0] + rx * cosA + rz * sinA;
+    const qz = balance.j2Origin[2] - rx * sinA + rz * cosA;
+    const delta = Math.atan2(-(qz - balance.j1Pivot[2]), qx - balance.j1Pivot[0]) - balance.meshAngle;
+    balance.c1Group.rotation.y = delta;
+    balance.c2Group.rotation.y = delta - a;
 }
 
 function createDefaultTcpProfile() {
@@ -32292,8 +32535,8 @@ function applyJointJogValue(robot, joint, rawValue) {
         if (!targetJoint) return false;
         const targetDisplay = getJointJogDisplaySpec(targetJoint);
         const value = targetDisplay.fromDisplay(targetDisplay.toDisplay(targetJoint.angle) + delta);
-        if (robots.length > 1 && (value < targetJoint.definition.min - 1e-7
-            || value > targetJoint.definition.max + 1e-7)) return false;
+        const limits = targetJoint.coupledLimits?.() ?? targetJoint.definition;
+        if (robots.length > 1 && (value < limits.min - 1e-7 || value > limits.max + 1e-7)) return false;
         setJointAngle(targetJoint, value);
         captureCurrentTcpTarget(targetRobot);
         return true;
@@ -32400,7 +32643,8 @@ function renderJogControls(robot) {
         range.type = 'range';
         range.min = display.min;
         range.max = display.max;
-        range.step = '0.1';
+        // A PL boundary can follow the other joint to three decimal places.
+        range.step = joint.coupledLimits ? '0.001' : '0.1';
         range.value = formatJogValue(display.toDisplay(0));
         range.setAttribute('aria-label', `${name} ${uiText(isPositionDisplay ? '관절 위치' : '관절 각도')}`);
 
@@ -32446,7 +32690,7 @@ function renderJogControls(robot) {
             finishJointHistory();
         });
         enableHalfStepWheel(number, beginJointHistory, finishJointHistory);
-        joint.control = { range, number, display };
+        joint.control = { range, number, display, limitsLabel: heading.querySelector('span') };
 
         row.append(heading, range, valueWrap);
         el.jogControls.appendChild(row);
@@ -32506,10 +32750,11 @@ function getJointJogDisplaySpec(joint) {
         && definition.type === 'prismatic'
         && joint.robot?.userData?.manifest?.robotType === 'scara';
     if (!isScaraJ3) {
+        const limits = joint.coupledLimits?.() ?? definition;
         return {
             unit: definition.type === 'prismatic' ? 'mm' : '°',
-            min: definition.min,
-            max: definition.max,
+            min: limits.min,
+            max: limits.max,
             fromDisplay: (value) => value,
             toDisplay: (value) => value
         };
@@ -32532,8 +32777,12 @@ function getJointJogDisplaySpec(joint) {
 }
 
 function setJointAngle(joint, rawValue, syncControl = true, deferUpdates = false) {
-    const { min, max } = joint.definition;
+    // A jog fixes the other axis. Full poses write J2 then J3 with controls
+    // suspended, so check the pair on J3, never against the previous pose's J3.
+    // Deferred controller samples must continue to show actual feedback.
     const parsed = Number(rawValue);
+    const limits = deferUpdates ? null : syncControl ? joint.coupledLimits?.() : joint.poseLimits?.(parsed);
+    const { min, max } = limits ?? joint.definition;
     const value = THREE.MathUtils.clamp(Number.isFinite(parsed) ? parsed : 0, min, max);
     const changed = !Number.isFinite(joint.angle) || Math.abs(joint.angle - value) > 1e-9;
     const isCollisionPoseProbe = Number(state.collision?.poseProbeDepth) > 0;
@@ -32545,10 +32794,17 @@ function setJointAngle(joint, rawValue, syncControl = true, deferUpdates = false
         joint.group.position.copy(joint.basePosition);
         joint.group.quaternion.setFromAxisAngle(joint.axis, THREE.MathUtils.degToRad(value));
     }
+    if (changed && joint.robot?.userData?.updatePalletizer) joint.robot.userData.updatePalletizer();
+    if (changed && joint.definition.name === 'J2' && joint.robot?.userData?.balanceCylinder) {
+        updateBalanceCylinder(joint.robot);
+    }
     if (changed && !deferUpdates && (joint.definition.name === 'J1' || joint.definition.name === 'J2')) {
         updateScaraTube(joint.robot);
     }
-    if (syncControl) syncJointControl(joint);
+    if (syncControl) {
+        if (joint.coupledLimits) syncJointControls(joint.robot);
+        else syncJointControl(joint);
+    }
     if (changed && !isCollisionPoseProbe && !deferUpdates) {
         markSceneCollisionDirty(joint.robot);
         syncOlpHomeStatus(joint.robot);
@@ -32560,7 +32816,17 @@ function setJointAngle(joint, rawValue, syncControl = true, deferUpdates = false
 
 function syncJointControl(joint) {
     if (!joint.control) return;
-    const { range, number, display } = joint.control;
+    const { range, number, display, limitsLabel } = joint.control;
+    if (joint.coupledLimits) {
+        const { min, max } = joint.coupledLimits();
+        if (display.min !== min || display.max !== max) {
+            display.min = min;
+            display.max = max;
+            range.min = number.min = formatJogValue(min);
+            range.max = number.max = formatJogValue(max);
+            limitsLabel.textContent = `${range.min}° / ${range.max}°`;
+        }
+    }
     const value = formatJogValue((display || getJointJogDisplaySpec(joint)).toDisplay(joint.angle));
     range.value = value;
     // Keep intermediate text such as "-0." intact until the field loses focus.
@@ -32804,7 +33070,8 @@ function beginBaseJogGizmoDrag() {
 }
 
 function solveJogHandleTarget(robot, target) {
-    const precision = { positionTolerance: 0.001, rotationTolerance: JOG_ROTATION_TOLERANCE, chainOnly: true };
+    const precision = { positionTolerance: 0.001, rotationTolerance: JOG_ROTATION_TOLERANCE, chainOnly: true,
+        baseJog: state.jogCartesianFrame === 'base' };
     if (outsideSixAxisReach(robot, target, precision.positionTolerance, precision.rotationTolerance)) return false;
     return solveRobotIK(robot, target, precision).success;
 }
@@ -33120,9 +33387,11 @@ function getTcpRotationDegrees(robot, pose) {
     const relativeRotation = homeQuaternion
         ? homeQuaternion.clone().invert().multiply(pose.quaternion.clone()).normalize()
         : pose.quaternion;
-    const positionRotation = SIX_AXIS_POSITION_HOME_QUATERNION.clone()
-        .multiply(relativeRotation)
-        .normalize();
+    // The PL spindle turns about BASE Z. The six-axis home offset would
+    // turn a displayed RZ command into an unreachable flange tilt.
+    const positionRotation = robot.userData.manifest?.robotType === 'palletizer'
+        ? relativeRotation
+        : SIX_AXIS_POSITION_HOME_QUATERNION.clone().multiply(relativeRotation).normalize();
     const euler = new THREE.Euler().setFromQuaternion(positionRotation, 'ZYX');
     return {
         rx: normalizeDegrees(THREE.MathUtils.radToDeg(euler.x)),
@@ -33340,6 +33609,7 @@ function applyBaseJogNumericTarget(event) {
     const target = getBasePoseFromCartesianJog(robot, displayTarget);
 
     const result = solveRobotIK(robot, target, {
+        baseJog: state.jogCartesianFrame === 'base',
         positionTolerance: 0.001,
         rotationTolerance: THREE.MathUtils.degToRad(0.001)
     });
@@ -33479,6 +33749,7 @@ function applyJogPoseDelta(referenceRobot, desired, { useReadout = false, handle
                 .multiply(orientation).multiply(base.quaternion).normalize()
         };
         const solved = handleDrag ? solveJogHandleTarget(robot, target) : solveRobotIK(robot, target, {
+            baseJog: state.jogCartesianFrame === 'base',
             positionTolerance: 0.001,
             rotationTolerance: THREE.MathUtils.degToRad(0.001)
         }).success;
@@ -33523,6 +33794,7 @@ function jogTcpInBase(robot, kind, axisName, direction) {
     if (getJogTargetRobots().length > 1) return applyJogPoseDelta(robot, target);
     setBaseJogStatus('Solving IK...', 'working');
     const result = solveRobotIK(robot, target, {
+        baseJog: state.jogCartesianFrame === 'base',
         positionTolerance: 0.001,
         rotationTolerance: THREE.MathUtils.degToRad(0.001)
     });
@@ -33612,7 +33884,14 @@ function solveScaraIK(robot, target, precision = {}) {
     }
 
     const targetRotation = quaternionErrorVector(targetFlangeQuaternion, homeQuaternion);
-    const best = scaraInverse(joints, manifest, targetFlangePosition, targetRotation, requestedElbowSign, armTurn);
+    const best = manifest.robotType === 'palletizer'
+        ? palletizerInverse(joints, manifest.structure, targetFlangePosition, targetRotation, equivalentJointAngles, {
+            baseJog: precision.baseJog,
+            vertical: Math.abs(target.position.z - currentPose.position.z) > 1e-7
+                && Math.hypot(target.position.x - currentPose.position.x, target.position.y - currentPose.position.y) < 1e-6
+                && rzOnlyError.length() < 1e-7
+        })
+        : scaraInverse(joints, manifest, targetFlangePosition, targetRotation, requestedElbowSign, armTurn);
     if (best.reason) {
         return { success: false, positionError: Infinity, rotationError: Infinity, reason: best.reason };
     }
@@ -33639,6 +33918,7 @@ function solveScaraIK(robot, target, precision = {}) {
 function solveRobotIK(robot, target, precision = {}) {
     const joints = robot.userData.joints || [];
     if (robot.userData.manifest?.robotType === 'scara') return solveScaraIK(robot, target, precision);
+    if (robot.userData.manifest?.robotType === 'palletizer') return solveScaraIK(robot, target, precision);
     const tolerance = {
         chainOnly: precision.chainOnly,
         position: precision.positionTolerance ?? 0.45,
@@ -38834,6 +39114,9 @@ async function animateOlpJointMove(robot, targetAngles, speed, {
     let stroke = entry?.stroke;
     const starts = stroke?.starts ?? robot.userData.joints.map((joint) => joint.angle);
     const targets = robot.userData.joints.map((joint, index) => Number(targetAngles[index] ?? starts[index]));
+    if (robot.userData.updatePalletizer && !palletizerPoseAllowed(targets)) {
+        throw new Error('J2/J3 coupled joint limit exceeded.');
+    }
     const isLinear = motion === 'MOVL' && startPose && targetPose;
     if (targets.every((target, index) => Math.abs(target - starts[index]) <= 1e-7)) {
         if (runtime?.cancelled) throw new Error('OLP stopped');
@@ -41939,7 +42222,8 @@ function createAutoPathCollisionEvaluator(robot, originalAngles) {
     return {
         collisionModels,
         getHits,
-        isSafe: (angles) => getHits(angles).length === 0
+        isSafe: (angles) => (!robot.userData.updatePalletizer || palletizerPoseAllowed(angles))
+            && getHits(angles).length === 0
     };
 }
 
@@ -43741,11 +44025,18 @@ function updateCycleTimeReadout(timestamp = performance.now(), force = false) {
     el.programCycleTime.setAttribute('aria-label', uiText(measuring ? '사이클 타임 측정 중' : '사이클 타임'));
 }
 
+const PROGRAM_JUMP_HEIGHTS = Object.freeze({
+    lh: '출발점에서 수직 상승할 높이',
+    mh: '베이스 좌표계의 중간 Z 높이',
+    rh: '도착점까지 수직 하강할 높이'
+});
+
 const PROGRAM_STEP_CONTROL_DATASETS = Object.freeze([
     'programStepPointIndex',
     'programStepLabel',
     'programStepMotion',
     'programStepZone',
+    ...Object.keys(PROGRAM_JUMP_HEIGHTS).map(key => 'programJump' + key),
     'programStepViewSlot',
     'programStepGripObject',
     'programStepWaitRobot',
@@ -43855,7 +44146,7 @@ function handleProgramStepListInput(event) {
     if (control.dataset.programStepSpeed === step.id) {
         const rawValue = control.value.trim();
         if (!rawValue || !Number.isFinite(Number(rawValue))) return;
-        const maximum = step.motion === 'MOVJ'
+        const maximum = step.motion === 'MOVJ' || step.motion === 'JUMP'
             ? 100
             : step.motion === 'MOVL'
                 ? Number(robot?.userData?.manifest?.cartesianMotion?.maxSpeed) || 2500
@@ -43864,7 +44155,7 @@ function handleProgramStepListInput(event) {
             ? THREE.MathUtils.clamp(Number(rawValue), MIN_DELAY_SECONDS, MAX_DELAY_SECONDS)
             : THREE.MathUtils.clamp(Number(rawValue), 1, maximum);
         if (step.motion === 'DELAY') step.delaySeconds = value;
-        else if (step.motion === 'MOVJ' || step.motion === 'MOVL') step.speed = value;
+        else if (isMotionPointMotion(step.motion)) step.speed = value;
         else return;
         scheduleMotionProjectSave();
         return;
@@ -43878,6 +44169,30 @@ function handleProgramStepListInput(event) {
         }
         return;
     }
+}
+
+function createProgramJumpFields(step) {
+    const fields = document.createElement('div');
+    fields.className = 'program-jump-fields';
+    for (const [key, description] of Object.entries(PROGRAM_JUMP_HEIGHTS)) {
+        const [min, max] = JUMP_LIMITS[key];
+        const label = document.createElement('label');
+        label.textContent = key.toUpperCase();
+        label.title = uiText(description) + ' (' + min + ' … ' + max + ' mm)';
+        const input = document.createElement('input');
+        input.type = 'number';
+        input.min = String(min);
+        input.max = String(max);
+        input.step = '0.001';
+        input.value = String(step.jump[key]);
+        input.dataset.programEdit = '';
+        input.dataset.programJump = key;
+        input.dataset['programJump' + key] = step.id;
+        input.setAttribute('aria-label', label.textContent + ' ' + label.title);
+        label.append(input, 'mm');
+        fields.append(label);
+    }
+    return fields;
 }
 
 function renderMotionProgramPanel() {
@@ -43963,6 +44278,7 @@ function renderMotionProgramPanel() {
             : '프로그램 가능한 로봇이 없습니다.');
         el.programStepList.appendChild(empty);
     } else {
+        const lineNumberWidth = String(program.steps.length).length + 'ch';
         program.steps.forEach((step, index) => {
             const row = document.createElement('div');
             const isSelected = step.id === program.selectedStepId;
@@ -43977,20 +44293,14 @@ function renderMotionProgramPanel() {
             row.dataset.programLineNumber = String(index + 1);
             row.setAttribute('aria-selected', String(isSelected));
 
-            const dragHandle = document.createElement('button');
-            dragHandle.type = 'button';
-            dragHandle.className = 'program-step-drag-handle';
-            dragHandle.draggable = true;
-            dragHandle.dataset.programStepDrag = step.id;
-            dragHandle.dataset.programEdit = '';
-            dragHandle.title = uiText('드래그하여 순서 변경');
-            dragHandle.setAttribute('aria-label', `${programCommandName(step)} ${uiText('드래그하여 순서 변경')}`);
-            dragHandle.innerHTML = '<i class="fa-solid fa-grip-vertical"></i>';
+            row.draggable = true;
+            row.setAttribute('aria-description', uiText('드래그하여 순서 변경'));
 
             const lineNumber = document.createElement('span');
             lineNumber.className = 'program-step-line-number';
+            lineNumber.style.minWidth = lineNumberWidth;
             lineNumber.textContent = String(index + 1);
-            lineNumber.title = uiFormat('프로그램 행 {number}', { number: index + 1 });
+            lineNumber.title = uiText('드래그하여 순서 변경');
             lineNumber.setAttribute('aria-label', uiFormat('프로그램 행 {number}', { number: index + 1 }));
 
             let pointControl;
@@ -43999,7 +44309,7 @@ function renderMotionProgramPanel() {
                 pointControl = document.createElement('label');
                 pointControl.className = 'program-step-select program-point-index';
                 const prefix = document.createElement('span');
-                prefix.textContent = 'P[';
+                prefix.textContent = 'P';
                 const pointIndexInput = document.createElement('input');
                 pointIndexInput.type = 'number';
                 pointIndexInput.min = String(MIN_POINT_INDEX);
@@ -44010,9 +44320,7 @@ function renderMotionProgramPanel() {
                 pointIndexInput.dataset.programEdit = '';
                 pointIndexInput.title = uiText('포인트 번호');
                 pointIndexInput.setAttribute('aria-label', uiText('포인트 번호'));
-                const suffix = document.createElement('span');
-                suffix.textContent = ']';
-                pointControl.append(prefix, pointIndexInput, suffix);
+                pointControl.append(prefix, pointIndexInput);
 
                 labelControl = document.createElement('input');
                 labelControl.type = 'text';
@@ -44036,6 +44344,7 @@ function renderMotionProgramPanel() {
             ([
                     ['MOVJ', 'MovJ'],
                     ['MOVL', 'MovL'],
+                    ...(robot.userData.manifest.robotType === 'scara' ? [['JUMP', 'Jump']] : []),
                     ['HOME', 'Home'],
                     ['DELAY', 'Delay'],
                     ['WAIT', 'Wait'],
@@ -44135,7 +44444,7 @@ function renderMotionProgramPanel() {
                 speed.min = String(isDelay ? MIN_DELAY_SECONDS : 1);
                 speed.max = String(isDelay
                     ? MAX_DELAY_SECONDS
-                    : step.motion === 'MOVJ'
+                    : step.motion === 'MOVJ' || step.motion === 'JUMP'
                         ? 100
                         : robot.userData.manifest.cartesianMotion.maxSpeed);
                 speed.step = isDelay ? '0.1' : '1';
@@ -44146,8 +44455,8 @@ function renderMotionProgramPanel() {
 
             const unit = document.createElement('span');
             unit.className = 'program-step-unit';
-            unit.textContent = isIoMotion(step.motion) ? (step.motion === 'IO_OUT' ? 'Out' : 'In') : isTimer || isView || isWait || isHome ? '' : isDelay ? 's' : step.motion === 'MOVJ' ? '%' : 'mm/s';
-            row.append(dragHandle, lineNumber, pointControl, motion);
+            unit.textContent = isIoMotion(step.motion) ? (step.motion === 'IO_OUT' ? 'Out' : 'In') : isTimer || isView || isWait || isHome ? '' : isDelay ? 's' : step.motion === 'MOVL' ? 'mm/s' : '%';
+            row.append(lineNumber, pointControl, motion);
             if (isWait) row.append(waitTargetRobot, waitTargetLine);
             else row.append(speed, unit);
             if (isIoMotion(step.motion)) {
@@ -44164,6 +44473,12 @@ function renderMotionProgramPanel() {
                 zone.value = normalizeProgramZone(step.zone);
                 zone.title = uiText('비연속') + ' Z[0] · ' + uiText('연속') + ' Z[CP]';
                 row.append(zone, labelControl);
+                if (step.motion === 'JUMP') {
+                    zone.disabled = true;
+                    zone.title = 'Jump · Z[0]';
+                    row.classList.add('jump');
+                    row.append(createProgramJumpFields(step));
+                }
             }
             el.programStepList.appendChild(row);
         });
@@ -44243,7 +44558,7 @@ function handleProgramStepListClick(event) {
     if (!program) return;
     program.selectedStepId = row.dataset.programStepId;
     scheduleMotionProjectSave();
-    if (event.target.closest('select, input')) {
+    if (event.target.closest('select, input, .program-point-index')) {
         el.programStepList.querySelectorAll('[data-program-step-id]').forEach((candidate) => {
             const selected = candidate === row;
             candidate.classList.toggle('active', selected);
@@ -44642,18 +44957,33 @@ function handleProgramStepListChange(event) {
     const waitLineControl = event.target.closest('[data-program-step-wait-line]');
     const speedControl = event.target.closest('[data-program-step-speed]');
     const zoneControl = event.target.closest('[data-program-step-zone]');
+    const jumpControl = event.target.closest('[data-program-jump]');
     const stepId = ioAddressControl?.dataset.programStepIoAddress || ioValueControl?.dataset.programStepIoValue || pointIndexControl?.dataset.programStepPointIndex
         || labelControl?.dataset.programStepLabel
         || motionControl?.dataset.programStepMotion
         || viewSlotControl?.dataset.programStepViewSlot
         || waitRobotControl?.dataset.programStepWaitRobot
         || waitLineControl?.dataset.programStepWaitLine
+        || jumpControl?.closest('[data-program-step-id]')?.dataset.programStepId
         || zoneControl?.dataset.programStepZone
         || speedControl?.dataset.programStepSpeed;
     const robot = state.activeProgramRobot;
     const program = ensureMotionProgram(robot);
     const step = program?.steps.find((candidate) => candidate.id === stepId);
     if (!step) return;
+    if (jumpControl && step.motion === 'JUMP') {
+        const key = jumpControl.dataset.programJump;
+        const before = captureSceneSnapshot();
+        try {
+            step.jump = normalizeJump({ ...step.jump, [key]: readNumericInputValue(jumpControl) });
+            recordHistory('모션 명령 편집', before, captureSceneSnapshot());
+            setMotionProgramStatus('');
+        } catch (error) {
+            setMotionProgramStatus(error.message, 'error');
+        }
+        jumpControl.value = String(step.jump[key]);
+        return;
+    }
     if (ioAddressControl || ioValueControl) {
         const before = captureSceneSnapshot();
         try { Object.assign(step, normalizeProgramIoStep({ ...step, ioAddress: ioAddressControl?.value ?? step.ioAddress, ioValue: ioValueControl?.value ?? step.ioValue })); recordHistory('프로그램 IO 명령 변경', before, captureSceneSnapshot()); }
@@ -44766,7 +45096,7 @@ function handleProgramStepListChange(event) {
         step.zone = normalizeProgramZone(zoneControl.value);
     } else if (motionControl) {
         const wasPoint = isMotionPointMotion(step.motion);
-        const nextMotion = ['MOVJ', 'MOVL', 'HOME', 'DELAY', 'WAIT', 'TIME_START', 'TIME_OUT', 'VIEW',   'IO_OUT', 'IO_WAIT'].includes(motionControl.value)
+        const nextMotion = MOTION_PROGRAM_FILE_MOTIONS.has(motionControl.value)
             ? motionControl.value
             : 'MOVJ';
         const isPoint = isMotionPointMotion(nextMotion);
@@ -44782,6 +45112,15 @@ function handleProgramStepListChange(event) {
             setMotionProgramStatus('사용 가능한 포인트 번호가 없습니다.', 'error');
             renderMotionProgramPanel();
             return;
+        }
+        if (nextMotion === 'JUMP') {
+            if (robot.userData.manifest.robotType !== 'scara') return;
+            const z = robot.userData.joints[2];
+            const highest = getCurrentTcpPoseBase(robot).position.z + z.definition.max - z.angle;
+            step.jump = normalizeJump({ mh: Math.min(0, Math.floor(highest * 1000) / 1000) });
+            step.zone = '0';
+        } else {
+            delete step.jump;
         }
         step.motion = nextMotion;
         if (!isPoint) delete step.zone;
@@ -44829,7 +45168,7 @@ function handleProgramStepListChange(event) {
             step.waitLineNumber = Number.isInteger(step.waitLineNumber)
                 ? THREE.MathUtils.clamp(step.waitLineNumber, MIN_WAIT_LINE_NUMBER, MAX_WAIT_LINE_NUMBER)
                 : MIN_WAIT_LINE_NUMBER;
-        } else if (step.motion === 'MOVJ' || step.motion === 'MOVL') {
+        } else if (isMotionPointMotion(step.motion)) {
             delete step.delaySeconds;
             delete step.viewSlot;
             delete step.waitRobotInstanceId;
@@ -44867,7 +45206,7 @@ function handleProgramStepListChange(event) {
             MAX_DELAY_SECONDS
         );
     } else {
-        const maximum = step.motion === 'MOVJ'
+        const maximum = step.motion === 'MOVJ' || step.motion === 'JUMP'
             ? 100
             : robot.userData.manifest.cartesianMotion.maxSpeed;
         step.speed = THREE.MathUtils.clamp(Number(speedControl.value) || 1, 1, maximum);
@@ -44922,6 +45261,9 @@ function quaternionFromTcpRotationDegrees(robot, rx, ry, rz) {
     ));
     const homeQuaternion = robot.userData.toolHomeQuaternion;
     if (!homeQuaternion) return positionRotation;
+    if (robot.userData.manifest?.robotType === 'palletizer') {
+        return homeQuaternion.clone().multiply(positionRotation).normalize();
+    }
     return homeQuaternion.clone()
         .multiply(SIX_AXIS_POSITION_HOME_QUATERNION.clone().invert())
         .multiply(positionRotation)
@@ -44929,13 +45271,12 @@ function quaternionFromTcpRotationDegrees(robot, rx, ry, rz) {
 }
 
 function handleProgramStepDragStart(event) {
-    const handle = event.target.closest?.('[data-program-step-drag]');
-    const row = handle?.closest('[data-program-step-id]');
-    if (!handle || !row) {
+    const row = event.target;
+    if (!row.matches?.('[data-program-step-id]') || !row.draggable) {
         event.preventDefault();
         return;
     }
-    state.programStepDragId = handle.dataset.programStepDrag;
+    state.programStepDragId = row.dataset.programStepId;
     row.classList.add('dragging');
     if (event.dataTransfer) {
         event.dataTransfer.effectAllowed = 'move';
@@ -45041,8 +45382,8 @@ function captureRobotMotionStep(robot, existing = null) {
         } : {}),
         ...(motion === 'DELAY'
             ? { delaySeconds: existing?.delaySeconds ?? DEFAULT_DELAY_SECONDS }
-            : motion === 'MOVJ' || motion === 'MOVL'
-                ? { speed: existing?.speed ?? defaultMotionSpeed, zone: normalizeProgramZone(existing?.zone) }
+            : isPoint
+                ? pointMotionSettings({ ...existing, speed: existing?.speed ?? defaultMotionSpeed })
                 : motion === 'VIEW'
                     ? { viewSlot: Number.isInteger(existing?.viewSlot)
                         ? THREE.MathUtils.clamp(existing.viewSlot, 0, VIEW_PRESET_COUNT - 1)
@@ -45974,6 +46315,8 @@ function serializeWorkspaceSnapshot() {
             target: state.controls.target.toArray(),
             up: state.camera.up.toArray(),
             zoom: Number.isFinite(state.camera.zoom) ? state.camera.zoom : 1,
+            orbitTargetOffset: mainOrbitTargetOffsets.get(state.controls),
+            navigationDistance: currentNavigationDistance(),
             viewMode: state.sketch.active ? 'sketch' : '3d'
         } : null,
         display: {
@@ -46064,8 +46407,8 @@ function serializeMotionProject() {
                     } : {}),
                     ...(step.motion === 'DELAY'
                         ? { delaySeconds: step.delaySeconds }
-                        : step.motion === 'MOVJ' || step.motion === 'MOVL'
-                            ? { speed: step.speed, zone: normalizeProgramZone(step.zone) }
+                        : isMotionPointMotion(step.motion)
+                            ? pointMotionSettings(step)
                             : step.motion === 'VIEW'
                             ? { viewSlot: step.viewSlot, viewTransitionSeconds: step.viewTransitionSeconds }
                             : isWaitMotion(step.motion)
@@ -46193,12 +46536,7 @@ function restoreWorkspaceViewConfiguration(configuration) {
             state.viewPresets[slot] = {
                 name: String(preset.name || getDefaultViewPresetName(slot)).slice(0, 24),
                 transitionSeconds: normalizeViewTransitionSeconds(preset.transitionSeconds ?? state.viewTransitionSeconds),
-                camera: {
-                    position: preset.camera.position.map(Number),
-                    target: preset.camera.target.map(Number),
-                    up: preset.camera.up.map(Number),
-                    zoom: Number.isFinite(Number(preset.camera.zoom)) ? Number(preset.camera.zoom) : 1
-                }
+                camera: copyPresetCamera(preset.camera)
             };
         });
     }
@@ -46291,9 +46629,9 @@ function applyWorkspaceCameraState(cameraState) {
     state.camera.lookAt(state.controls.target);
     state.controls.update();
     if (loadedSketchCamera) resetMainOrbitControlsForWorkspaceView();
-    // Ordinary workspaces reuse the controls. Rebase wheel and pan distance on
-    // this restored view instead of carrying a previous close-up's step forward.
-    else resetMainOrbitControlDistances(state.controls, { preserveTarget: true });
+    resetMainOrbitControlDistances(state.controls, { preserveTarget: true,
+        orbitTargetOffset: cameraState.orbitTargetOffset,
+        navigationDistance: restoredNavigationDistance(cameraState, state.controls.getDistance()) });
 }
 
 function findWorkspaceCatalogDefinition(entry) {
@@ -49047,8 +49385,7 @@ function serializeMotionProgramFileStep(step, robotIndexByInstanceId) {
     if (isIoMotion(motion)) Object.assign(record, normalizeProgramIoStep(step));
     if (motion === 'DELAY') record.delaySeconds = step.delaySeconds;
     if (isMotionPointMotion(motion)) {
-        record.speed = step.speed;
-        record.zone = normalizeProgramZone(step.zone);
+        Object.assign(record, pointMotionSettings(step));
     }
     if (motion === 'VIEW') {
         record.viewSlot = step.viewSlot;
@@ -49170,11 +49507,10 @@ function normalizeMotionProgramFileStep(step, jointCount, stepIndex) {
         }
         normalized.delaySeconds = delaySeconds;
     }
-    if (motion === 'MOVJ' || motion === 'MOVL') {
+    if (isMotionPointMotion(motion)) {
         const speed = Number(step.speed);
         if (!isProgramSpeedValid(motion, speed)) throw new Error(`Program step ${stepIndex + 1} has an invalid speed.`);
-        normalized.zone = normalizeProgramZone(step.zone);
-        normalized.speed = speed;
+        Object.assign(normalized, pointMotionSettings(step));
     }
     if (motion === 'VIEW') {
         const viewSlot = Number(step.viewSlot);
@@ -49315,6 +49651,9 @@ function restoreMotionProgramFileData(input) {
             return;
         }
         for (const step of saved.steps) {
+            if (step.motion === 'JUMP' && robot.userData.manifest.robotType !== 'scara') {
+                throw new Error('Jump: SCARA only.');
+            }
             if (isMotionPointMotion(step.motion) && !isProgramSpeedValid(step.motion, step.speed,
                 robot.userData.manifest?.cartesianMotion?.maxSpeed)) {
                 throw new Error(`${step.name}: speed is outside the selected robot's range.`);
@@ -49490,6 +49829,9 @@ function validateMovjTarget(robot, step) {
     if (!Array.isArray(step.joints) || step.joints.length !== joints.length) {
         throw new Error(`${step.name}: joint count mismatch.`);
     }
+    if (robot.userData.updatePalletizer && !palletizerPoseAllowed(step.joints)) {
+        throw new Error(`${step.name}: J2/J3 coupled joint limit exceeded.`);
+    }
     step.joints.forEach((value, index) => {
         const joint = joints[index];
         if (!Number.isFinite(value) || value < joint.definition.min - 1e-7 || value > joint.definition.max + 1e-7) {
@@ -49645,6 +49987,9 @@ function validateWorkOriginMotion(robot, step) {
         || workOrigin.joints.length !== robot.userData.joints.length) {
         throw new Error(`${step.name}: Work Origin을 먼저 등록하세요.`);
     }
+    if (robot.userData.updatePalletizer && !palletizerPoseAllowed(workOrigin.joints)) {
+        throw new Error(`${step.name}: Work Origin exceeds the J2/J3 coupled joint limit.`);
+    }
     workOrigin.joints.forEach((angle, index) => {
         const joint = robot.userData.joints[index];
         if (!Number.isFinite(angle)
@@ -49654,6 +49999,13 @@ function validateWorkOriginMotion(robot, step) {
         }
     });
     return workOrigin;
+}
+
+function planPanelJump(robot, step, command) {
+    if (robot.userData.manifest.robotType !== 'scara') throw new Error('Jump: SCARA only.');
+    const joints = robot.userData.joints;
+    return planScaraJump(joints.map(joint => joint.angle), step.joints, joints,
+        getCurrentTcpPoseBase(robot).position.z, command.jump, command.speed);
 }
 
 function preflightRobotMotion(robot, steps, { reverseRepeat = false, timerOnly = false } = {}) {
@@ -49736,7 +50088,18 @@ function preflightRobotMotion(robot, steps, { reverseRepeat = false, timerOnly =
                 return;
             }
             const motionCommand = resolveMotionSegmentCommand(steps, cursor, direction);
-            if (motionCommand?.motion === 'MOVJ') {
+            if (motionCommand?.motion === 'JUMP') {
+                validateMovjTarget(robot, step);
+                const path = planPanelJump(robot, step, motionCommand);
+                if (collisionStopsMotion()) {
+                    const evaluator = createAutoPathCollisionEvaluator(robot, path.points[0]);
+                    const edgeIsSafe = autoPathJointEdgeChecker(evaluator, autoPathJointBounds(robot));
+                    if (path.points.some((point, i) => i > 0 && !edgeIsSafe(path.points[i - 1], point))) {
+                        throw new Error(step.name + ': collision detected along the Jump path.');
+                    }
+                }
+                applyPlanningJointAngles(robot, step.joints);
+            } else if (motionCommand?.motion === 'MOVJ') {
                 if (!isProgramSpeedValid('MOVJ', motionCommand.speed)) {
                     throw new Error(`${step.name}: MOVJ speed must be 1 to 100%.`);
                 }
@@ -49864,7 +50227,7 @@ function startRobotMotionPlans(plans) {
         validateMotionWaitTargets(playablePlans);
         playablePlans.forEach(({ robot, steps, reverseRepeat }) => preflightRobotMotion(robot, steps, { reverseRepeat }));
     } catch (error) {
-        setMotionProgramStatus('모션 경로 검증에 실패했습니다.', 'error');
+        setMotionProgramStatus(error.message?.startsWith('Jump') ? error.message : '모션 경로 검증에 실패했습니다.', 'error');
         return;
     }
     // A collision is a breakpoint, not an interlock.  Restarting is allowed
@@ -50268,7 +50631,7 @@ function getRobotInterferenceMotionTargetAngles(session) {
     if (isHomeMotion(step.motion)) return validateWorkOriginMotion(session.robot, step).joints;
     const motionCommand = resolveMotionSegmentCommand(session.steps, session.cursor, session.direction);
     if (isMotionPointMotion(step.motion)) validateMovjTarget(session.robot, step);
-    return ['MOVJ', 'MOVL'].includes(motionCommand?.motion) && Array.isArray(step.joints)
+    return isMotionPointMotion(motionCommand?.motion) && Array.isArray(step.joints)
         ? step.joints
         : null;
 }
@@ -50318,13 +50681,14 @@ function clearRobotInterferenceCheck(session) {
     if (session) session.interferenceCheck = null;
 }
 
-function getRobotInterferenceStepSignature(robot, step) {
+function getRobotInterferenceStepSignature(robot, step, session) {
     const workOrigin = isHomeMotion(step?.motion) ? getRobotWorkOrigin(robot) : null;
     return JSON.stringify([
         step?.id || '',
         step?.motion || '',
         step?.joints || [],
         step?.position || [],
+        resolveMotionSegmentCommand(session.steps, session.cursor, session.direction)?.jump,
         workOrigin?.joints || []
     ]);
 }
@@ -50341,7 +50705,7 @@ function createRobotInterferenceCheck(session, timestamp) {
     const motionCommand = isHomeMotion(step.motion)
         ? { motion: 'MOVJ', speed: 100 }
         : resolveMotionSegmentCommand(session.steps, session.cursor, session.direction);
-    if (!['MOVJ', 'MOVL'].includes(motionCommand?.motion)) return { status: 'clear' };
+    if (!isMotionPointMotion(motionCommand?.motion)) return { status: 'clear' };
     const otherRobots = new Set(getArticulatedRobots().filter((candidate) => candidate !== robot));
     if (!otherRobots.size) return { status: 'clear' };
     const collisionModels = getCollisionModels().filter((model) => {
@@ -50351,7 +50715,7 @@ function createRobotInterferenceCheck(session, timestamp) {
     if (!collisionModels.length) return { status: 'clear' };
     if (isMotionPointMotion(step.motion)) validateMovjTarget(robot, step);
     const originalAngles = robot.userData.joints.map((joint) => joint.angle);
-    const stepSignature = getRobotInterferenceStepSignature(robot, step);
+    const stepSignature = getRobotInterferenceStepSignature(robot, step, session);
     const changedRoots = new Set(collisionModels.filter((model) => (
         model === robot || model.userData?.attachmentHost === robot
     )));
@@ -50378,6 +50742,15 @@ function createRobotInterferenceCheck(session, timestamp) {
                 retryAt: timestamp + ROBOT_INTERFERENCE_RECHECK_INTERVAL_MS
             };
         }
+    }
+
+    if (motionCommand.motion === 'JUMP') {
+        const jump = planPanelJump(robot, step, motionCommand);
+        return {
+            status: 'checking', stepId: step.id, stepSignature, direction: session.direction,
+            robot, originalAngles, collisionModels, otherRobots, changedRoots,
+            motion: 'JUMP', jump, sampleIndex: 0, sampleCount: 48, retryAt: 0
+        };
     }
 
     if (motionCommand.motion === 'MOVJ') {
@@ -50439,7 +50812,7 @@ function isRobotInterferencePathClear(session, timestamp = performance.now()) {
         return true;
     }
     const step = session.steps[session.cursor];
-    const stepSignature = getRobotInterferenceStepSignature(session.robot, step);
+    const stepSignature = getRobotInterferenceStepSignature(session.robot, step, session);
     let check = session.interferenceCheck;
     if (check && (
         check.stepId !== step?.id
@@ -50466,7 +50839,7 @@ function isRobotInterferencePathClear(session, timestamp = performance.now()) {
         for (let count = 0; count < ROBOT_INTERFERENCE_SAMPLES_PER_FRAME; count += 1) {
             const index = check.sampleIndex;
             const alpha = index / check.sampleCount;
-            let sample = check.originalAngles.map((angle, jointIndex) => (
+            let sample = check.jump ? check.jump.sample(alpha) : check.originalAngles.map((angle, jointIndex) => (
                 angle + (check.targetAngles[jointIndex] - angle) * alpha
             ));
             if (check.motion === 'MOVL' && index > 0 && index < check.sampleCount) {
@@ -50636,10 +51009,17 @@ function createMotionSegment(session, timestamp) {
     }
 
     const isHome = isHomeMotion(step.motion);
-    const { motion, speed } = isHome
+    const command = isHome
         ? { motion: 'MOVJ', speed: 100 }
         : resolveMotionSegmentCommand(session.steps, session.cursor, session.direction);
+    const { motion, speed } = command;
     if (!isHome) validateMovjTarget(robot, step);
+    if (motion === 'JUMP') {
+        const jump = planPanelJump(robot, step, command);
+        const axes = getExternalAxisSegmentState(robot, step, jump.duration, jump.duration > 0);
+        const duration = jump.duration || axes.externalMotionDuration;
+        return { type: motion, step, startTime: timestamp, jump, ...axes, duration, motionDuration: duration };
+    }
     const workOrigin = isHome ? validateWorkOriginMotion(robot, step) : null;
     const targetAngles = isHome ? workOrigin.joints : step.joints;
     const targetPose = isHome ? workOriginTargetPose(workOrigin) : motionStepTargetPose(step, robot);
@@ -50747,7 +51127,7 @@ function advanceMotionSegment(session, timestamp) {
     }
 
     const rawElapsed = Math.max(0, timestamp - segment.startTime);
-    const moving = ['MOVJ', 'MOVL', 'HOME'].includes(segment.type);
+    const moving = isMotionPointMotion(segment.type) || segment.type === 'HOME';
     const clock = moving ? advanceMotionSpeedClock(segment, rawElapsed, state.programSpeedOverride) : null;
     const elapsed = clock ? clock.elapsedMilliseconds : rawElapsed;
     let linearProgress, progress, frame;
@@ -50789,7 +51169,10 @@ function advanceMotionSegment(session, timestamp) {
         segment.duration = rawElapsed - Math.max(0, elapsed - segment.motionDuration) / clock.scale;
     }
     advanceRobotTravelAxis(robot, segment, elapsed, progress);
-    if (segment.type === 'MOVJ' || segment.type === 'HOME') {
+    if (segment.type === 'JUMP') {
+        segment.jump.sample(progress).forEach((angle, index) => setJointAngle(robot.userData.joints[index], angle, false));
+        robot.updateMatrixWorld(true);
+    } else if (segment.type === 'MOVJ' || segment.type === 'HOME') {
         segment.targetAngles.forEach((target, index) => {
             const value = THREE.MathUtils.lerp(segment.startAngles[index], target, progress);
             setJointAngle(robot.userData.joints[index], frame?.angles?.[index] ?? value, false);
@@ -52401,7 +52784,7 @@ function withCaptureBackground(renderer, background, draw) {
     }
 }
 
-function drawSimulationFrame(renderer, camera, software, background) {
+function drawSimulationFrame(renderer, camera, software, background, live = background === undefined) {
     // undefined keeps the viewer backdrop, null exports an alpha channel.
     const capture = background !== undefined;
     if (!capture) {
@@ -52410,7 +52793,9 @@ function drawSimulationFrame(renderer, camera, software, background) {
         }
     }
     function draw() {
-        if (state.highQuality && !state.sketch.active) {
+        const preview = live && navigationPreviewTimer !== null && renderer === state.renderer
+            && state.highQuality && !state.sketch.active && !state.viewRecording?.active;
+        if (state.highQuality && !state.sketch.active && !preview) {
             try {
                 renderStudio(renderer, state.scene, camera, state.models, software, capture);
                 return;
@@ -52419,7 +52804,7 @@ function drawSimulationFrame(renderer, camera, software, background) {
                 setHighQuality(false, { failed: true });
             }
         }
-        renderStandard(renderer, state.scene, camera, state.models, software);
+        renderStandard(renderer, state.scene, camera, state.models, software, preview && !capture);
     }
     if (capture) withCaptureBackground(renderer, background, draw);
     else draw();
@@ -52428,7 +52813,7 @@ function drawSimulationFrame(renderer, camera, software, background) {
 function renderSimulationScene(renderer, camera) {
     const software = usesSoftwareRasterizer(renderer);
     const draw = () => drawSimulationFrame(renderer, camera, software,
-        state.sketch.active ? undefined : state.captureBackground);
+        state.sketch.active ? undefined : state.captureBackground, true);
     // CPU rasterizers in VMs can block the transport timer during AO passes.
     // Keep every original mesh, transform and collision shape; omit only the
     // optional lighting post-process and render at the existing reduced DPR.
@@ -52559,7 +52944,7 @@ function fitCameraToBounds(bounds, { topOnly = false } = {}) {
     state.controls.target.copy(center);
     state.camera.lookAt(center);
     state.controls.update();
-    resetMainOrbitControlDistances(state.controls);
+    resetMainOrbitControlDistances(state.controls, { preserveTarget: true });
     if (state.snapMoveMode) captureSimulationSnapMarkerReferenceDistance();
     requestRender();
     return true;
@@ -52585,7 +52970,7 @@ const robotModelPicker = createRobotModelPicker(el.modelSelect);
 
 async function populateModelList() {
     try {
-        const res = await fetch('./models/models.json?v=20261031-r35-r50-11');
+        const res = await fetch('./models/models.json?v=20261226-s7-b10');
         const list = await res.json();
         state.catalog.clear();
         el.modelSelect.innerHTML = '<option value="" disabled selected></option>';
@@ -52604,6 +52989,7 @@ async function populateModelList() {
                 const opt = document.createElement('option');
                 opt.value = catalogKey;
                 opt.textContent = m.name;
+                if (m.firmwareModel) opt.title = m.firmwareModel;
                 (currentGroup || el.modelSelect).appendChild(opt);
             }
         });

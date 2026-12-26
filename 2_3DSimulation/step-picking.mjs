@@ -12,12 +12,13 @@ const point = new THREE.Vector3();
 
 function buildIndex(source) {
     const { index, attributes: { position } } = source;
+    const count = index?.count ?? position.count;
     const boxes = [];
-    for (let start = 0; start < index.count; start += span) {
-        const end = Math.min(start + span, index.count);
+    for (let start = 0; start < count; start += span) {
+        const end = Math.min(start + span, count);
         const bounds = new THREE.Box3();
         for (let i = start; i < end; ++i) {
-            point.fromBufferAttribute(position, index.getX(i));
+            point.fromBufferAttribute(position, index ? index.getX(i) : i);
             bounds.expandByPoint(point);
         }
         boxes.push(bounds);
@@ -31,7 +32,7 @@ function buildIndex(source) {
     geometry.boundingBox = source.boundingBox;
     geometry.boundingSphere = source.boundingSphere;
     const query = new THREE.Mesh(geometry, null);
-    const entry = { boxes, query, position, index, vertices: position.version, indices: index.version };
+    const entry = { boxes, query, position, index, vertices: position.version, indices: index?.version };
     indexes.set(source, entry);
     return entry;
 }
@@ -39,7 +40,7 @@ function buildIndex(source) {
 export function raycastStepMesh(raycaster, hits) {
     const source = this.geometry;
     const { index, attributes: { position } } = source;
-    if (!index || index.count < span * 4 || source.drawRange.start !== 0 || source.drawRange.count !== Infinity) {
+    if ((index?.count ?? position.count) < span * 4 || source.drawRange.start !== 0 || source.drawRange.count !== Infinity) {
         return THREE.Mesh.prototype.raycast.call(this, raycaster, hits);
     }
     if (!source.boundingSphere) source.computeBoundingSphere();
@@ -49,8 +50,9 @@ export function raycastStepMesh(raycaster, hits) {
     if (source.boundingBox && !localRay.intersectsBox(source.boundingBox)) return;
     let cached = indexes.get(source);
     if (cached?.position !== position || cached.index !== index || cached.vertices !== position.version
-        || cached.indices !== index.version) cached = buildIndex(source);
+        || cached.indices !== index?.version) cached = buildIndex(source);
     const { boxes, query } = cached;
+    query.geometry.groups = source.groups;
     query.matrixWorld.copy(this.matrixWorld);
     query.material = this.material;
     const first = hits.length;
@@ -66,4 +68,25 @@ export function raycastStepMesh(raycaster, hits) {
     } finally {
         query.material = null;
     }
+}
+
+// Camera queries only need the nearest distance. Reuse the STEP spatial
+// index for ordinary static meshes (including unindexed STL robot links),
+// leaving custom picking, deformed vertices and instance transforms intact.
+export function nearestSurfaceDistance(raycaster, meshes) {
+    let nearest;
+    const hits = [];
+    for (const mesh of meshes) {
+        if (!mesh.layers.test(raycaster.layers)) continue;
+        const position = mesh.geometry.attributes.position;
+        if (mesh.raycast === THREE.Mesh.prototype.raycast && !mesh.isSkinnedMesh && !mesh.isInstancedMesh
+            && !mesh.morphTargetInfluences && !position.isInterleavedBufferAttribute) {
+            raycastStepMesh.call(mesh, raycaster, hits);
+        } else mesh.raycast(raycaster, hits);
+        for (const hit of hits) {
+            if (nearest === undefined || hit.distance < nearest) nearest = hit.distance;
+        }
+        hits.length = 0;
+    }
+    return nearest;
 }

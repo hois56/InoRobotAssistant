@@ -340,6 +340,8 @@
     "프로젝트를 불러왔지만 일부 항목을 복원하지 못했습니다.": "The project was loaded, but some items could not be restored.",
     "{name}을(를) 불러왔습니다.": "Loaded {name}.",
     "시뮬레이션 프로젝트 불러오기에 실패했습니다.": "The simulation project could not be loaded.",
+    "4축 팔레타이징 로봇": "4-Axis Palletizing Robot",
+    "대형": "Large",
     "로봇 모델 선택": "Robot Model Selection",
     "로봇 모델을 변경하거나 추가할 수 있습니다. 아래에서 작업을 선택하세요.": "You can replace or add a robot model. Choose an action below.",
     "현재 로봇 모델이 {count}개 있습니다. 선택한 로봇만 {name}으로 변경할지 새 로봇으로 추가할지 선택하세요.": "There are currently {count} robot models. Choose whether to replace only the selected robot with {name} or add it as a new robot.",
@@ -748,6 +750,10 @@
     "치수 기준 모델 배치": "Dimension-based model placement",
     "포인트 번호": "Point number",
     "포인트 라벨": "Point label",
+    "출발점에서 수직 상승할 높이": "Vertical lift from the start point",
+    "베이스 좌표계의 중간 Z 높이": "Intermediate Z height in the base frame",
+    "도착점까지 수직 하강할 높이": "Vertical descent to the target",
+    "수평 이동 중 최고점 위치": "Peak position along horizontal travel",
     "전환 방식": "Transition",
     "비연속": "Stop",
     "연속": "Blend",
@@ -3005,5 +3011,13 @@
     "OLP 명령": "OLP command",
     "OLP 대기": "OLP wait"
   },
-  "patterns": []
+  "patterns": [],
+  "로봇 종류": "Robot Type",
+  "천장형": "Ceiling",
+  "고강성": "Heavy Duty",
+  "중공형": "Hollow Wrist",
+  "기타": "Other",
+  "분류": "Class",
+  "소형": "Small",
+  "중형": "Medium"
 }

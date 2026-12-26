@@ -14,20 +14,36 @@ const options=folder=>({modelFolder:folder,modelName:data.models[folder].catalog
     startJoints:data.models[folder].axisCount===6?[0,-30,40,0,20,0]:[0,-30,-40,0],
     endJoints:data.models[folder].axisCount===6?[20,-25,50,15,25,30]:[20,10,-70,30]});
 
-test('catalog identity selects all 15 priority models and 31 INT defaults',()=>{
-    assert.equal(Object.keys(data.models).length,31);
-    assert.equal(Object.values(data.models).filter(row=>row.defaultVariantId).length,31);
+test('catalog identity selects all 15 priority models and 40 dynamics defaults',()=>{
+    assert.equal(Object.keys(data.models).length,40);
+    assert.equal(Object.values(data.models).filter(row=>row.defaultVariantId).length,40);
     assert.equal(Object.values(data.models).filter(row=>row.priority<=8).length,15);
     for(const row of catalog) {
         const selected=resolve({modelFolder:row.folder,modelName:row.name,robotType:row.robotType});
+        if (row.robotType === 'palletizer') {
+            assert.equal(selected,null);
+            assert.equal(row.rapidMove.enabled,false);
+            continue;
+        }
         const configured=data.models[row.folder];
         assert.deepEqual(configured.geometry,row.structure,`${row.folder} exact geometry`);
         assert.equal(configured.sourceSelectionRequired,false);
         assert.equal(selected.sourceModel,configured.defaultVariantId);
-        assert.equal(selected.model.isIntVariant,true);
+        assert.equal(selected.model.isIntVariant,!['IR-R30-185','IR-R35-320'].includes(row.folder));
         assert.match(selected.model.sourceSha256,/^[a-f0-9]{64}$/);
         assert.equal(resolve({modelName:row.folder}).sourceModel,selected.sourceModel);
         assert.equal(resolve({modelName:row.name}).sourceModel,selected.sourceModel);
+    }
+});
+
+test('R35-185 and R50 retain the same dynamics for saved and temporary display names',()=>{
+    for(const folder of ['IR-R35-185','IR-R50-250']){
+        const name=folder+'S-INT';
+        const source=resolve({modelFolder:folder}).sourceModel;
+        for(const modelName of [name,name+' (임시)']){
+            assert.equal(resolve({modelName}).sourceModel,source);
+            assert.equal(resolve({modelFolder:folder,modelName}).sourceModel,source);
+        }
     }
 });
 

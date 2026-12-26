@@ -7,7 +7,7 @@ body[data-design-page],body.panel-popout-body{
  --inorobot-language-bg:#18212c;--inorobot-language-border:#3c4d61;--inorobot-language-text:#dce7f3;
  color-scheme:dark;margin:0;color:var(--ino-primary);background-color:var(--ino-bg);
  background-image:radial-gradient(ellipse at 92% 0%,rgba(37,113,182,.12),transparent 48%),radial-gradient(ellipse at 0% 85%,rgba(33,105,109,.06),transparent 44%);
- font-family:'Inter','Noto Sans KR','Noto Sans SC',system-ui,sans-serif;-webkit-font-smoothing:antialiased
+ -webkit-font-smoothing:antialiased
 }
 body:is([data-design-page="tool"],[data-design-page="simulation"],[data-design-page="servo"]),[data-theme-accent="teal"]{--page-accent:#88dfcc;--page-edge:#3b746e;--page-button:#135e54;--page-button-hover:#196e62;--page-icon-top:#226b61;--page-icon-bottom:#163e3b}
 body:is([data-design-page="debugging"],[data-design-page="calibration"]),[data-theme-accent="gold"]{--page-accent:#f2ca8b;--page-edge:#836638;--page-button:#79561f;--page-button-hover:#8a6123;--page-icon-top:#806230;--page-icon-bottom:#47371f}
@@ -64,7 +64,7 @@ body[data-design-page] :is(.history-section-title,.history-entry-title){color:va
 body[data-design-page="home"]{display:block;padding:0;min-height:100vh}
 body[data-design-page="home"] > main{width:min(1184px,calc(100% - 80px));max-width:1184px;margin:40px auto 0;align-items:stretch}
 body[data-design-page="home"] .home-intro{margin:16px 0 56px;text-align:center}
-body[data-design-page="home"] .home-intro h1{font-family:'Outfit','Inter',sans-serif;font-size:72px;font-weight:800;line-height:1.1;letter-spacing:-.025em;margin-bottom:16px}
+body[data-design-page="home"] .home-intro h1{font-size:72px;font-weight:800;line-height:1.1;letter-spacing:-.025em;margin-bottom:16px}
 body[data-design-page="home"] .title-gradient{background:linear-gradient(135deg,#e0e7ff 0%,#38bdf8 50%,#34d399 100%);background-clip:text;-webkit-background-clip:text;color:transparent;-webkit-text-fill-color:transparent}
 body[data-design-page="home"] .home-intro p{font-size:20px;line-height:1.7;max-width:672px;margin:0 auto;color:var(--ino-secondary)}
 body[data-design-page="home"] .ambient-glow{display:block}

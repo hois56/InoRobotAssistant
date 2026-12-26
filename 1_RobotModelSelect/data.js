@@ -4025,15 +4025,7 @@ const accessoriesList = [
         "name": "Homing tool",
         "description": "Zero position calibration",
         "spec": "-",
-        "target_models": "R4, R4H, R10H, R10-110, R11"
-    },
-    {
-        "code": "32022076",
-        "type": "Zeroing tool",
-        "name": "R7H zero point calibration tool",
-        "description": "Zero position calibration",
-        "spec": "J1–J6",
-        "target_models": "R7H"
+        "target_models": "R4, R4H, R7H, R10H, R10-110, R11"
     },
     {
         "code": "01660015",

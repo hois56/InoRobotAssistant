@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { SceneRecording } from './scene-recording.mjs?v=20261223b1';
-import { renderWithContactAO, disposeContactAO } from './contact-ambient-occlusion.mjs?v=20261216-quality-1';
-import { renderStudio, disposeStudio } from './studio-rendering.mjs?v=20261216-quality-1';
+import { SceneRecording } from './scene-recording.mjs?v=20261226-shadow-b5';
+import { renderWithContactAO, disposeContactAO } from './contact-ambient-occlusion.mjs?v=20261226-shadow-b5';
+import { renderStudio, disposeStudio } from './studio-rendering.mjs?v=20261226-s7-b9&shadow=20261226-b5';
 import { usesSoftwareRasterizer, RenderFrameLimit } from './software-renderer.mjs?v=frame-limit-1';
 import { uiText, uiFormat } from './ui-language.mjs';
 import { FPS, recordingSize, selectFormat, encodeVideo } from './recording-video.mjs?v=20261223b1';

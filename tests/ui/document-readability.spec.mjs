@@ -410,3 +410,28 @@ test('PDF preview takes its visible title from the file name, not the PDF metada
     await expect(preview.getByRole('heading', {name: 'InoRobotLab User Guide.pdf', exact: true})).toBeVisible();
     await expect(preview.locator('iframe')).toHaveAttribute('src', /Software_manual\/EN\/InoRobotLab%20User%20Guide\.pdf$/);
 });
+
+test('한국어 전용 문서는 다른 항목의 KR 열에 맞춰 정렬하고 EN 칸은 비워 둔다', async ({page}) => {
+    await page.setViewportSize({width: 1280, height: 900});
+    await openDocuments(page);
+    const rowById = id => page.locator('#manualList .manual-item', {has: page.locator(`[data-id="${id}"]`)});
+    const dual = rowById('scara_s_guide');
+    const pendingKr = rowById('communication_setting_guide');
+    const krOnly = rowById('remote_io_list');
+    const krEdu = rowById('edu_intro_1');
+    const krDownloadOnly = rowById('edu_advanced_string_api');
+
+    const dualKr = await dual.locator('[data-edition="KR"] .manual-language-code').boundingBox();
+    const dualEn = await dual.locator('[data-edition="EN"]').boundingBox();
+    const pendingKrBox = await pendingKr.locator('[data-edition="KR"] .manual-language-code').boundingBox();
+    expect(Math.abs(pendingKrBox.x - dualKr.x)).toBeLessThanOrEqual(1);
+
+    for (const row of [krOnly, krEdu, krDownloadOnly]) {
+        await expect(row.locator('[data-edition="EN"]')).toHaveCount(0);
+        await expect(row.locator('.manual-pending')).toHaveCount(0);
+        const krCode = await row.locator('[data-edition="KR"] .manual-language-code').boundingBox();
+        const krGroup = await row.locator('[data-edition="KR"]').boundingBox();
+        expect(Math.abs(krCode.x - dualKr.x)).toBeLessThanOrEqual(1);
+        expect(krGroup.x + krGroup.width).toBeLessThan(dualEn.x);
+    }
+});

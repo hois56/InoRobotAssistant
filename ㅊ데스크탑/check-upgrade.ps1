@@ -12,6 +12,9 @@ function New-InstalledFixture([string]$version){
     [IO.File]::WriteAllText((Join-Path $path 'InoRobot.exe'),'fixture')
     [IO.File]::WriteAllText((Join-Path $path 'groups.json'),'[]')
 }
+$version=$assembly.GetType('Build').GetField('Version').GetRawConstantValue()
+$release=$version.Split('b')[0]
+$higherBeta="${release}b99"
 New-InstalledFixture '0.1.0b1'
 New-InstalledFixture '0.1.0b2'
 New-InstalledFixture '0.1.0b3'
@@ -19,7 +22,7 @@ $old=Join-Path $root '0.1.0b3'
 $null=New-Item -ItemType Directory -Path "$old/2_3DSimulation/bridge","$old/packed"
 [IO.File]::WriteAllText("$old/2_3DSimulation/bridge/InoRobotVirtualControllerBridge.zip",'old')
 [IO.File]::WriteAllText("$old/packed/$('a'*64)",'old')
-New-InstalledFixture '0.1.0b99'
+New-InstalledFixture $higherBeta
 New-InstalledFixture '0.1.0'
 [IO.File]::WriteAllText((Join-Path $root '0.1.0b2/notes.txt'),'keep')
 $install=$setup.GetMethod('Install',$flags)
@@ -34,10 +37,9 @@ try {
 }
 if(!(Test-Path -LiteralPath "$root/0.1.0b2/ready")){throw 'Previous version lost during failure'}
 $install.Invoke($null,@($root,[string[]]@(),$root,$null,[Threading.CancellationToken]::None))
-$version=$assembly.GetType('Build').GetField('Version').GetRawConstantValue()
 $removed=@('0.1.0b1','0.1.0b2/InoRobot.exe','0.1.0b2/ready','0.1.0b3')
 $retained=@('0.1.0b2/notes.txt','0.1.0/ready',"$version/ready",'Launcher.exe')
-if($version -eq '0.1.0'){$removed += '0.1.0b99'}else{$retained += '0.1.0b99/ready'}
+if($version -eq $release){$removed += $higherBeta}else{$retained += "$higherBeta/ready"}
 foreach($f in $removed){
     if(Test-Path -LiteralPath (Join-Path $root $f)){throw "Old version left behind: $f"}
 }

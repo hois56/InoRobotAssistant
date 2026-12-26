@@ -1,4 +1,4 @@
-import { ROBOT_JOINT_ACCENTS } from './robot-joint-accent-faces.mjs?v=20261031-r50-flange-12';
+import { ROBOT_JOINT_ACCENTS } from './robot-joint-accent-faces.mjs?v=20261226-s7-b12';
 import { SCARA_LOWER_COVERS } from './scara-lower-cover-faces.mjs?v=20261031-r16-clean-10';
 export const ROBOT_JOINT_ACCENT_COLOR = 0x009cde;
 export const SCARA_LOWER_COVER_COLOR = 0xb6b6bb;
@@ -140,19 +140,20 @@ export function studioBandSource(source) {
 
 // Split only the triangles crossed by the paint boundary. Both colours retain
 // the same position and interpolated normal at the seam.
-export function clipStudioBand(result, boundary, budget, axis = 0) {
+export function clipStudioBand(result, boundary, budget, axis = 0, reverse = false) {
     const { position, normal } = result.attributes;
     const original = result.index.array;
     const group = result.groups.find(g => g.materialIndex === 2);
     if (!group || result.attributes.color) return false;
     const body = { positions: [], normals: [], indices: [] };
     const accent = { positions: [], normals: [], indices: [] };
+    const lower = reverse ? body : accent, upper = reverse ? accent : body;
     for (let i = group.start; i < group.start + group.count; i += 3) {
         const a = original[i], b = original[i + 1], c = original[i + 2];
         const xa = position.array[a * 3 + axis], xb = position.array[b * 3 + axis], xc = position.array[c * 3 + axis];
-        if (Math.max(xa, xb, xc) <= boundary) accent.indices.push(a, b, c);
-        else if (Math.min(xa, xb, xc) >= boundary) body.indices.push(a, b, c);
-        else splitBand([a, b, c].map(j => readVertex(position, normal, j)), axis, boundary, accent, body, true);
+        if (Math.max(xa, xb, xc) <= boundary) lower.indices.push(a, b, c);
+        else if (Math.min(xa, xb, xc) >= boundary) upper.indices.push(a, b, c);
+        else splitBand([a, b, c].map(j => readVertex(position, normal, j)), axis, boundary, lower, upper, true);
     }
     const extra = (body.positions.length + accent.positions.length) / 3;
     const count = original.length - group.count + body.indices.length + accent.indices.length + extra;

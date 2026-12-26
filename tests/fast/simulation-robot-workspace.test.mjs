@@ -32,7 +32,9 @@ test('각 로봇의 CAD 작업 영역이 베이스 기준 도달 반경과 상�
         }
         const [a, b, c, d] = structure;
         const scara = robotType === 'scara';
-        const reach = a + b + (scara ? 0 : Math.hypot(c, d));
+        const maxJ2Rad = Math.min(90, Math.max(Math.abs(limits[1][0]), Math.abs(limits[1][1]))) * Math.PI / 180;
+        const pl = robotType === 'palletizer';
+        const reach = a + (scara ? b : b * Math.sin(maxJ2Rad) + (pl ? c + d : Math.hypot(c, d)));
         // The two original STL files approximate the outer arc with coarse chords.
         assert.ok(Math.abs(outer - reach) < (rawStl ? 5 : 1), folder + ' reach ' + outer);
         if (scara) {
@@ -42,6 +44,8 @@ test('각 로봇의 CAD 작업 영역이 베이스 기준 도달 반경과 상�
             if (folder === 'IR-S7-60Z20') {
                 assert.ok(Math.abs(inner - 162.63) < 0.1 && Math.abs(rear + 492.46) < 0.1, 'S7 center and rear cutouts');
             }
+        } else if (pl) {
+            assert.ok(bottom < 0 && top > structure[5] + b - structure[4], folder + ' PL vertical reach');
         } else {
             assert.ok(bottom < 0 && top > reach, folder + ' vertical reach');
         }

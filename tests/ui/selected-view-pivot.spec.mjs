@@ -31,6 +31,132 @@ async function setup(page) {
     return errors;
 }
 
+async function dragView(page, button, dx, dy = 0) {
+    const { x, y } = await page.evaluate(() => {
+        const rect = window.__pivotTest.state.renderer.domElement.getBoundingClientRect();
+        return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+    });
+    await page.mouse.move(x, y);
+    await page.mouse.down({ button });
+    await page.mouse.move(x + dx, y + dy, { steps: 3 });
+    await page.mouse.up({ button });
+}
+
+async function readOrbit(page) {
+    return page.evaluate(() => {
+        const { controls, camera } = window.__pivotTest.state;
+        return { target: controls.target.toArray(), eye: camera.position.toArray(), radius: controls.getDistance() };
+    });
+}
+
+async function wheelSteps(page, steps) {
+    await page.evaluate(steps => {
+        const canvas = window.__pivotTest.state.renderer.domElement;
+        const r = canvas.getBoundingClientRect();
+        for (let i = 0; i < Math.abs(steps); i++) canvas.dispatchEvent(new WheelEvent('wheel', {
+            clientX: r.left + .65 * r.width, clientY: r.top + .65 * r.height,
+            deltaY: Math.sign(steps) * 100, cancelable: true, bubbles: true
+        }));
+    }, steps);
+}
+
+test('전체 보기 직후 첫 회전과 확대·이동을 왕복한 뒤의 회전은 같은 중심을 쓴다', async ({ page }) => {
+    await setup(page);
+    await page.locator('#btn-reset-view').click();
+    const fit = await readOrbit(page);
+    await dragView(page, 'left', 40);
+    const first = await readOrbit(page);
+    await page.locator('#btn-reset-view').click();
+    for (const steps of [19, 24]) {
+        await wheelSteps(page, -steps);
+        await dragView(page, 'right', 42, -14);
+        await wheelSteps(page, steps - 6);
+        await dragView(page, 'right', -42, 14);
+        await wheelSteps(page, 6);
+    }
+    const returned = await readOrbit(page);
+    await dragView(page, 'left', 40);
+    const last = await readOrbit(page);
+    const error = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]));
+    expect(error(returned.eye, fit.eye)).toBeLessThan(1e-5);
+    expect.soft(error(first.target, fit.target)).toBeLessThan(1e-5);
+    expect.soft(error(last.target, fit.target)).toBeLessThan(1e-5);
+    expect.soft(error(first.eye, last.eye)).toBeLessThan(1e-5);
+});
+
+test('회전 중심을 지나 확대하고 대략 복귀하면 남겨 둔 팬 이동만큼만 중심이 옮겨진다', async ({ page }) => {
+    await setup(page);
+    const before = await readOrbit(page);
+    await wheelSteps(page, -22);
+    await dragView(page, 'right', 46, 12);
+    await wheelSteps(page, 21);
+    await dragView(page, 'right', -43, -12);
+    const returned = await readOrbit(page);
+    await dragView(page, 'left', 35);
+    const after = await readOrbit(page);
+    const expected = await page.evaluate(() => {
+        const { camera, renderer } = window.__pivotTest.state;
+        return 3 * 2 * Math.hypot(800, 450) * Math.tan(camera.fov * Math.PI / 360) / renderer.domElement.clientHeight;
+    });
+    expect(after.radius).toBeCloseTo(before.radius * .94, 5);
+    expect(after.target[0]).toBeCloseTo(-expected, 5);
+    expect(after.target[1]).toBeCloseTo(0, 5);
+    expect(after.target[2]).toBeCloseTo(0, 5);
+    expect(after.target).toEqual(returned.target);
+});
+
+test('선택 중심을 켜도 우클릭을 다시 누를 때 직전 팬을 취소하지 않는다', async ({ page }) => {
+    await setup(page);
+    await page.evaluate(() => {
+        const a = window.__pivotTest;
+        a.selectSceneModelPart(a.state.models[0], a.state.models[0].children[0]);
+    });
+    await page.locator('#btn-selected-view-pivot').click();
+    const initial = await readOrbit(page);
+    await wheelSteps(page, -5);
+    await dragView(page, 'right', 40, -15);
+    await dragView(page, 'right', -40, 15);
+    await wheelSteps(page, 5);
+    const back = await readOrbit(page);
+    await dragView(page, 'left', 30);
+    const rotated = await readOrbit(page);
+    initial.eye.forEach((v, i) => expect.soft(back.eye[i]).toBeCloseTo(v, 5));
+    initial.target.forEach((v, i) => expect.soft(rotated.target[i]).toBeCloseTo(v, 5));
+    expect(rotated.radius).toBeCloseTo(initial.radius, 5);
+});
+
+test('확대·축소를 왕복해도 모델 뒤쪽의 벽이 회전 중심을 가져가지 않는다', async ({ page }) => {
+    await setup(page);
+    await page.evaluate(() => {
+        const a = window.__pivotTest;
+        const wall = a.createPrimitiveShapeRoot('box', { x: 6000, y: 20, z: 6000 });
+        wall.position.set(500, 2600, -3000);
+        a.state.scene.add(wall); a.state.models.push(wall);
+    });
+    for (const selected of [false, true]) {
+        if (selected) {
+            await page.evaluate(() => {
+                const a = window.__pivotTest;
+                a.selectSceneModelPart(a.state.models[0], a.state.models[0].children[0]);
+            });
+            await page.locator('#btn-selected-view-pivot').click();
+        }
+        await page.evaluate(selected => {
+            const { controls, camera } = window.__pivotTest.state;
+            const x = selected ? 500 : 0;
+            controls.target.set(x, 200, 140);
+            camera.position.set(x, -800, 140);
+            controls.update();
+        }, selected);
+        await wheelSteps(page, -5);
+        await wheelSteps(page, 5);
+        await dragView(page, 'left', 32);
+        const after = await readOrbit(page);
+        expect.soft(after.radius, 'selected=' + selected).toBeCloseTo(1000, 5);
+        expect.soft(after.target[1]).toBeCloseTo(200, 5);
+    }
+});
+
 test('선택 중심 토글은 초기화 오른쪽에 있고 모델·부품·이동을 따르며 OFF는 현재 뷰를 유지한다', async ({ page }) => {
     const errors = await setup(page);
     const toggle = page.locator('#btn-selected-view-pivot');

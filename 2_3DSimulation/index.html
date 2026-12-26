@@ -6,11 +6,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description" content="Simulate INOVANCE robots and 3D models and test JOG motion.">
     <title>3D Simulation | INOVANCE</title>
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="fonts/fontawesome-6.4.2/fontawesome.min.css">
     <link rel="stylesheet" href="fonts/fontawesome-6.4.2/webfonts.css">
     <link rel="stylesheet" href="/shared/brand-colors.css?v=20261120-blue">
-    <link rel="stylesheet" href="style.css?v=20261223b2&amp;bars=3&amp;ptsPanel=2&amp;points=20261214-point-labels-2&amp;controllers=20261102-delete-1&amp;vision=20261109-lab-2&amp;objectHome=20261107-1&amp;conveyorTracking=20261121-conveyor-title&amp;standardInput=20261114-inputs65-1&amp;conveyorSize=20261117-1&amp;modelSize=20261117-2&amp;theme=20261121-program-controls&amp;modelSelect=20261118-1&amp;header=20261120-headings&amp;toolbar=20261123-fps-control&amp;status=20261123-font-1&amp;record=20261120-5&amp;toolbarFont=20261121-1&amp;placementButtons=20261121-2&amp;viewGrip=20261121-1&amp;toolbarIcons=20261121-1&amp;shapePanel=20261121-1&amp;visionLabels=20261121-1&amp;panelHeaders=20261123-1&amp;studio=20261213-black-view-1&amp;jog=20261213-tenths-1&amp;mountContact=20261213-1&amp;programWidth=20261213-1&amp;assembly=20261215-1">
+    <link rel="stylesheet" href="style.css?v=20261226-jog-b22&amp;fonts=20261226&amp;bars=3&amp;ptsPanel=2&amp;points=20261214-point-labels-2&amp;controllers=20261102-delete-1&amp;vision=20261109-lab-2&amp;objectHome=20261107-1&amp;conveyorTracking=20261121-conveyor-title&amp;standardInput=20261114-inputs65-1&amp;conveyorSize=20261117-1&amp;modelSize=20261117-2&amp;theme=20261121-program-controls&amp;modelSelect=20261118-1&amp;header=20261120-headings&amp;toolbar=20261123-fps-control&amp;status=20261123-font-1&amp;record=20261120-5&amp;toolbarFont=20261121-1&amp;placementButtons=20261121-2&amp;viewGrip=20261121-1&amp;toolbarIcons=20261121-1&amp;shapePanel=20261121-1&amp;visionLabels=20261121-1&amp;panelHeaders=20261123-1&amp;studio=20261213-black-view-1&amp;jog=20261213-tenths-1&amp;mountContact=20261213-1&amp;programWidth=20261213-1&amp;assembly=20261215-1">
     <link rel="stylesheet" href="curve-trajectory.css?v=20261223b1">
     <script async src="https://unpkg.com/es-module-shims@1.8.0/dist/es-module-shims.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" defer></script>
@@ -24,9 +23,8 @@
       }
     }
     </script>
-    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@700&family=Noto+Sans+KR:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/Language/runtime/i18n.css?v=20261121-header-font">
-    <script src="/Language/runtime/locales-data.js?v=69a0fc31fb7b" defer></script>
+    <link rel="stylesheet" href="/Language/runtime/i18n.css?v=20261226-fonts">
+    <script src="/Language/runtime/locales-data.js?v=2f6e370aa4a3" defer></script>
     <script src="/Language/runtime/icon-fallback.js" defer></script>
     <script src="/analytics-config.js"></script>
     <script src="/analytics.js" defer></script>
@@ -46,8 +44,8 @@
     <meta name="twitter:description" content="Simulate INOVANCE robots and 3D models and test JOG motion.">
     <!-- SUBPAGE-SEO:END -->
     <link rel="stylesheet" href="olp-generator-support.css?v=20261220-1">
-    <link rel="stylesheet" href="workspace-light.css?v=20261223b1&amp;bars=2&amp;toolbar=20261123-fps-control">
-    <link rel="stylesheet" href="trace-panel.css?v=20261223b2">
+    <link rel="stylesheet" href="workspace-light.css?v=20261223b1&amp;fonts=20261226&amp;bars=2&amp;toolbar=20261123-fps-control">
+    <link rel="stylesheet" href="trace-panel.css?v=20261223b2&amp;fonts=20261226">
     <style>
         #simulation-boot-failure[hidden],
         body.simulation-boot-failed > :not(#simulation-boot-failure) { display: none !important; }
@@ -75,7 +73,7 @@
         <button type="button"></button>
     </section>
     <script type="module" id="rust-simulator" src="./rust-ui.mjs?v=20261126-boot-recovery"
-        data-main="main.js?v=20261223b2&amp;bars=3&amp;ptsPanel=2&amp;recovery=20261213-models&amp;rapid=20261214-zone-2&amp;olp=20261220-layout-3&amp;tcp=20261102-multi-center-1&amp;clipboard=20261102-name-color-1&amp;points=20261214-point-labels-1&amp;pts=20261117-delete-1&amp;params=20261102-dat-export-1&amp;vacuum=20261102-face-navigation-1&amp;toolMenu=20261102-actions-1&amp;toolFinish=20261214-2&amp;snap=20261102-type-selection-1&amp;undo=20261102-history-1&amp;controllers=20261102-delete-1&amp;vacuumRange=20261102-vacuum-range-2&amp;inputFix=20261125-jog-decimal&amp;stepColors=20261103-direct-1&amp;glbUnits=20261103-1&amp;glbCollision=20261103-1&amp;mountContact=20261213-2&amp;vision=20261126-native-vision&amp;objectHome=20261107-1&amp;conveyorTracking=20261124-single-source&amp;conveyorTransport=20261123-1&amp;standardInput=20261114-inputs65-1&amp;logo=20261117-outline-2&amp;trajectory=20261117-selection-1&amp;tact=20261114-1&amp;motionLimits=20261114-1&amp;conveyorSize=20261117-1&amp;modelSize=20261117-2&amp;theme=20261120-blue&amp;panelLanguage=20261118-1&amp;fullscreenBars=20261118-2&amp;modelSelect=20261118-2&amp;rust=20261119-1&amp;record=20261215-2&amp;jogPick=20261121-1&amp;popupDrag=20261121-2&amp;robotPlacement=20261121-1&amp;moveShortcut=20261121-1&amp;autoPlacement=20261121-2&amp;stepImport=20261216-step-fast-1&amp;toolbarIcons=20261121-1&amp;panelHeading=20261121-1&amp;solidWorks=20261121-3&amp;rustOutline=20261121-1&amp;rustCollision=20261122-1&amp;vacuumContact=20261123-2&amp;trackingFeedback=20261123-grip-time-3&amp;sensorLight=20261123-2&amp;scaraConduit=20261212-fittings&amp;j6Flange=20261123-2&amp;settings=20261123-live-1&amp;fpsControl=20261123-1&amp;labCamera=20261126-readiness&amp;studio=20261220-ports-1&amp;outline=20261217-tool-selection-1&amp;equipment=20261217-rotary-copy-1&amp;catalog=20261214-1&amp;jog=20261216-reach-1&amp;orbit=20261218-workspace-wheel-1&amp;programWidth=20261213-1&amp;workRadius=20261215-3&amp;assembly=20261216-quality-1&amp;mass=20261216-1"
+        data-main="main.js?v=20261226-row-b19&amp;bars=3&amp;ptsPanel=2&amp;recovery=20261213-models&amp;rapid=20261214-zone-2&amp;olp=20261220-layout-3&amp;tcp=20261102-multi-center-1&amp;clipboard=20261102-name-color-1&amp;points=20261214-point-labels-1&amp;pts=20261117-delete-1&amp;params=20261102-dat-export-1&amp;vacuum=20261102-face-navigation-1&amp;toolMenu=20261102-actions-1&amp;toolFinish=20261214-2&amp;snap=20261102-type-selection-1&amp;undo=20261102-history-1&amp;controllers=20261102-delete-1&amp;vacuumRange=20261102-vacuum-range-2&amp;inputFix=20261125-jog-decimal&amp;stepColors=20261103-direct-1&amp;glbUnits=20261103-1&amp;glbCollision=20261103-1&amp;mountContact=20261213-2&amp;vision=20261126-native-vision&amp;objectHome=20261107-1&amp;conveyorTracking=20261124-single-source&amp;conveyorTransport=20261123-1&amp;standardInput=20261114-inputs65-1&amp;logo=20261117-outline-2&amp;trajectory=20261117-selection-1&amp;tact=20261114-1&amp;motionLimits=20261114-1&amp;conveyorSize=20261117-1&amp;modelSize=20261117-2&amp;theme=20261120-blue&amp;panelLanguage=20261118-1&amp;fullscreenBars=20261118-2&amp;modelSelect=20261118-2&amp;rust=20261119-1&amp;record=20261215-2&amp;jogPick=20261121-1&amp;popupDrag=20261121-2&amp;robotPlacement=20261121-1&amp;moveShortcut=20261121-1&amp;autoPlacement=20261121-2&amp;stepImport=20261216-step-fast-1&amp;toolbarIcons=20261121-1&amp;panelHeading=20261121-1&amp;solidWorks=20261121-3&amp;rustOutline=20261121-1&amp;rustCollision=20261122-1&amp;vacuumContact=20261123-2&amp;trackingFeedback=20261123-grip-time-3&amp;sensorLight=20261123-2&amp;scaraConduit=20261212-fittings&amp;j6Flange=20261123-2&amp;settings=20261123-live-1&amp;fpsControl=20261123-1&amp;labCamera=20261126-readiness&amp;studio=20261226-shadow-b5&amp;outline=20261217-tool-selection-1&amp;equipment=20261217-rotary-copy-1&amp;catalog=20261226-s7-b2&amp;jog=20261216-reach-1&amp;orbit=20261226-navigation-b2&amp;programWidth=20261213-1&amp;workRadius=20261215-3&amp;assembly=20261216-quality-1&amp;mass=20261216-1"
         data-locale-script="/Language/runtime/i18n.js?v=b8e51dd48fce"
         data-guide="/0_Home/tool-guide-embed.js?v=20261220-picker"></script>
     <script>

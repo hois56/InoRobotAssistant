@@ -1,12 +1,12 @@
 import { assembleNativeDynamicsModel, createNativeDynamicsKernel, nativeNaturalPeriod }
     from './native-dynamics-kernel.mjs?v=20261102-models-2';
-import { getRobotRapidMoveJerkTiming, jointsToNativeRadians } from './robot-rapid-dynamics.mjs?v=20261218-setacc-1';
+import { getRobotRapidMoveJerkTiming, jointsToNativeRadians } from './robot-rapid-dynamics.mjs?v=20261226-s7-b10';
 import { nativeSixTcpPositionMm } from './robot-rapid-kinematics.mjs?v=20261102-models-2';
 import { getS7RampParameters } from './s7-native-ramp.mjs?v=20261102-s7-ramp-1';
 import { planFirmwareSCurve } from './firmware-scurve.mjs?v=20261102-scurve160-1';
 import { planFreeStroke } from './spc25-free-plan.mjs?v=20261214-r7h-cycle-1';
 
-import { RAPID_MODEL_CATALOG, RAPID_MODEL_VARIANTS } from './rapid-model-data.mjs?v=20261214-int-1';
+import { RAPID_MODEL_CATALOG, RAPID_MODEL_VARIANTS } from './rapid-model-data.mjs?v=20261226-s7-b10';
 import { SPC25_TORQUE_LIMITS } from './spc25-motion-data.mjs?v=20261214-common-1';
 
 // SPC25 Standard/Controller stECATCfg.ComCyc (microseconds) is passed

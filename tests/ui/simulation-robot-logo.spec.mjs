@@ -31,9 +31,16 @@ for (const model of models) {
             if (!logoMesh) throw new Error('Robot logo material was not applied.');
             const { geometry } = logoMesh;
             const bounds = new THREE.Box3();
+            const logoCorners = (side, y) => {
+                const projection = logoMesh.userData.robotLogoProjection;
+                const [x, z, w, h] = projection[side];
+                const slope = projection.slope ?? 0;
+                return [[0, 0], [w, 0], [0, h], [w, h]].map(([u, v]) =>
+                    new THREE.Vector3(x + u - slope * (v - h / 2), y, z + v + u * slope));
+            };
             if (logoMesh.userData.robotLogoProjection) {
-                const [x, z, width, height] = logoMesh.userData.robotLogoProjection.negative;
-                bounds.set(new THREE.Vector3(x, 0, z), new THREE.Vector3(x + width, 0, z + height));
+                // On inclined arms the far corner can lie below the near one.
+                bounds.setFromPoints(logoCorners('negative', 0));
             } else {
                 const group = geometry.groups[1];
                 for (let i = group.start; i < group.start + group.count; i++) {
@@ -63,11 +70,10 @@ for (const model of models) {
                     // Count the lettering area only; blue joint covers are not logos.
                     const cameraLocal = logoMesh.worldToLocal(state.camera.position.clone());
                     const side = cameraLocal.y < 0 ? 'negative' : 'positive';
-                    const [x, z, w, h] = projection[side];
                     geometry.computeBoundingBox();
                     const y = side === 'negative' ? geometry.boundingBox.min.y : geometry.boundingBox.max.y;
-                    const corners = [[x, z], [x + w, z], [x, z + h], [x + w, z + h]]
-                        .map(([px, pz]) => logoMesh.localToWorld(new THREE.Vector3(px, y, pz)).project(state.camera));
+                    const corners = logoCorners(side, y)
+                        .map(point => logoMesh.localToWorld(point).project(state.camera));
                     minX = Math.max(0, Math.min(...corners.map(p => (p.x + 1) * width / 2)));
                     maxX = Math.min(width, Math.max(...corners.map(p => (p.x + 1) * width / 2)));
                     minY = Math.max(0, Math.min(...corners.map(p => (p.y + 1) * height / 2)));

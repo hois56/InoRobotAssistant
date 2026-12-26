@@ -1402,7 +1402,8 @@ const models = catalog.filter((entry) => entry.type === 'articulated-stl');
 const scaraCount = models.filter((entry) => entry.robotType === 'scara').length;
 const sixAxisCount = models.filter((entry) => entry.robotType === 'six-axis').length;
 assert.equal(scaraCount, 17);
-assert.equal(sixAxisCount, 14);
+assert.equal(sixAxisCount, 23);
+assert.equal(models.filter(model => model.robotType === 'palletizer').length, 2);
 models.forEach((model) => {
     assert.equal(model.jointSpeeds.length, model.limits.length, `${model.name} must define one speed per joint.`);
     assert.ok(model.jointSpeeds.every((speed) => Number.isFinite(speed) && speed > 0), `${model.name} joint speeds must be positive.`);
@@ -2346,7 +2347,9 @@ assert.ok(
         && mainSource.includes('reorderMotionSteps(program?.steps, sourceStepId, target.stepId, target.placeAfter)'),
     'Program commands must support drag-and-drop reordering.'
 );
-assert.match(cssSource, /\.program-step-drag-handle\s*\{[^}]*cursor:\s*grab/s, 'Program rows must expose a visible drag handle.');
+assert.match(cssSource, /\.program-step-row\s*\{[^}]*cursor:\s*grab/s, 'Program rows must indicate that their background is draggable.');
+assert.ok(!mainSource.includes('program-step-drag-handle') && mainSource.includes('state.programStepDragId = row.dataset.programStepId'),
+    'Program rows must reorder directly without a dedicated grip button.');
 assert.match(cssSource, /\.program-step-row\.drag-over-before::before/s, 'Program rows must show the drag insertion position.');
 assert.ok(
     mainSource.includes("['MOVJ', 'MovJ']")
@@ -2373,7 +2376,7 @@ assert.ok(mainSource.includes("recordHistory('프로그램 포인트 번호 변�
     && mainSource.includes("recordHistory('프로그램 포인트 라벨 변경'"), 'Program point number and label changes must be undoable.');
 assert.match(cssSource, /\.program-step-select\s*\{[^}]*flex:\s*0 0 48px[^}]*min-width:\s*48px/s, 'Program point references must use the compact width.');
 assert.match(cssSource, /\.program-point-index\s*\{[^}]*gap:\s*0[^}]*padding:\s*0/s, 'P[n] references must not add internal padding.');
-assert.match(cssSource, /\.program-step-label\s*\{[^}]*flex:\s*0 1 82px[^}]*width:\s*82px/s, 'Program point labels must fit the default panel width.');
+assert.match(cssSource, /\.program-step-row:has\(\.program-step-zone\)\s*\{[^}]*grid-template-columns:[^;]*minmax\(\d+px,\s*1fr\);/, 'Program point labels must use the remaining row width.');
 assert.ok(!mainSource.includes('program-step-pose') && !cssSource.includes('.program-step-pose'), 'Program rows must not display TCP coordinates.');
 assert.match(cssSource, /\.program-step-speed\s*\{[^}]*width:\s*42px/s, 'Program speed inputs must use the compact width.');
 assert.ok(htmlSource.includes('id="btn-snap-move"'), 'The simulation must expose Mode D snap movement.');

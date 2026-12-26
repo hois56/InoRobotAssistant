@@ -89,7 +89,9 @@ Test-ButtonStates 'SelectAll'
 $win.FindName('SelectAll').RaiseEvent((New-Object Windows.RoutedEventArgs([Windows.Controls.Button]::ClickEvent)))
 if($action.IsEnabled){throw 'All deselected'}
 $win.FindName('SelectAll').RaiseEvent((New-Object Windows.RoutedEventArgs([Windows.Controls.Button]::ClickEvent)))
-if($win.FindName('Total').Text -ne '5.71 GB'){throw $win.FindName('Total').Text}
+$expectedBytes=[long](Get-Content tmp/size.txt)+20000000+((Get-Content tmp/catalog.tsv | ForEach-Object {[long]($_ -split "`t")[2]} | Measure-Object -Sum).Sum)
+$expectedTotal=if($expectedBytes -lt 1000000000){($expectedBytes/1e6).ToString('N1')+' MB'}else{($expectedBytes/1e9).ToString('N2')+' GB'}
+if($win.FindName('Total').Text -ne $expectedTotal){throw "$($win.FindName('Total').Text) != $expectedTotal"}
 $win.FindName('Back').RaiseEvent((New-Object Windows.RoutedEventArgs([Windows.Controls.Button]::ClickEvent)))
 if(!$custom.IsChecked -or $win.FindName('StartPage').Visibility -ne 'Visible'){throw 'Selection lost'}
 if($desktop.IsChecked -or !$menu.IsChecked){throw 'Shortcut preference lost'}

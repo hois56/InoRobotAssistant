@@ -1,4 +1,5 @@
 import { fetchCompressedMesh } from './compressed-mesh.mjs';
+import { replacements } from './s7-finish-faces.mjs?v=20261226-s7-b12';
 import { studioParts } from './studio-parts/catalog.mjs?v=20261213-detail-1';
 import { positionFingerprint } from './studio-geometry.mjs?v=20261213-detail-1';
 
@@ -88,6 +89,25 @@ export async function loadR16Motor(cradle) {
         console.warn('R16 motor model unavailable, using the original STL.', error);
         return null;
     }
+}
+
+export async function loadS7Motors(folder, assets) {
+    const layout = replacements[folder];
+    if (!layout) return null;
+    const result = {};
+    await Promise.all(Object.entries(layout).map(async ([joint, [name, fingerprint, dx, dz]]) => {
+        if (positionFingerprint(assets[joint].geometry.attributes.position.array) !== fingerprint) return;
+        try {
+            const buffer = await fetchPart(name, { signal: AbortSignal.timeout(10000) });
+            const part = buffer && decodeStudioPart(buffer, dx, dz, 1);
+            if (!part) throw new Error('Invalid servo surface');
+            standalone.add(part.attributes.position.array);
+            result[joint] = part;
+        } catch (error) {
+            console.warn(name + ' unavailable, using the original STL.', error);
+        }
+    }));
+    return result;
 }
 
 // Static position buffers are shared by the live robot and recorded frames.

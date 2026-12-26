@@ -9,7 +9,7 @@ export function collectTeachingPoints(robotId, steps, pointFile = null) {
     const points = [], rejected = [];
     const records = pointFile ? pointFile.records || [] : steps || [];
     for (const record of records) {
-        if (!pointFile && !['MOVJ', 'MOVL'].includes(record.motion)) continue;
+        if (!pointFile && !['MOVJ', 'MOVL', 'JUMP'].includes(record.motion)) continue;
         const joint = pointFile?.kind === 'jointPoint';
         const valid = pointFile
             ? Array.isArray(record.values) && record.values.length >= (joint ? 1 : 6)

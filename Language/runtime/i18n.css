@@ -1,15 +1,20 @@
+@import url("/shared/fonts/noto.css");
+
 :root {
     --inorobot-language-bg: rgba(15, 23, 42, 0.94);
     --inorobot-language-border: rgba(148, 163, 184, 0.28);
     --inorobot-language-text: #e2e8f0;
 }
 
-html:lang(ko) body {
-    font-family: "Noto Sans KR", "Inter", sans-serif;
+html body:is([data-design-page], .panel-popout-body) {
+    --font-family-body: var(--site-font);
+    --font-family-heading: var(--site-font);
+    font-family: var(--site-font);
 }
 
-html:lang(zh-CN) body {
-    font-family: "Noto Sans SC", "Inter", sans-serif;
+/* Native controls otherwise use the browser UI font. Keep code editors and icon fonts independent. */
+:where(button, input, select, optgroup, option, textarea) {
+    font-family: inherit;
 }
 
 html body[data-design-page] > header :is(h1, .site-heading, .app-title) {
@@ -81,7 +86,7 @@ i.inorobot-icon-fallback {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    font-family: "Inter", "Noto Sans KR", "Noto Sans SC", sans-serif;
+    font-family: var(--site-font);
     font-style: normal;
     font-weight: 800;
     line-height: 1;

@@ -408,40 +408,44 @@ test('펜던트와 기타 액세서리 카드에서 담은 연장 케이블을 �
     expect(items.map(row => [row[2], row[3], row[5]])).toEqual([[code, '티칭 펜던트 연장 케이블', '5']]);
 });
 
-test('R7H 전용 영점 툴을 두 리치와 이전 구성에 적용하고 단종 브레이크 박스를 제외한다', async ({page}) => {
+test('R4·R7H·R11·R10-110·R10H 영점 툴을 01660018로 통일하고 R7H 전용 툴과 단종 브레이크 박스를 제외한다', async ({page}) => {
     await page.goto('/1_RobotModelSelect/');
     await page.locator('[data-option-id="paid-hardware"]').click();
     await page.locator('[data-hardware-category="accessories"]').click();
     const dialog = page.locator('#hardware-dialog');
-    await expect(dialog.getByRole('row').filter({hasText:'32022076'})).toContainText('R7H 전용 영점 보정 툴');
-    await expect(dialog.getByRole('row').filter({hasText:'01660018'})).not.toContainText('R7H');
+    await expect(dialog.getByRole('row').filter({hasText:'32022076'})).toHaveCount(0);
+    await expect(dialog.getByRole('row').filter({hasText:'01660018'})).toContainText('R4, R4H, R7H, R10H, R10-110, R11');
     await expect(dialog).not.toContainText('01660004');
     await expect(dialog).not.toContainText('브레이크');
     await page.keyboard.press('Escape');
     await page.evaluate(() => {
-        const option = (code, quantity) => ({code, quantity, category:'Accessory', name:'Homing tool',
-            detail:'Zero position calibration', inputName:'accSelection', inputValue:code});
+        const option = (code, quantity) => ({code, quantity, category:'Accessory', name:'R7H zero point calibration tool',
+            detail:'Zero position calibration (J1–J6)', inputName:'accSelection', inputValue:code});
         localStorage.setItem('inorobot.robotModelSelect.cart.v1',JSON.stringify([{
-            id:'prior', modelId:'IR-R7H-70S-INT', robotQuantity:2, accessories:[option('01660018',3), option('01660004',1)],
-            selections:{accessories:['01660018','01660004']}
+            id:'prior', modelId:'IR-R7H-70S-INT', robotQuantity:2, accessories:[option('32022076',3), option('01660004',1)],
+            selections:{accessories:['32022076','01660004']}
         }]));
     });
     await page.reload();
     await page.locator('#cart-toggle-btn').click();
     const saved = page.locator('#cart-list');
-    await expect(saved).toContainText('32022076');
-    await expect(saved).not.toContainText('01660018');
+    await expect(saved).toContainText('01660018');
+    await expect(saved).not.toContainText('32022076');
     await expect(saved).not.toContainText('01660004');
     await saved.getByRole('button',{name:'구성 수정'}).click();
     const selector = code => page.locator('[name="accSelection"][value="'+code+'"]');
-    await expect(selector('32022076')).toBeChecked();
-    await expect(selector('32022076').locator('..').getByRole('spinbutton')).toHaveValue('3');
-    await page.goto('/1_RobotModelSelect/models/IR-R7H-90S-INT/');
-    await expect(selector('32022076')).toHaveCount(1);
-    await expect(selector('01660018')).toHaveCount(0);
-    await page.goto('/1_RobotModelSelect/models/IR-R4H-54S-INT/');
-    await expect(selector('01660018')).toHaveCount(1);
-    await expect(selector('32022076')).toHaveCount(0);
+    await expect(selector('01660018')).toBeChecked();
+    await expect(selector('01660018').locator('..').getByRole('spinbutton')).toHaveValue('3');
+    for (const model of ['IR-R4-56S-INT', 'IR-R4H-54S-INT', 'IR-R7H-70S-INT', 'IR-R7H-90S-INT', 'IR-R10-110S-INT', 'IR-R10H-120S-INT', 'IR-R11-90S-INT']) {
+        await page.goto(`/1_RobotModelSelect/models/${model}/`);
+        await expect(selector('01660018')).toHaveCount(1);
+        await expect(selector('32022076')).toHaveCount(0);
+    }
     await page.goto('/1_RobotModelSelect/models/IR-R10-140S-INT/');
     await expect(selector('01660004')).toHaveCount(0);
+    await expect(selector('01660015')).toHaveCount(1);
+    await expect(selector('01660018')).toHaveCount(0);
+    await page.locator('[data-option-photo="axisZeroing01660015"]').first().hover();
+    await expect(page.locator('#option-photo-preview img')).toHaveAttribute('src', /6-axis_Zero_cali_Tool_01660015\.png$/);
+    await page.keyboard.press('Escape');
 });

@@ -5,11 +5,53 @@ import test from 'node:test';
 import { R4_JOINT_ACCENT, ROBOT_JOINT_ACCENT_COLOR, applyRobotJointAccent } from '../../2_3DSimulation/robot-joint-accent.mjs';
 import { ROBOT_LOGO_FACES } from '../../2_3DSimulation/robot-logo-material-core.mjs';
 import { ROBOT_JOINT_ACCENTS } from '../../2_3DSimulation/robot-joint-accent-faces.mjs';
+import { ROBOT_LOGO_PROJECTIONS } from '../../2_3DSimulation/robot-logo-projections.mjs';
+import { parts, masks } from '../../2_3DSimulation/s7-finish-faces.mjs';
 
-test('R50 colors the forward connector flange instead of the elbow housing', () => {
-    const mask = ROBOT_JOINT_ACCENTS['IR-R50-250'];
-    assert.equal(mask.mesh, 'P4.stl');
-    assert.equal(mask.endX, 464);
+test('PL lettering follows the arm between the two raised pads on the positive side', () => {
+    for (const folder of ['IR-PL130-320S7', 'IR-PL180-320S7']) {
+        const { positive: [x, z, width, height], slope } = ROBOT_LOGO_PROJECTIONS[folder];
+        const margin = Math.abs(slope * height / 2);
+        assert.ok(x - margin > 967 && x + width + margin < 1305);
+        // Pad centres in the authored P3 mesh are (935,2137.5) and (1325,2057.5).
+        assert.ok(Math.abs(slope + 80 / 390) < 0.002);
+        assert.ok(Math.abs(z + height / 2 + slope * (1130 - x) - 2097.5) < 4);
+    }
+});
+
+test('R35 long arm logo is centred on the shaft panel', () => {
+    const projection = ROBOT_LOGO_PROJECTIONS['IR-R35-320'];
+    for (const [x, , width] of [projection.positive, projection.negative]) {
+        assert.ok(x > 780 && x + width < 1420 && Math.abs(x + width / 2 - 1100) < 25);
+    }
+});
+
+test('S7 wrist paint covers the stepped collar and stops before the rotating white housing', () => {
+    for (const [folder, start, end] of [
+        ['IR-R130-310',1683.5,1752], ['IR-R170-270',1283.5,1352], ['IR-R220-270',1283.5,1352],
+        ['IR-R245-310',1637,1706], ['IR-R300-270',1239,1308]
+    ]) {
+        const stl = readFileSync(new URL(`../../2_3DSimulation/models/${folder}/P3.stl`, import.meta.url));
+        const mask = masks[parts[folder].J3];
+        let min = Infinity, max = -Infinity;
+        for (const [first, count] of mask.blue) {
+            for (let i = first; i < first + count; i++) for (let v = 0; v < 3; v++) {
+                const x = stl.readFloatLE(96 + i * 50 + v * 12);
+                min = Math.min(min, x);
+                max = Math.max(max, x);
+            }
+        }
+        assert.ok(Math.abs((mask.startX ?? min) - start) < 0.6 && Math.abs(max - end) < 1, folder);
+    }
+});
+
+test('R50, R60 and R80 paint the complete J4 collar including its front lip', () => {
+    for (const folder of ['IR-R50-250', 'IR-R60-210', 'IR-R80-210']) {
+        const mask = ROBOT_JOINT_ACCENTS[folder];
+        assert.equal(mask.mesh, 'P4.stl');
+        assert.equal(mask.endX, 465);
+        assert.equal(mask.ranges.reduce((sum, [, count]) => sum + count, 0), 280);
+    }
 });
 
 test('R10-110 colors the elbow-side P3 ring rather than the far P4 inlet', () => {

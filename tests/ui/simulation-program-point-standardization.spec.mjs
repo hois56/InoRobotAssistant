@@ -22,6 +22,135 @@ const metadata = page => page.evaluate(() => {
     return a.ensureMotionProgram(a.state.activeProgramRobot).steps.map(step => ({ index: step.pointIndex, label: step.label }));
 });
 
+test('프로그램 행의 빈 곳과 행 번호를 끌어 순서를 바꾸고 입력칸에서는 값만 편집한다', async ({ page }, info) => {
+    test.setTimeout(60000);
+    const errors = await setup(page);
+    const rows = page.locator('#program-step-list [data-program-step-id]');
+    for (let i = 0; i < 2; i++) {
+        await page.locator('#program-add-step').click();
+        await rows.nth(i).locator('[data-program-step-motion]').selectOption('JUMP');
+    }
+    const original = await metadata(page);
+    const reversed = [...original].reverse();
+    const first = rows.first(), last = rows.last();
+    const end = await last.boundingBox();
+    const below = { x: 12, y: end.height - 4 };
+    await first.dragTo(last, {sourcePosition:{x:45,y:3}, targetPosition:below});
+    expect(await metadata(page)).toEqual(reversed);
+    await expect(rows.locator('.program-step-drag-handle')).toHaveCount(0);
+    const number = first.locator('.program-step-line-number');
+    expect((await number.boundingBox()).width).toBeLessThan(12);
+    await number.dragTo(last, {targetPosition:below});
+    expect(await metadata(page)).toEqual(original);
+    await first.locator('[data-program-jump="mh"]').dragTo(last, {targetPosition:below});
+    expect(await metadata(page)).toEqual(original);
+    await first.locator('.program-jump-fields').dragTo(last, {sourcePosition:{x:1,y:5}, targetPosition:below});
+    expect(await metadata(page)).toEqual(reversed);
+    await page.locator('#btn-undo').click();
+    expect(await metadata(page)).toEqual(original);
+    await expect(rows.locator('.program-step-line-number')).toHaveText(['1','2']);
+    await page.mouse.move(0, 0);
+    await page.locator('#program-step-list').screenshot({path:info.outputPath('program-rows.png')});
+    expect(errors).toEqual([]);
+});
+
+test('프로그램의 P 오른쪽에 고정 너비의 번호 입력칸을 표시하고 P를 눌러도 편집할 수 있다', async ({ page }, info) => {
+    const errors = await setup(page);
+    await page.locator('#program-add-step').click();
+    const field = page.locator('.program-point-index').first();
+    const input = field.locator('input');
+    await expect(field).toHaveText('P');
+    await expect(field).toHaveCSS('border-top-width', '0px');
+    await expect(input).toHaveCSS('border-top-width', '1px');
+    await expect(input).toHaveCSS('padding-left', '0px');
+    await field.locator('span').first().click();
+    await expect(input).toBeFocused();
+    await input.fill('7');
+    await input.press('Tab');
+    await expect(input).toHaveValue('7');
+    const width = await input.evaluate(el => el.offsetWidth);
+    await input.click();
+    await input.fill('9999');
+    await input.press('Tab');
+    await expect(input).toHaveValue('9999');
+    expect(await input.evaluate(el => el.offsetWidth)).toBe(width);
+    expect(await input.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    expect((await metadata(page))[0].index).toBe(9999);
+    await page.mouse.move(0, 0);
+    await page.locator('#program-panel').screenshot({path:info.outputPath('point-number.png')});
+    expect(errors).toEqual([]);
+});
+
+test('속도 단위 다음에 전환 방식을 붙이고 패널 양쪽을 줄이면 라벨이 먼저 줄어든다', async ({ page }, info) => {
+    test.setTimeout(60000);
+    const errors = await setup(page);
+    const panel = page.locator('#program-panel');
+    const rows = panel.locator('.program-step-row');
+    for (const motion of ['MOVJ', 'JUMP', 'MOVL']) {
+        await panel.locator('#program-add-step').click();
+        await rows.last().locator('[data-program-step-motion]').selectOption(motion);
+    }
+    const measure = () => rows.evaluateAll(items => items.map(row => {
+        const rect = selector => row.querySelector(selector).getBoundingClientRect();
+        const unit = document.createRange();
+        unit.selectNodeContents(row.querySelector('.program-step-unit'));
+        const zone = rect('.program-step-zone'), label = rect('.program-step-label');
+        return {
+            gap: zone.left - unit.getBoundingClientRect().right,
+            controls: {
+                point: rect('.program-point-index input').width,
+                motion: rect('[data-program-step-motion]').width,
+                speed: rect('.program-step-speed').width,
+                zone: zone.width
+            },
+            row: row.clientWidth, label: label.width, offset: label.top - zone.top,
+            overflow: row.parentElement.scrollWidth - row.parentElement.clientWidth
+        };
+    }));
+    await page.mouse.move(0, 0);
+    await panel.locator('#program-step-list').screenshot({ path: info.outputPath('program-labels.png') });
+    const initial = await measure();
+    const resize = async (side, amount) => {
+        const box = await panel.boundingBox();
+        const x = box.x + (side === 'right' ? box.width - 2 : 2), y = box.y + box.height / 2;
+        await page.mouse.move(x, y);
+        await page.mouse.down();
+        await page.mouse.move(x + (side === 'right' ? -amount : amount), y, { steps: 4 });
+        await page.mouse.up();
+    };
+    for (const side of ['right', 'left']) {
+        await resize(side, 50);
+        const current = await measure();
+        for (const [i, item] of current.entries()) {
+            expect(item.row).toBeLessThan(initial[i].row - (side === 'right' ? 20 : 55));
+            expect(item.controls).toEqual(initial[i].controls);
+            expect(item.overflow).toBeLessThanOrEqual(1);
+            expect(Math.abs(item.offset)).toBeLessThan(1);
+            expect(Math.abs((initial[i].label - item.label) - (initial[i].row - item.row))).toBeLessThanOrEqual(1);
+        }
+    }
+    for (const item of initial) {
+        expect(item.controls.zone).toBeLessThanOrEqual(56);
+        expect(item.gap).toBeGreaterThan(0);
+        expect(item.gap).toBeLessThanOrEqual(5);
+    }
+    await resize('right', 80);
+    await page.mouse.move(0, 0);
+    await panel.screenshot({ path: info.outputPath('program-labels-narrow.png') });
+    for (const item of await measure()) {
+        expect(item.overflow).toBeLessThanOrEqual(1);
+        expect(Math.abs(item.offset)).toBeLessThan(1);
+        expect(item.label).toBeGreaterThanOrEqual(32);
+    }
+    const label = rows.first().locator('.program-step-label');
+    await label.fill('Work_Start_Position');
+    await label.press('Tab');
+    await resize('right', -150);
+    await expect(label).toHaveValue('Work_Start_Position');
+    expect((await measure())[0].label).toBeCloseTo(initial[0].label, 0);
+    expect(errors).toEqual([]);
+});
+
 test('표준화 모드에서 추가한 프로그램 명령은 번호와 라벨을 자동 생성하고 저장·복원한다', async ({ page }) => {
     test.setTimeout(60_000);
     const errors = await setup(page);
@@ -130,6 +259,10 @@ test('프로그램 패널을 별도 창으로 열어도 표준화 모드와 자�
     await popup.locator('#program-point-standardized').uncheck();
     await popup.locator('#program-add-step').click();
     expect(await metadata(page)).toEqual([{ index: 111, label: 'P1_Work' }, { index: 0, label: '' }]);
+    const rows = popup.locator('#program-step-list [data-program-step-id]');
+    await expect(rows.last()).toHaveCSS('cursor', 'grab');
+    await rows.last().dragTo(rows.first(), { sourcePosition: {x:40,y:3}, targetPosition: {x:40,y:10} });
+    expect(await metadata(page)).toEqual([{ index: 0, label: '' }, { index: 111, label: 'P1_Work' }]);
     await popup.close();
     expect(errors).toEqual([]);
 });

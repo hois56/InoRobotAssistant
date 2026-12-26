@@ -97,6 +97,16 @@ class ContactAmbientOcclusion {
         this.raw = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false });
         this.blurred = this.raw.clone();
         this.normalMaterial = new THREE.MeshNormalMaterial({ side: THREE.DoubleSide });
+        // Tag the virtual floor in the existing normal buffer. At a distance,
+        // quantized depths on this single plane can look like small steps.
+        // Alpha: 0 = background, 0.75 = floor, 1 = model.
+        this.normalMaterial.defaultAttributeValues = { aoFloor: [0] };
+        this.normalMaterial.onBeforeCompile = shader => {
+            shader.vertexShader = 'attribute float aoFloor; varying float vAoFloor;\n' +
+                shader.vertexShader.replace('void main() {', 'void main() { vAoFloor = aoFloor;');
+            shader.fragmentShader = 'varying float vAoFloor;\n' +
+                shader.fragmentShader.replace(/}\s*$/, 'gl_FragColor.a = 1.0 - 0.25 * vAoFloor;\n}');
+        };
         this.passUniforms = {
             surfaceDepth: { value: this.depth }, surfaceNormal: { value: this.normal.texture },
             inverseProjection: { value: new THREE.Matrix4() },
@@ -113,9 +123,10 @@ uniform float perspective;
 uniform float minAmbient;
 void main() {
     float depth = texture2D(surfaceDepth, vUv).r;
-    if (depth >= 1.0 || texture2D(surfaceNormal, vUv).a < 0.5) { gl_FragColor = vec4(1.0); return; }
+    vec4 surface = texture2D(surfaceNormal, vUv);
+    if (depth >= 1.0 || surface.a < 0.5) { gl_FragColor = vec4(1.0); return; }
     vec3 center = viewPosition(vUv, depth);
-    vec3 normal = normalize(texture2D(surfaceNormal, vUv).xyz * 2.0 - 1.0);
+    vec3 normal = normalize(surface.xyz * 2.0 - 1.0);
     float pixels = clamp(radius * projectionScale / mix(1.0, max(-center.z, 0.01), perspective), 1.0, 28.0);
     float occlusion = 0.0;
     for (int i = 0; i < 16; i++) {
@@ -124,7 +135,9 @@ void main() {
         vec2 uv = vUv + offset;
         if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)))) continue;
         float sampleDepth = readSurface(surfaceDepth, uv).r;
-        if (sampleDepth >= 1.0 || readSurface(surfaceNormal, uv).a < 0.5) continue;
+        float sampleAlpha = readSurface(surfaceNormal, uv).a;
+        if (sampleDepth >= 1.0 || sampleAlpha < 0.5) continue;
+        if (surface.a < 0.9 && sampleAlpha < 0.9) continue;
         vec3 delta = viewPosition(uv, sampleDepth) - center;
         float distanceToSurface = length(delta);
         float alignment = max(dot(normal, delta / max(distanceToSurface, 0.001)) - 0.12, 0.0);

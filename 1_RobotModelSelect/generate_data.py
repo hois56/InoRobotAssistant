@@ -306,17 +306,7 @@ for _, row in df_acc.iterrows():
     }
     if set_id:
         accessory['setId'] = set_id
-    # R7H Manipulator User Guide, sections 8.6.3 and 8.7, supersedes the older selection workbook.
-    if acc_code == '01660018':
-        accessory['target_models'] = ', '.join(model.strip() for model in target_models.split(',') if model.strip() != 'R7H')
     accessories.append(accessory)
-
-if not any(item['code'] == '32022076' for item in accessories):
-    tool_index = next((i + 1 for i, item in enumerate(accessories) if item['code'] == '01660018'), len(accessories))
-    accessories.insert(tool_index, {
-        'code': '32022076', 'type': 'Zeroing tool', 'name': 'R7H zero point calibration tool',
-        'description': 'Zero position calibration', 'spec': 'J1–J6', 'target_models': 'R7H'
-    })
 
 # Keep the emergency-stop-cover pendant variants available even when the
 # source workbook omits the legacy accessory rows. These are the order-code

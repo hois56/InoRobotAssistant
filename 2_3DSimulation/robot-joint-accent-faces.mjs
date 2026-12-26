@@ -14,5 +14,7 @@ export const ROBOT_JOINT_ACCENTS = {
     "IR-R16-210": {"mesh":"P3.stl","endX":419,"triangleCount":144037,"sha256":"fc0306da7421b5f48e9d8387e75a55dfb037a20deb965f33c8af0a826ddd6f02","ranges":[[93898,172]]},
     "IR-R25-178": {"mesh":"P3.stl","endX":419,"triangleCount":20854,"sha256":"bdde9e618286387de63f021b9bd0b8ba1c92d464ccd986634517909171d351e7","ranges":[[9925,40],[9968,1],[9973,1],[9978,1],[9981,1],[9988,1],[9993,1],[9995,1],[9997,1],[9999,1]]},
     "IR-R35-185": {"mesh":"P3.stl","endX":419,"triangleCount":18022,"sha256":"32719233b5e0f9c8712b0960fe78294fe7a5967643156cc4f3015d993c48a521","ranges":[[14543,28]]},
-    "IR-R50-250": {"mesh":"P4.stl","endX":464,"triangleCount":27126,"sha256":"2a7c769b71365d1ac6e5d9976c12823cf2914bd7ec7181174d65685c85398638","ranges":[[16532,94]]}
+    "IR-R50-250": {"mesh":"P4.stl","endX":465,"triangleCount":27126,"sha256":"2a7c769b71365d1ac6e5d9976c12823cf2914bd7ec7181174d65685c85398638","ranges":[[16532,280]]},
+    "IR-R60-210": {"mesh":"P4.stl","endX":465,"triangleCount":27126,"sha256":"dbb299419f2f07afbc1bc81f905fec68d7d38e3dd432713cd0ddcab7ceb9b3ae","ranges":[[16532,280]]},
+    "IR-R80-210": {"mesh":"P4.stl","endX":465,"triangleCount":27126,"sha256":"895791b5c71da456f586fada0afe73d1150248b219554fa6e04cb327eeb44cd1","ranges":[[0,280]]}
 };

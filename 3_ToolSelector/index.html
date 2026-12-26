@@ -6,11 +6,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description" content="Calculate tool mass, center of gravity, and inertia to verify robot suitability.">
 <title>Robot Tool Load Selection</title>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
 <style>
   *{box-sizing:border-box}
-  body{font-family:'Inter','Malgun Gothic',sans-serif;background:#0b0e14;color:#e2e8f0;margin:0;min-height:100vh;overflow-x:hidden}
-  .font-outfit{font-family:'Outfit',sans-serif}
+  body{font-family:var(--site-font);background:#0b0e14;color:#e2e8f0;margin:0;min-height:100vh;overflow-x:hidden}
+  .font-outfit{font-family:var(--site-font)}
   .ambient-glow{position:fixed;bottom:10%;right:10%;width:50vw;height:50vh;background:radial-gradient(circle,rgba(37,99,235,.05) 0%,rgba(15,23,42,0) 70%);z-index:-1;filter:blur(100px);pointer-events:none}
   #topbar { position: sticky; top: 0; height: 72px; background: rgba(15, 19, 28, 0.95); backdrop-filter: blur(20px); border-bottom: 1px solid rgba(255,255,255,0.09); display: flex; align-items: center; justify-content: space-between; padding: 0 2rem; z-index: 200; }
   .topbar-left { display: flex; align-items: center; gap: 1.5rem; }
@@ -18,15 +17,15 @@
   .logo-link { transition: transform 0.3s ease; text-decoration: none; }
   .logo-link:hover { transform: scale(1.05); }
   .logo { height: 60px; width: auto; object-fit: contain; }
-  .app-title { font-family: 'Outfit', sans-serif; font-size: 1.45rem; font-weight: 700; color: #fff; padding-left: 1.5rem; border-left: 1px solid rgba(255,255,255,0.09); margin: 0; }
+  .app-title { font-family: var(--site-font); font-size: 1.45rem; font-weight: 700; color: #fff; padding-left: 1.5rem; border-left: 1px solid rgba(255,255,255,0.09); margin: 0; }
   .wrap{max-width:1100px;margin:0 auto;padding:40px 24px}
   .hero{text-align:center;margin-bottom:40px}
-  .hero h2{font-family:'Outfit',sans-serif;font-size:38px;font-weight:800;color:#fff;margin:0 0 12px}
+  .hero h2{font-family:var(--site-font);font-size:38px;font-weight:800;color:#fff;margin:0 0 12px}
   .hero p{color:#94a3b8;font-size:15px;font-style:italic;margin:0}
   .card{position:relative;background:rgba(30,41,59,.4);backdrop-filter:blur(16px);border:1px solid rgba(255,255,255,.05);border-radius:24px;padding:24px;margin-bottom:20px;transition:all .3s ease}
   .card:hover{border-color:rgba(37,99,235,.25)}
   .card:has(.info-wrap:hover){z-index:2147483000}
-  .card h2{margin:0 0 16px;font-family:'Outfit',sans-serif;font-size:14px;font-weight:700;color:#60a5fa;text-transform:uppercase;letter-spacing:.08em;padding-left:10px;border-left:3px solid #2563eb;display:flex;align-items:center;gap:8px}
+  .card h2{margin:0 0 16px;font-family:var(--site-font);font-size:14px;font-weight:700;color:#60a5fa;text-transform:uppercase;letter-spacing:.08em;padding-left:10px;border-left:3px solid #2563eb;display:flex;align-items:center;gap:8px}
   .tabs{display:flex;gap:10px;margin-bottom:20px}
   .tab{flex:1;padding:14px;background:rgba(30,41,59,.4);backdrop-filter:blur(16px);border:1px solid rgba(255,255,255,.05);border-radius:14px;cursor:pointer;font-size:13px;font-weight:600;color:#94a3b8;text-align:center;transition:all .2s cubic-bezier(.4,0,.2,1)}
   .tab:hover{background:rgba(30,41,59,.6);color:#fff}
@@ -44,7 +43,7 @@
   .grid3 input{padding:7px;background:rgba(15,23,42,.6);border:1px solid rgba(255,255,255,.08);border-radius:8px;font-size:12px;text-align:right;width:100%;color:#fff;font-family:inherit}
   .grid3 input:focus{outline:none;border-color:rgba(37,99,235,.5)}
   .grid3 .hd{font-weight:600;color:#64748b;text-align:center;text-transform:uppercase;font-size:11px;letter-spacing:.05em}
-  .btn{padding:13px 24px;background:#2563eb;color:#fff;border:0;border-radius:12px;font-size:14px;font-weight:700;cursor:pointer;font-family:'Outfit',sans-serif;letter-spacing:.02em;transition:all .2s;box-shadow:0 4px 12px rgba(37,99,235,.25)}
+  .btn{padding:13px 24px;background:#2563eb;color:#fff;border:0;border-radius:12px;font-size:14px;font-weight:700;cursor:pointer;font-family:var(--site-font);letter-spacing:.02em;transition:all .2s;box-shadow:0 4px 12px rgba(37,99,235,.25)}
   .btn:hover{background:#1d4ed8;transform:translateY(-2px);box-shadow:0 6px 20px rgba(37,99,235,.4)}
   .btn.sec{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);color:#94a3b8;box-shadow:none}
   .btn.sec:hover{background:rgba(255,255,255,.1);color:#fff;transform:none;box-shadow:none}
@@ -63,7 +62,7 @@
   .report-button:focus-visible{outline:2px solid var(--tool-action);outline-offset:3px}
   .report-error{font-size:13px;margin-bottom:12px;color:var(--tool-danger,#b32931)}
   @media(max-width:480px){.report-head .report-button{width:100%;min-height:44px}}
-  .overall{padding:16px;border-radius:14px;text-align:center;font-size:15px;font-weight:700;margin-top:14px;font-family:'Outfit',sans-serif}
+  .overall{padding:16px;border-radius:14px;text-align:center;font-size:15px;font-weight:700;margin-top:14px;font-family:var(--site-font)}
   .overall.ok{background:rgba(16,185,129,.1);border:1px solid rgba(16,185,129,.3);color:#34d399}
   .overall.ng{background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.3);color:#f87171}
   .hide{display:none}
@@ -71,13 +70,13 @@
   .hint{font-size:12px;color:#64748b;margin-top:8px;font-style:italic}
   .summary{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:16px}
   .summary div{background:rgba(15,23,42,.5);border:1px solid rgba(255,255,255,.05);padding:14px;border-radius:12px;font-size:11px;color:#64748b;text-transform:uppercase;letter-spacing:.05em}
-  .summary div b{display:block;color:#fff;font-size:16px;margin-top:4px;font-family:'Outfit',sans-serif;text-transform:none;letter-spacing:0}
+  .summary div b{display:block;color:#fff;font-size:16px;margin-top:4px;font-family:var(--site-font);text-transform:none;letter-spacing:0}
   .delbtn{background:rgba(239,68,68,.15);color:#f87171;border:1px solid rgba(239,68,68,.3);border-radius:6px;cursor:pointer;padding:4px 8px;font-weight:700}
   .delbtn:hover{background:rgba(239,68,68,.3)}
   .label-with-info{display:inline-flex;align-items:center;gap:6px}
   .info-wrap{position:relative;display:inline-flex;align-items:center}
   .info-wrap:hover{z-index:2147483001}
-  .info-icon{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:50%;background:rgba(37,99,235,.15);border:1px solid rgba(37,99,235,.4);color:#60a5fa;font-size:10px;font-weight:700;font-family:'Outfit',sans-serif;cursor:help;transition:all .2s;font-style:italic}
+  .info-icon{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:50%;background:rgba(37,99,235,.15);border:1px solid rgba(37,99,235,.4);color:#60a5fa;font-size:10px;font-weight:700;font-family:var(--site-font);cursor:help;transition:all .2s;font-style:italic}
   .info-wrap:hover .info-icon{background:rgba(37,99,235,.3);color:#fff;transform:scale(1.1)}
   .info-tip{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%) scale(.96);background:rgba(15,19,28,.97);backdrop-filter:blur(20px);border:1px solid rgba(37,99,235,.3);border-radius:16px;padding:20px;width:600px;max-width:90vw;max-height:85vh;overflow-y:auto;opacity:0;visibility:hidden;transition:all .2s cubic-bezier(.4,0,.2,1);z-index:2147483002;box-shadow:0 20px 60px rgba(0,0,0,.75);pointer-events:none}
   .info-wrap:hover .info-tip{opacity:1;visibility:visible;transform:translate(-50%,-50%) scale(1)}
@@ -90,7 +89,7 @@
   .info-tip.wide{width:1040px}
   @media (max-width:600px){#topbar{height:auto;min-height:64px;padding:8px 12px}.topbar-left{gap:.75rem}.logo{height:46px}.app-title{font-size:1rem;padding-left:.75rem}.wrap{padding:24px 12px}.hero h2{font-size:28px}.tabs{flex-wrap:wrap}.tab{flex:1 1 calc(50% - 5px);min-height:54px;padding:10px 6px}.row{grid-template-columns:minmax(0,1fr) 100px 42px;gap:6px}.row label{font-size:12px}.summary{grid-template-columns:1fr}.info-tip{max-width:calc(100vw - 24px);max-height:75vh}.overall{font-size:14px}}
 </style>
-    <link rel="stylesheet" href="./mode-d.css?v=20260904-snap-color-red-1&amp;palette=20261118-1">
+    <link rel="stylesheet" href="./mode-d.css?v=20260904-snap-color-red-1&amp;fonts=20261226&amp;palette=20261118-1">
     <script type="importmap">
     {
       "imports": {
@@ -99,9 +98,8 @@
       }
     }
     </script>
-    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/Language/runtime/i18n.css?v=20261121-header-font">
-    <script src="/Language/runtime/locales-data.js?v=49d02fb81178" defer></script>
+    <link rel="stylesheet" href="/Language/runtime/i18n.css?v=20261226-fonts">
+    <script src="/Language/runtime/locales-data.js?v=879fe889f58b" defer></script>
     <script src="/Language/runtime/i18n.js?v=b8e51dd48fce" defer></script>
     <script src="/Language/runtime/icon-fallback.js" defer></script>
 <script src="/analytics-config.js"></script>

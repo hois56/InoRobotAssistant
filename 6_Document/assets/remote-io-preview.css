@@ -1,5 +1,7 @@
+@import url("../../shared/fonts/noto.css");
+
 :root {
-    font: 100%/1.55 system-ui, sans-serif;
+    font: 100%/1.55 var(--site-font);
     color: var(--tool-ink);
     background: var(--tool-paper);
 }

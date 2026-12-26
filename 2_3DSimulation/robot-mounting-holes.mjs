@@ -23,6 +23,10 @@ const rLarge = (radius, extraRadius, offsetX = 159.31) => [
   ...grid([175], [-145, 145], 0, extraRadius),
   ...grid([offsetX], [-165, 165], 0, 6)
 ];
+const r50 = [...grid([-220, 220], [-170, 170], 0, 11), ...grid([-170, 170], [-220, 220], 0, 11),
+  ...grid([-218, 218], [-218, 218], 0, 7.5), ...grid([195], [-195, 195], 0, 8)];
+const heavyBase = radius => [...grid([-270, 270], [-230, 230], 0, radius), ...grid([-230, 230], [-270, 270], 0, radius),
+  ...grid([-278, 278], [-278, 278], 0, 9.25), ...grid([310], [-205, 205], 0, 8)];
 export const ROBOT_MOUNTING_HOLES = Object.freeze({
   'IR-S4-40Z15': s4,
   'IR-S7-50Z20': s7, 'IR-S7-60Z20': s7, 'IR-S7-70Z20': s7,
@@ -37,7 +41,11 @@ export const ROBOT_MOUNTING_HOLES = Object.freeze({
   'IR-R15H-145': r15, 'IR-R20H-120': r15,
   // R35 uses open mounting slots; coordinates are the semicircular slot centers.
   'IR-R35-185': grid([-187.5, 187.5], [-120, 120], 0, 10),
-  'IR-R50-250': [...grid([-220, 220], [-170, 170], 0, 11), ...grid([-170, 170], [-220, 220], 0, 11),
-    ...grid([-218, 218], [-218, 218], 0, 7.5), ...grid([195], [-195, 195], 0, 8)],
+  'IR-R30-185': grid([-187.5, 187.5], [-120, 120], 0, 10),
+  'IR-R35-320': r50, 'IR-R50-250': r50,
+  'IR-R245-310': heavyBase(12), 'IR-R300-270': heavyBase(12),
+  'IR-PL130-320S7': heavyBase(11), 'IR-PL180-320S7': heavyBase(11),
+  'IR-R60-210': r50, 'IR-R80-210': r50,
+  'IR-R130-310': r50, 'IR-R170-270': r50, 'IR-R220-270': r50,
   'IR-R10-140': rLarge(9, 6, 160), 'IR-R16-210': rLarge(8.75, 5.5), 'IR-R25-178': rLarge(8.75, 5.5)
 });

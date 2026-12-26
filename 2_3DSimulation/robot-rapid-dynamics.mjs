@@ -2,7 +2,7 @@
  * Native M/C/G arithmetic and packaged model data are distinct from the sampled
  * path envelope below. Full FreePlanAdapt and physical Z0 overlap are not ported.
  */
-import {RAPID_MODEL_DATA} from './rapid-model-data.mjs?v=20261214-int-1';
+import {RAPID_MODEL_DATA} from './rapid-model-data.mjs?v=20261226-s7-b10';
 import {createNativeDynamicsKernel,nativeNaturalPeriod,assembleNativeDynamicsModel} from './native-dynamics-kernel.mjs?v=20261102-models-2';
 import {planFirmwareSCurve} from './firmware-scurve.mjs?v=20261102-scurve160-1';
 import {getS7RampParameters,getS7MechanicalJerkTimeSeconds,getS7FreePlanTransitionMilliseconds} from './s7-native-ramp.mjs?v=20261102-s7-ramp-1';
@@ -42,9 +42,11 @@ export function resolveRapidDynamicsModel(options={}) {
     const rows=Object.entries(RAPID_MODEL_DATA.models);
     let entry=modelFolder?RAPID_MODEL_DATA.models[modelFolder]:null;
     if(!entry&&modelFolder)return null;
-    if(!entry)entry=rows.find(([folder,row])=>folder===modelName||row.catalogName===modelName||row.variantIds.includes(modelName))?.[1];
+    // Older projects can retain the exact SPC25 name after a display label changes.
+    const matchesName=row=>row.catalogName===modelName||(modelName&&row.spc25CatalogName===modelName);
+    if(!entry)entry=rows.find(([folder,row])=>folder===modelName||matchesName(row)||row.variantIds.includes(modelName))?.[1];
     if(!entry)return null;
-    if(modelName&&modelName!==entry.catalogName&&modelName!==entry.catalogFolder
+    if(modelName&&!matchesName(entry)&&modelName!==entry.catalogFolder
         &&!entry.variantIds.includes(modelName))return null;
     if(options.robotType&&options.robotType!==entry.robotType)return null;
     const requested=dynamicsSourceModel??sourceModel??(entry.variantIds.includes(modelName)?modelName:null);

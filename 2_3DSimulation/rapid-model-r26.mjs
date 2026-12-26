@@ -2,6 +2,7 @@
 export const R26_DEFAULTS = {
   "IR-R35-185": {
     "modelName": "IR-R35-185S15-H1SD-INT_01741659",
+    "catalogName": "IR-R35-185S-INT (임시)",
     "sourceSha256": "820199b955434f61b0e9ce90ef6709a9e2e34f7b50c1d3fc746a5cc6b15ff72f",
     "isIntVariant": true,
     "source": {
@@ -360,6 +361,7 @@ export const R26_DEFAULTS = {
   },
   "IR-R50-250": {
     "modelName": "IR-R50-250S7-H1N-TP-INT_01741577",
+    "catalogName": "IR-R50-250S-INT (임시)",
     "sourceSha256": "f9c60afd408e89fd738641399cd149c332be16d4208598c49e4995c4181f78a2",
     "isIntVariant": true,
     "source": {
@@ -715,5 +717,3236 @@ export const R26_DEFAULTS = {
       "lengthSlopeMillisecondsPerMm": 0.052386
     },
     "planningParameterSha256": "b5726f4c43b16d4b78167194b5a52cd4f56e8bead59f0eaa251a1f4724e9b8cd"
+  },
+  "IR-R60-210": {
+    "modelName": "IR-R60-210S7-H1N-TP-INT_01741578",
+    "catalogName": "IR-R60-210S7 (임시)",
+    "sourceSha256": "f15fc644fa6402ebb99593e1dcdd7ff6f61911ed0b36f9a9fbf39d01a6578b63",
+    "isIntVariant": true,
+    "source": {
+      "firmware": "R26C2SPC4",
+      "path": "params_package/Standard/Body/IR-R60-210S7-H1N-TP-INT_01741578/IR-R60-210S7-H1N-TP-INT_01741578.json",
+      "sha256": "f15fc644fa6402ebb99593e1dcdd7ff6f61911ed0b36f9a9fbf39d01a6578b63",
+      "isIntVariant": true
+    },
+    "robotType": "six-axis",
+    "axisCount": 6,
+    "robotTypeCodeRaw": 6,
+    "kinematicVariant": null,
+    "joint2OffsetRadians": 0,
+    "kinematicStructure": [
+      187,
+      870,
+      200,
+      1033,
+      180,
+      565,
+      0,
+      0
+    ],
+    "links": [
+      {
+        "a": 0.187,
+        "d": 0.565,
+        "pitch": 0,
+        "mass": 282.4272039343,
+        "inertia": [
+          1991216,
+          24168,
+          18.2803777402,
+          271801,
+          693514,
+          16309
+        ],
+        "cog": [
+          0.0779796609,
+          0.0630204246,
+          11370
+        ],
+        "ratio": 140,
+        "motorInertia": 0.0095732536,
+        "ratedTrq": 35,
+        "stiffness": 6740000,
+        "coulombFric": 379.3878253772,
+        "viscousFric": 81.3040136231
+      },
+      {
+        "a": 0.87,
+        "d": 0,
+        "pitch": 0,
+        "mass": 102.0527163639,
+        "inertia": [
+          26.4685955306,
+          1.1632171725,
+          25.4256305317,
+          11370,
+          -0.049,
+          -0.5868859964
+        ],
+        "cog": [
+          0.0010277632,
+          0.5152620054,
+          0.0893495412
+        ],
+        "ratio": 171,
+        "motorInertia": 0.0091757173,
+        "ratedTrq": 35,
+        "stiffness": 3370000,
+        "coulombFric": 412.704888693,
+        "viscousFric": 38.4948975135
+      },
+      {
+        "a": 0.2,
+        "d": 0,
+        "pitch": 0,
+        "mass": 110.6018731601,
+        "inertia": [
+          1.8712834446,
+          2.3996515698,
+          2.3463750164,
+          0.3968889259,
+          0.0687,
+          0.0622132767
+        ],
+        "cog": [
+          0.0871006134,
+          -0.0449594223,
+          -0.0331148947
+        ],
+        "ratio": 171,
+        "motorInertia": 0.0016645528,
+        "ratedTrq": 12.733333,
+        "stiffness": 1350000,
+        "coulombFric": 219.5057818789,
+        "viscousFric": 47.9660656203
+      },
+      {
+        "a": 0,
+        "d": 1.033,
+        "pitch": 0,
+        "mass": 58.1914224298,
+        "inertia": [
+          5.9050772161,
+          5.29974998,
+          0.4244990927,
+          -0.000587,
+          -0.00815,
+          -0.317
+        ],
+        "cog": [
+          0.00104,
+          0.023274617,
+          0.9045225342
+        ],
+        "ratio": 101.5248,
+        "motorInertia": 0.0008351573,
+        "ratedTrq": 4.775,
+        "stiffness": 877000,
+        "coulombFric": 60.846018313,
+        "viscousFric": 16.3397765683
+      },
+      {
+        "a": 0,
+        "d": 0,
+        "pitch": 0,
+        "mass": 19.9262981322,
+        "inertia": [
+          0.0110690472,
+          0.0761,
+          0.0636023817,
+          0,
+          0,
+          -0.00565
+        ],
+        "cog": [
+          -0.00000284,
+          -0.0185395963,
+          0.012
+        ],
+        "ratio": 110.4,
+        "motorInertia": 0.0004443909,
+        "ratedTrq": 4.775,
+        "stiffness": 388662,
+        "coulombFric": 78.0380923294,
+        "viscousFric": 33.7036592171
+      },
+      {
+        "a": 0,
+        "d": 0.18,
+        "pitch": 0,
+        "mass": 3.776069904,
+        "inertia": [
+          0.00664,
+          0.00664,
+          0.008794784,
+          0,
+          0,
+          0
+        ],
+        "cog": [
+          0,
+          0,
+          0.2051298167
+        ],
+        "ratio": 88.04347826,
+        "motorInertia": 0.0006109328,
+        "ratedTrq": 3.18333,
+        "stiffness": 209809,
+        "coulombFric": 62.7050412832,
+        "viscousFric": 16.0325146498
+      }
+    ],
+    "installModeRaw": {
+      "alpha1": 90,
+      "alpha2": 0,
+      "alpha3": 90,
+      "alpha4": -90,
+      "alpha5": 90,
+      "beta2": 0,
+      "d3": 0,
+      "d5": 0,
+      "a4": 0,
+      "a5": 0,
+      "gravAlpha": 0,
+      "gravBeta": 0,
+      "gravGamma": 0,
+      "beta3": 0,
+      "a1": 0
+    },
+    "linkInputStage": "packaged-raw-before-native-geometry-and-load-initialization",
+    "velocityDegPerSec": [
+      175,
+      175,
+      175,
+      250,
+      250,
+      355
+    ],
+    "accelerationDegPerSec2": [
+      1600,
+      1600,
+      3000,
+      8000,
+      8000,
+      8000
+    ],
+    "jointMaxVelocityLimitRaw": [
+      175,
+      175,
+      175,
+      250,
+      250,
+      355
+    ],
+    "jointPositiveLimitRaw": [
+      180,
+      90,
+      170,
+      190,
+      125,
+      360
+    ],
+    "jointNegativeLimitRaw": [
+      -180,
+      -135,
+      -80,
+      -190,
+      -125,
+      -360
+    ],
+    "jointGearRatioRaw": [
+      140,
+      171,
+      171,
+      101.5248,
+      110.4,
+      88.0434782608
+    ],
+    "couplingMatrixRaw": [
+      [
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0.0123456790123457,
+        1,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    ],
+    "motorDirectionsRaw": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "screwLeadMm": null,
+    "nominalPayloadKg": 60,
+    "ramp": {
+      "startMs": 165,
+      "stopMs": 165,
+      "statementPercent": 50
+    },
+    "optimizationConfigKeyRaw": 0,
+    "initialPlanningTorqueRatios": [
+      2,
+      2,
+      2,
+      2,
+      2,
+      2
+    ],
+    "mechanical": {
+      "massSlope": 0.3833333,
+      "referenceMassKg": 60,
+      "baseTimeMilliseconds": 165,
+      "referenceLengthMm": 2395,
+      "lengthSlopeMillisecondsPerMm": 0.052386
+    },
+    "planningParameterSha256": "8d8abbfc9af2f34ae3715538a1d6ac5f7581421910d1f5553a4aaf5296b394f4"
+  },
+  "IR-R80-210": {
+    "modelName": "IR-R80-210S7-H1N-TP-INT_01741579",
+    "catalogName": "IR-R80-210S7 (임시)",
+    "sourceSha256": "89492156d7a230850e69ec716fe21ab3b825a1a10cba908bfbe4c92dea116a9b",
+    "isIntVariant": true,
+    "source": {
+      "firmware": "R26C2SPC4",
+      "path": "params_package/Standard/Body/IR-R80-210S7-H1N-TP-INT_01741579/IR-R80-210S7-H1N-TP-INT_01741579.json",
+      "sha256": "89492156d7a230850e69ec716fe21ab3b825a1a10cba908bfbe4c92dea116a9b",
+      "isIntVariant": true
+    },
+    "robotType": "six-axis",
+    "axisCount": 6,
+    "robotTypeCodeRaw": 6,
+    "kinematicVariant": null,
+    "joint2OffsetRadians": 0,
+    "kinematicStructure": [
+      187,
+      870,
+      200,
+      1033,
+      180,
+      565,
+      0,
+      0
+    ],
+    "links": [
+      {
+        "a": 0.187,
+        "d": 0.565,
+        "pitch": 0,
+        "mass": 282.4272039343,
+        "inertia": [
+          1991216,
+          24168,
+          18.2803777402,
+          271801,
+          693514,
+          16309
+        ],
+        "cog": [
+          0.0779796609,
+          0.0630204246,
+          11370
+        ],
+        "ratio": 140,
+        "motorInertia": 0.0095732536,
+        "ratedTrq": 35,
+        "stiffness": 6740000,
+        "coulombFric": 379.3878253772,
+        "viscousFric": 81.3040136231
+      },
+      {
+        "a": 0.87,
+        "d": 0,
+        "pitch": 0,
+        "mass": 102.0527163639,
+        "inertia": [
+          26.4685955306,
+          1.1632171725,
+          25.4256305317,
+          11370,
+          -0.049,
+          -0.5868859964
+        ],
+        "cog": [
+          0.0010277632,
+          0.5152620054,
+          0.0893495412
+        ],
+        "ratio": 171,
+        "motorInertia": 0.0091757173,
+        "ratedTrq": 35,
+        "stiffness": 3370000,
+        "coulombFric": 412.704888693,
+        "viscousFric": 38.4948975135
+      },
+      {
+        "a": 0.2,
+        "d": 0,
+        "pitch": 0,
+        "mass": 110.6018731601,
+        "inertia": [
+          1.8712834446,
+          2.3996515698,
+          2.3463750164,
+          0.3968889259,
+          0.0687,
+          0.0622132767
+        ],
+        "cog": [
+          0.0871006134,
+          -0.0449594223,
+          -0.0331148947
+        ],
+        "ratio": 171,
+        "motorInertia": 0.0016645528,
+        "ratedTrq": 12.733333,
+        "stiffness": 1350000,
+        "coulombFric": 219.5057818789,
+        "viscousFric": 47.9660656203
+      },
+      {
+        "a": 0,
+        "d": 1.033,
+        "pitch": 0,
+        "mass": 58.1914224298,
+        "inertia": [
+          5.9050772161,
+          5.29974998,
+          0.4244990927,
+          -0.000587,
+          -0.00815,
+          -0.317
+        ],
+        "cog": [
+          0.00104,
+          0.023274617,
+          0.9045225342
+        ],
+        "ratio": 101.5248,
+        "motorInertia": 0.0008351573,
+        "ratedTrq": 4.775,
+        "stiffness": 877000,
+        "coulombFric": 60.846018313,
+        "viscousFric": 16.3397765683
+      },
+      {
+        "a": 0,
+        "d": 0,
+        "pitch": 0,
+        "mass": 19.9262981322,
+        "inertia": [
+          0.0110690472,
+          0.0761,
+          0.0636023817,
+          0,
+          0,
+          -0.00565
+        ],
+        "cog": [
+          -0.00000284,
+          -0.0185395963,
+          0.012
+        ],
+        "ratio": 110.4,
+        "motorInertia": 0.0004443909,
+        "ratedTrq": 4.775,
+        "stiffness": 388662,
+        "coulombFric": 78.0380923294,
+        "viscousFric": 33.7036592171
+      },
+      {
+        "a": 0,
+        "d": 0.18,
+        "pitch": 0,
+        "mass": 3.776069904,
+        "inertia": [
+          0.00664,
+          0.00664,
+          0.008794784,
+          0,
+          0,
+          0
+        ],
+        "cog": [
+          0,
+          0,
+          0.2051298167
+        ],
+        "ratio": 88.04347826,
+        "motorInertia": 0.0006109328,
+        "ratedTrq": 3.18333,
+        "stiffness": 209809,
+        "coulombFric": 62.7050412832,
+        "viscousFric": 16.0325146498
+      }
+    ],
+    "installModeRaw": {
+      "alpha1": 90,
+      "alpha2": 0,
+      "alpha3": 90,
+      "alpha4": -90,
+      "alpha5": 90,
+      "beta2": 0,
+      "d3": 0,
+      "d5": 0,
+      "a4": 0,
+      "a5": 0,
+      "gravAlpha": 0,
+      "gravBeta": 0,
+      "gravGamma": 0,
+      "beta3": 0,
+      "a1": 0
+    },
+    "linkInputStage": "packaged-raw-before-native-geometry-and-load-initialization",
+    "velocityDegPerSec": [
+      175,
+      140,
+      160,
+      230,
+      230,
+      355
+    ],
+    "accelerationDegPerSec2": [
+      1600,
+      1600,
+      3000,
+      6000,
+      6000,
+      6000
+    ],
+    "jointMaxVelocityLimitRaw": [
+      175,
+      140,
+      160,
+      230,
+      230,
+      355
+    ],
+    "jointPositiveLimitRaw": [
+      180,
+      90,
+      170,
+      190,
+      125,
+      360
+    ],
+    "jointNegativeLimitRaw": [
+      -180,
+      -135,
+      -80,
+      -190,
+      -125,
+      -360
+    ],
+    "jointGearRatioRaw": [
+      140,
+      171,
+      171,
+      101.5248,
+      110.4,
+      88.0434782608
+    ],
+    "couplingMatrixRaw": [
+      [
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0.0123456790123457,
+        1,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    ],
+    "motorDirectionsRaw": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "screwLeadMm": null,
+    "nominalPayloadKg": 80,
+    "ramp": {
+      "startMs": 180,
+      "stopMs": 180,
+      "statementPercent": 50
+    },
+    "optimizationConfigKeyRaw": 0,
+    "initialPlanningTorqueRatios": [
+      2,
+      2,
+      2,
+      2,
+      2,
+      2
+    ],
+    "mechanical": {
+      "massSlope": 0.3833333,
+      "referenceMassKg": 60,
+      "baseTimeMilliseconds": 165,
+      "referenceLengthMm": 2395,
+      "lengthSlopeMillisecondsPerMm": 0.052386
+    },
+    "planningParameterSha256": "9a865671f8be034e87b44a88bd7239880239d77310adba1b6820225c5cebc9e4"
+  },
+  "IR-R130-310": {
+    "modelName": "IR-R130-310S7-H1N-TP-INT_01741580",
+    "catalogName": "IR-R130-310S7 (임시)",
+    "sourceSha256": "4b7e2168c43021a595654280cfe4908b6c2578eb31d34bf726e88849225fac4f",
+    "isIntVariant": true,
+    "source": {
+      "firmware": "R26C2SPC4",
+      "path": "params_package/Standard/Body/IR-R130-310S7-H1N-TP-INT_01741580/IR-R130-310S7-H1N-TP-INT_01741580.json",
+      "sha256": "4b7e2168c43021a595654280cfe4908b6c2578eb31d34bf726e88849225fac4f",
+      "isIntVariant": true
+    },
+    "robotType": "six-axis",
+    "axisCount": 6,
+    "robotTypeCodeRaw": 6,
+    "kinematicVariant": null,
+    "joint2OffsetRadians": 0,
+    "kinematicStructure": [
+      312,
+      1120,
+      235,
+      1680,
+      240,
+      625,
+      0,
+      0
+    ],
+    "links": [
+      {
+        "a": 0.312,
+        "d": 0.625,
+        "pitch": 0,
+        "mass": 439.0122653031,
+        "inertia": [
+          4928573,
+          88521,
+          39.7110834221,
+          601191,
+          2033304,
+          -26349
+        ],
+        "cog": [
+          0.0366972814,
+          -0.0486466628,
+          43401
+        ],
+        "ratio": 210,
+        "motorInertia": 0.0098506872,
+        "ratedTrq": 35,
+        "stiffness": 6676194.95102785,
+        "coulombFric": 533.5145387209,
+        "viscousFric": 103.916308476
+      },
+      {
+        "a": 1.12,
+        "d": 0,
+        "pitch": 0,
+        "mass": 231.7822023771,
+        "inertia": [
+          46.5856706592,
+          4.1509427991,
+          45.720548759,
+          43401,
+          -0.28,
+          -2.9640221352
+        ],
+        "cog": [
+          0.0169418589,
+          0.660798668,
+          0.2650007559
+        ],
+        "ratio": 252.33,
+        "motorInertia": 0.0094294055,
+        "ratedTrq": 35,
+        "stiffness": 5166088.93266789,
+        "coulombFric": 819.5292180547,
+        "viscousFric": 213.5187726079
+      },
+      {
+        "a": 0.235,
+        "d": 0,
+        "pitch": 0,
+        "mass": 257.6311617638,
+        "inertia": [
+          65.2141186716,
+          6.8124984726,
+          73.7985154933,
+          7.4684054813,
+          0.634,
+          -1.5059355722
+        ],
+        "cog": [
+          0.132293592,
+          -0.3916856486,
+          0.0226274043
+        ],
+        "ratio": 252.33,
+        "motorInertia": 0.0095692904,
+        "ratedTrq": 35,
+        "stiffness": 5753834.7560364,
+        "coulombFric": 707.896378181,
+        "viscousFric": 172.3859355633
+      },
+      {
+        "a": 0,
+        "d": 1.68,
+        "pitch": 0,
+        "mass": 30.9983250096,
+        "inertia": [
+          0.65803875,
+          0.7937650742,
+          0.2389559687,
+          -0.000342,
+          -0.00117,
+          -0.1433
+        ],
+        "cog": [
+          -0.000341,
+          0.0351744445,
+          1.3114715924
+        ],
+        "ratio": 195.17389,
+        "motorInertia": 0.0016114948,
+        "ratedTrq": 9.8,
+        "stiffness": 1489082.34348412,
+        "coulombFric": 212.5587073137,
+        "viscousFric": 74.968937074
+      },
+      {
+        "a": 0,
+        "d": 0,
+        "pitch": 0,
+        "mass": 30.5121879678,
+        "inertia": [
+          0.0345557125,
+          0.34,
+          0.3268083901,
+          -0.0000167,
+          -0.000211,
+          -0.0671
+        ],
+        "cog": [
+          -0.00005956,
+          -0.0586089006,
+          0.04425
+        ],
+        "ratio": 199.14706,
+        "motorInertia": 0.0024226322,
+        "ratedTrq": 9.8,
+        "stiffness": 794279.936387046,
+        "coulombFric": 183.3997581896,
+        "viscousFric": 101.4663812843
+      },
+      {
+        "a": 0,
+        "d": 0.24,
+        "pitch": 0,
+        "mass": 10.5655736862,
+        "inertia": [
+          0.0434,
+          0.0435,
+          0.0919269385,
+          -0.00001095,
+          0.00001419,
+          0.000006744
+        ],
+        "cog": [
+          0.0000501,
+          0.0000186,
+          0.2169964505
+        ],
+        "ratio": 103.8675,
+        "motorInertia": 0.0022114931,
+        "ratedTrq": 9.8,
+        "stiffness": 888092.915681725,
+        "coulombFric": 67.7558085919,
+        "viscousFric": 30.9120554582
+      }
+    ],
+    "installModeRaw": {
+      "alpha1": 90,
+      "alpha2": 0,
+      "alpha3": 90,
+      "alpha4": -90,
+      "alpha5": 90,
+      "beta2": 0,
+      "d3": 0,
+      "d5": 0,
+      "a4": 0,
+      "a5": 0,
+      "gravAlpha": 0,
+      "gravBeta": 0,
+      "gravGamma": 0,
+      "beta3": 0,
+      "a1": 0
+    },
+    "linkInputStage": "packaged-raw-before-native-geometry-and-load-initialization",
+    "velocityDegPerSec": [
+      130,
+      115,
+      115,
+      180,
+      180,
+      260
+    ],
+    "accelerationDegPerSec2": [
+      1500,
+      1000,
+      1500,
+      4000,
+      3000,
+      6000
+    ],
+    "jointMaxVelocityLimitRaw": [
+      130,
+      115,
+      115,
+      180,
+      180,
+      260
+    ],
+    "jointPositiveLimitRaw": [
+      180,
+      60,
+      180,
+      360,
+      125,
+      360
+    ],
+    "jointNegativeLimitRaw": [
+      -180,
+      -76,
+      -79,
+      -360,
+      -125,
+      -360
+    ],
+    "jointGearRatioRaw": [
+      210,
+      252.33,
+      252.33,
+      195.17388889,
+      199.1470588,
+      103.875
+    ],
+    "couplingMatrixRaw": [
+      [
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0.009009009,
+        1,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0.01323802,
+        -0.01323802,
+        1,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    ],
+    "motorDirectionsRaw": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "screwLeadMm": null,
+    "nominalPayloadKg": 130,
+    "ramp": {
+      "startMs": 360,
+      "stopMs": 360,
+      "statementPercent": 50
+    },
+    "optimizationConfigKeyRaw": 0,
+    "initialPlanningTorqueRatios": [
+      2,
+      2,
+      2,
+      2,
+      2,
+      2
+    ],
+    "mechanical": {
+      "massSlope": 0.6,
+      "referenceMassKg": 220,
+      "baseTimeMilliseconds": 400,
+      "referenceLengthMm": 2395,
+      "lengthSlopeMillisecondsPerMm": 0.052386
+    },
+    "planningParameterSha256": "e66556a66087f9b8a95a14eebe73db0c93e737fd4db10456954ce7ffa40b1484"
+  },
+  "IR-R170-270": {
+    "modelName": "IR-R170-270S7-H1N-TP-INT_01741581",
+    "catalogName": "IR-R170-270S7 (임시)",
+    "sourceSha256": "767a1fee6eeb780780568cfadf1fa5002f6f4b56ebf5425ff0e904bdc8a48598",
+    "isIntVariant": true,
+    "source": {
+      "firmware": "R26C2SPC4",
+      "path": "params_package/Standard/Body/IR-R170-270S7-H1N-TP-INT_01741581/IR-R170-270S7-H1N-TP-INT_01741581.json",
+      "sha256": "767a1fee6eeb780780568cfadf1fa5002f6f4b56ebf5425ff0e904bdc8a48598",
+      "isIntVariant": true
+    },
+    "robotType": "six-axis",
+    "axisCount": 6,
+    "robotTypeCodeRaw": 6,
+    "kinematicVariant": null,
+    "joint2OffsetRadians": 0,
+    "kinematicStructure": [
+      312,
+      1120,
+      235,
+      1280,
+      240,
+      625,
+      0,
+      0
+    ],
+    "links": [
+      {
+        "a": 0.312,
+        "d": 0.625,
+        "pitch": 0,
+        "mass": 384.9470914747,
+        "inertia": [
+          4886314,
+          76075,
+          30.4816031101,
+          534652,
+          1465719,
+          2273
+        ],
+        "cog": [
+          0.0293533889,
+          -0.0491123867,
+          44098
+        ],
+        "ratio": 210,
+        "motorInertia": 0.0097953407,
+        "ratedTrq": 35,
+        "stiffness": 5804117.94081474,
+        "coulombFric": 441.8891599458,
+        "viscousFric": 237.3053348782
+      },
+      {
+        "a": 1.12,
+        "d": 0,
+        "pitch": 0,
+        "mass": 231.956994127,
+        "inertia": [
+          113.5258240143,
+          17.472954562,
+          92.2414526147,
+          44098,
+          -1.077,
+          -29.1236521759
+        ],
+        "cog": [
+          0.0157773359,
+          0.4139230319,
+          0.2313874968
+        ],
+        "ratio": 252.33,
+        "motorInertia": 0.0095833285,
+        "ratedTrq": 35,
+        "stiffness": 4754582.93171851,
+        "coulombFric": 791.489401952,
+        "viscousFric": 173.5500861287
+      },
+      {
+        "a": 0.242,
+        "d": 0,
+        "pitch": 0,
+        "mass": 276.6116843207,
+        "inertia": [
+          30.9850183458,
+          13.0155161248,
+          48.3370113057,
+          11.0346473151,
+          -0.135,
+          0.1461094027
+        ],
+        "cog": [
+          0.1312067096,
+          -0.3045891865,
+          0.023286531
+        ],
+        "ratio": 252.33,
+        "motorInertia": 0.0095257291,
+        "ratedTrq": 35,
+        "stiffness": 5293506.84779843,
+        "coulombFric": 630.8592183218,
+        "viscousFric": 192.1616285016
+      },
+      {
+        "a": 0,
+        "d": 1.28,
+        "pitch": 0,
+        "mass": 33.0012607302,
+        "inertia": [
+          52.203535412,
+          58.9500765471,
+          0.2245242294,
+          0,
+          -4.31,
+          0.02874
+        ],
+        "cog": [
+          0,
+          -0.058409376,
+          0.0390875609
+        ],
+        "ratio": 195.17389,
+        "motorInertia": 0.001496265,
+        "ratedTrq": 9.8,
+        "stiffness": 1617292.5296281,
+        "coulombFric": 190.2017675415,
+        "viscousFric": 80.6228417516
+      },
+      {
+        "a": 0,
+        "d": 0,
+        "pitch": 0,
+        "mass": 32.1176945648,
+        "inertia": [
+          0.0384756775,
+          0.3942,
+          0.4332139951,
+          0,
+          0,
+          0.02874
+        ],
+        "cog": [
+          0,
+          -0.0659140899,
+          0.04204
+        ],
+        "ratio": 199.14706,
+        "motorInertia": 0.0022615043,
+        "ratedTrq": 9.8,
+        "stiffness": 1077224.87875733,
+        "coulombFric": 160.1602241394,
+        "viscousFric": 126.3187069365
+      },
+      {
+        "a": 0,
+        "d": 0.24,
+        "pitch": 0,
+        "mass": 16.181340553,
+        "inertia": [
+          0.0434,
+          0.0435,
+          0.0785394568,
+          0,
+          0,
+          0
+        ],
+        "cog": [
+          0,
+          0,
+          0.1495482866
+        ],
+        "ratio": 103.8675,
+        "motorInertia": 0.0023770254,
+        "ratedTrq": 9.8,
+        "stiffness": 690573.143598763,
+        "coulombFric": 77.4077583366,
+        "viscousFric": 34.215169773
+      }
+    ],
+    "installModeRaw": {
+      "alpha1": 90,
+      "alpha2": 0,
+      "alpha3": 90,
+      "alpha4": -90,
+      "alpha5": 90,
+      "beta2": 0,
+      "d3": 0,
+      "d5": 0,
+      "a4": 0,
+      "a5": 0,
+      "gravAlpha": 0,
+      "gravBeta": 0,
+      "gravGamma": 0,
+      "beta3": 0,
+      "a1": 0
+    },
+    "linkInputStage": "packaged-raw-before-native-geometry-and-load-initialization",
+    "velocityDegPerSec": [
+      130,
+      115,
+      115,
+      180,
+      180,
+      260
+    ],
+    "accelerationDegPerSec2": [
+      1500,
+      1000,
+      1500,
+      4000,
+      3000,
+      6000
+    ],
+    "jointMaxVelocityLimitRaw": [
+      130,
+      115,
+      115,
+      180,
+      180,
+      260
+    ],
+    "jointPositiveLimitRaw": [
+      180,
+      60,
+      180,
+      360,
+      125,
+      360
+    ],
+    "jointNegativeLimitRaw": [
+      -180,
+      -76,
+      -79,
+      -360,
+      -125,
+      -360
+    ],
+    "jointGearRatioRaw": [
+      210,
+      252.33,
+      252.33,
+      195.17388889,
+      199.1470588,
+      103.875
+    ],
+    "couplingMatrixRaw": [
+      [
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0.009009009,
+        1,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0.01323802,
+        -0.01323802,
+        1,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    ],
+    "motorDirectionsRaw": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "screwLeadMm": null,
+    "nominalPayloadKg": 170,
+    "ramp": {
+      "startMs": 360,
+      "stopMs": 360,
+      "statementPercent": 50
+    },
+    "optimizationConfigKeyRaw": 0,
+    "initialPlanningTorqueRatios": [
+      2,
+      2,
+      2,
+      2,
+      2,
+      2
+    ],
+    "mechanical": {
+      "massSlope": 0.6,
+      "referenceMassKg": 220,
+      "baseTimeMilliseconds": 400,
+      "referenceLengthMm": 2395,
+      "lengthSlopeMillisecondsPerMm": 0.052386
+    },
+    "planningParameterSha256": "b27ab2329266e061b9c35bff40c5636c2fab1e5816490573d4914755f035c06c"
+  },
+  "IR-R220-270": {
+    "modelName": "IR-R220-270S7-H1N-INT_01741582",
+    "catalogName": "IR-R220-270S7 (임시)",
+    "sourceSha256": "4378686f5f7919c4df26f98dfbb3d775f3923baf2fa0d4f5dea8095343a26167",
+    "isIntVariant": true,
+    "source": {
+      "firmware": "R26C2SPC4",
+      "path": "params_package/Standard/Body/IR-R220-270S7-H1N-INT_01741582/IR-R220-270S7-H1N-INT_01741582.json",
+      "sha256": "4378686f5f7919c4df26f98dfbb3d775f3923baf2fa0d4f5dea8095343a26167",
+      "isIntVariant": true
+    },
+    "robotType": "six-axis",
+    "axisCount": 6,
+    "robotTypeCodeRaw": 6,
+    "kinematicVariant": null,
+    "joint2OffsetRadians": 0,
+    "kinematicStructure": [
+      312,
+      1120,
+      235,
+      1280,
+      240,
+      625,
+      0,
+      0
+    ],
+    "links": [
+      {
+        "a": 0.312,
+        "d": 0.625,
+        "pitch": 0,
+        "mass": 384.9470915,
+        "inertia": [
+          4886314,
+          76075,
+          30.4816031101,
+          534652,
+          1465719,
+          2273
+        ],
+        "cog": [
+          0.0293533889,
+          -0.0491123867,
+          44098
+        ],
+        "ratio": 210,
+        "motorInertia": 0.0097953407,
+        "ratedTrq": 35,
+        "stiffness": 5804117.94081474,
+        "coulombFric": 441.8891599458,
+        "viscousFric": 237.3053348782
+      },
+      {
+        "a": 1.12,
+        "d": 0,
+        "pitch": 0,
+        "mass": 231.9569941,
+        "inertia": [
+          113.5258240143,
+          17.472954562,
+          92.2414526147,
+          44098,
+          -1.077,
+          -29.1236521759
+        ],
+        "cog": [
+          0.0157773359,
+          0.4139230319,
+          0.2313874968
+        ],
+        "ratio": 252.33,
+        "motorInertia": 0.0095833285,
+        "ratedTrq": 35,
+        "stiffness": 4754582.93171851,
+        "coulombFric": 791.489401952,
+        "viscousFric": 173.5500861287
+      },
+      {
+        "a": 0.242,
+        "d": 0,
+        "pitch": 0,
+        "mass": 276.6116843207,
+        "inertia": [
+          30.9850183458,
+          13.0155161248,
+          48.3370113057,
+          11.0346473151,
+          -0.135,
+          0.1461094027
+        ],
+        "cog": [
+          0.1312067096,
+          -0.3045891865,
+          0.023286531
+        ],
+        "ratio": 252.33,
+        "motorInertia": 0.0095257291,
+        "ratedTrq": 35,
+        "stiffness": 5293506.84779843,
+        "coulombFric": 630.8592183218,
+        "viscousFric": 192.1616285016
+      },
+      {
+        "a": 0,
+        "d": 1.28,
+        "pitch": 0,
+        "mass": 33.0012607302,
+        "inertia": [
+          52.203535412,
+          58.9500765471,
+          0.2245242294,
+          0,
+          -4.31,
+          0.02874
+        ],
+        "cog": [
+          0,
+          -0.058409376,
+          0.0390875609
+        ],
+        "ratio": 195.17389,
+        "motorInertia": 0.001496265,
+        "ratedTrq": 9.8,
+        "stiffness": 1617292.5296281,
+        "coulombFric": 190.2017675415,
+        "viscousFric": 80.6228417516
+      },
+      {
+        "a": 0,
+        "d": 0,
+        "pitch": 0,
+        "mass": 32.1176945648,
+        "inertia": [
+          0.0384756775,
+          0.3942,
+          0.4332139951,
+          0,
+          0,
+          0.02874
+        ],
+        "cog": [
+          0,
+          -0.0659140899,
+          0.04204
+        ],
+        "ratio": 199.14706,
+        "motorInertia": 0.0022615043,
+        "ratedTrq": 9.8,
+        "stiffness": 1077224.87875733,
+        "coulombFric": 160.1602241394,
+        "viscousFric": 126.3187069365
+      },
+      {
+        "a": 0,
+        "d": 0.24,
+        "pitch": 0,
+        "mass": 16.181340553,
+        "inertia": [
+          0.0434,
+          0.0435,
+          0.0785394568,
+          0,
+          0,
+          0
+        ],
+        "cog": [
+          0,
+          0,
+          0.1495482866
+        ],
+        "ratio": 103.8675,
+        "motorInertia": 0.0023770254,
+        "ratedTrq": 9.8,
+        "stiffness": 690573.143598763,
+        "coulombFric": 77.4077583366,
+        "viscousFric": 34.215169773
+      }
+    ],
+    "installModeRaw": {
+      "alpha1": 90,
+      "alpha2": 0,
+      "alpha3": 90,
+      "alpha4": -90,
+      "alpha5": 90,
+      "beta2": 0,
+      "d3": 0,
+      "d5": 0,
+      "a4": 0,
+      "a5": 0,
+      "gravAlpha": 0,
+      "gravBeta": 0,
+      "gravGamma": 0,
+      "beta3": 0,
+      "a1": 0
+    },
+    "linkInputStage": "packaged-raw-before-native-geometry-and-load-initialization",
+    "velocityDegPerSec": [
+      120,
+      105,
+      110,
+      140,
+      140,
+      220
+    ],
+    "accelerationDegPerSec2": [
+      1500,
+      1000,
+      1500,
+      4000,
+      3000,
+      6000
+    ],
+    "jointMaxVelocityLimitRaw": [
+      120,
+      105,
+      110,
+      140,
+      140,
+      220
+    ],
+    "jointPositiveLimitRaw": [
+      180,
+      60,
+      180,
+      360,
+      125,
+      360
+    ],
+    "jointNegativeLimitRaw": [
+      -180,
+      -76,
+      -79,
+      -360,
+      -125,
+      -360
+    ],
+    "jointGearRatioRaw": [
+      210,
+      252.33,
+      252.33,
+      195.17388889,
+      199.1470588,
+      103.875
+    ],
+    "couplingMatrixRaw": [
+      [
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0.009009009,
+        1,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0.01323802,
+        -0.01323802,
+        1,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    ],
+    "motorDirectionsRaw": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "screwLeadMm": null,
+    "nominalPayloadKg": 220,
+    "ramp": {
+      "startMs": 360,
+      "stopMs": 360,
+      "statementPercent": 50
+    },
+    "optimizationConfigKeyRaw": 0,
+    "initialPlanningTorqueRatios": [
+      2,
+      2,
+      2,
+      2,
+      2,
+      2
+    ],
+    "mechanical": {
+      "massSlope": 0.6,
+      "referenceMassKg": 220,
+      "baseTimeMilliseconds": 400,
+      "referenceLengthMm": 2395,
+      "lengthSlopeMillisecondsPerMm": 0.052386
+    },
+    "planningParameterSha256": "43b2b16e48c955c68bcaaa5b49bf0dc45544d392b90714d33c5d1c0b963f7c36"
+  },
+  "IR-R30-185": {
+    "modelName": "IR-R30-185S7-D1NH_01741003",
+    "catalogName": "IR-R30-185S-INT (임시)",
+    "sourceSha256": "b92a8f7559b63d9652b21313989956d41dd52bf1c65bca6a331ee35b840e1963",
+    "isIntVariant": false,
+    "source": {
+      "firmware": "R26C2SPC4",
+      "path": "params_package/Standard/Body/IR-R30-185S7-D1NH_01741003/IR-R30-185S7-D1NH_01741003.json",
+      "sha256": "b92a8f7559b63d9652b21313989956d41dd52bf1c65bca6a331ee35b840e1963",
+      "isIntVariant": false
+    },
+    "robotType": "six-axis",
+    "axisCount": 6,
+    "robotTypeCodeRaw": 6,
+    "kinematicVariant": null,
+    "joint2OffsetRadians": 0,
+    "kinematicStructure": [
+      170,
+      840,
+      140,
+      834.5,
+      130,
+      500,
+      0,
+      0
+    ],
+    "links": [
+      {
+        "a": 0.17,
+        "d": 0.5,
+        "pitch": 0,
+        "mass": 96.7918,
+        "inertia": [
+          670438,
+          927,
+          1.6,
+          46317,
+          145220,
+          2487
+        ],
+        "cog": [
+          0.0714,
+          0.0382,
+          1939
+        ],
+        "ratio": 111.2432432,
+        "motorInertia": 0.0031,
+        "ratedTrq": 12.6,
+        "stiffness": 1836200,
+        "coulombFric": 69.7761,
+        "viscousFric": 39.9827
+      },
+      {
+        "a": 0.84,
+        "d": 0,
+        "pitch": 0,
+        "mass": 60.4453,
+        "inertia": [
+          5.3208,
+          0.3414,
+          6.7644,
+          1939,
+          0.000579,
+          0.0663
+        ],
+        "cog": [
+          -0.000079227,
+          0.3294,
+          0.1658
+        ],
+        "ratio": 161,
+        "motorInertia": 0.0015,
+        "ratedTrq": 12.6,
+        "stiffness": 1247700,
+        "coulombFric": 133.0519,
+        "viscousFric": 19.6853
+      },
+      {
+        "a": 0.14,
+        "d": 0,
+        "pitch": 0,
+        "mass": 35.9662,
+        "inertia": [
+          0.3919,
+          0.3623,
+          0.5154,
+          0.1264,
+          0.0012,
+          0.0088
+        ],
+        "cog": [
+          0.0509,
+          -0.0587,
+          -0.0254
+        ],
+        "ratio": 121,
+        "motorInertia": 0.0004654,
+        "ratedTrq": 6.36,
+        "stiffness": 383170,
+        "coulombFric": 49.8672,
+        "viscousFric": 5.3645
+      },
+      {
+        "a": 0,
+        "d": 0.8345,
+        "pitch": 0,
+        "mass": 14.9733,
+        "inertia": [
+          0.8913,
+          0.8234,
+          0.0564,
+          -0.00003,
+          0.000245,
+          -0.0379
+        ],
+        "cog": [
+          -0.00008,
+          0.0085,
+          0.5283
+        ],
+        "ratio": 76.95,
+        "motorInertia": 0.00017658,
+        "ratedTrq": 1.6,
+        "stiffness": 160180,
+        "coulombFric": 16.3832,
+        "viscousFric": 1.4547
+      },
+      {
+        "a": 0,
+        "d": 0,
+        "pitch": 0,
+        "mass": 5.0492,
+        "inertia": [
+          0.0087,
+          0.0112,
+          0.0148,
+          -0.00006,
+          0.00002,
+          -0.000784
+        ],
+        "cog": [
+          0.00015,
+          -0.0223,
+          0.008
+        ],
+        "ratio": 100,
+        "motorInertia": 0.00020867,
+        "ratedTrq": 1.6,
+        "stiffness": 53076,
+        "coulombFric": 11.2405,
+        "viscousFric": 4.2462
+      },
+      {
+        "a": 0,
+        "d": 0.13,
+        "pitch": 0,
+        "mass": 1.0012,
+        "inertia": [
+          0.0011,
+          0.0011,
+          0.002,
+          -0.000001,
+          0.000001,
+          0
+        ],
+        "cog": [
+          -0.00011,
+          0,
+          0.092
+        ],
+        "ratio": 81,
+        "motorInertia": 0.00008901,
+        "ratedTrq": 1.27,
+        "stiffness": 60053,
+        "coulombFric": 7.3772,
+        "viscousFric": 3.9814
+      }
+    ],
+    "installModeRaw": {
+      "alpha1": 90,
+      "alpha2": 0,
+      "alpha3": 90,
+      "alpha4": -90,
+      "alpha5": 90,
+      "beta2": 0,
+      "d3": 0,
+      "d5": 0,
+      "a4": 0,
+      "a5": 0,
+      "gravAlpha": 0,
+      "gravBeta": 0,
+      "gravGamma": 0,
+      "beta3": 0,
+      "a1": 0
+    },
+    "linkInputStage": "packaged-raw-before-native-geometry-and-load-initialization",
+    "velocityDegPerSec": [
+      200,
+      180,
+      242,
+      450,
+      336,
+      407
+    ],
+    "accelerationDegPerSec2": [
+      11000,
+      8000,
+      12000,
+      10000,
+      12000,
+      12000
+    ],
+    "jointMaxVelocityLimitRaw": [
+      220,
+      198,
+      266.2,
+      495,
+      352.8,
+      435.6
+    ],
+    "jointPositiveLimitRaw": [
+      170,
+      80,
+      160,
+      180,
+      130,
+      360
+    ],
+    "jointNegativeLimitRaw": [
+      -170,
+      -155,
+      -75,
+      -180,
+      -130,
+      -360
+    ],
+    "jointGearRatioRaw": [
+      111.2432432,
+      161,
+      121,
+      76.95,
+      100,
+      81
+    ],
+    "couplingMatrixRaw": [
+      [
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    ],
+    "motorDirectionsRaw": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "screwLeadMm": null,
+    "nominalPayloadKg": 30,
+    "ramp": {
+      "startMs": 150,
+      "stopMs": 150,
+      "statementPercent": 50
+    },
+    "optimizationConfigKeyRaw": 0,
+    "initialPlanningTorqueRatios": [
+      2,
+      2,
+      2,
+      2,
+      2,
+      2
+    ],
+    "mechanical": {
+      "massSlope": 0,
+      "referenceMassKg": 0,
+      "baseTimeMilliseconds": 0,
+      "referenceLengthMm": 1767,
+      "lengthSlopeMillisecondsPerMm": 0.1092
+    },
+    "planningParameterSha256": "c4ce59e1a2b0bf723c87543b046bf8f37344ed3b88f3b385c725b371ab5f7ec0"
+  },
+  "IR-R35-320": {
+    "modelName": "IR-R35-320S7-H1NH_01741404",
+    "catalogName": "IR-R35-320S-INT (임시)",
+    "sourceSha256": "17eb8741e7b3fbc3f35b5767ad5880d842dce3402cfcccf48e960f8739b60d83",
+    "isIntVariant": false,
+    "source": {
+      "firmware": "R26C2SPC4",
+      "path": "params_package/Standard/Body/IR-R35-320S7-H1NH_01741404/IR-R35-320S7-H1NH_01741404.json",
+      "sha256": "17eb8741e7b3fbc3f35b5767ad5880d842dce3402cfcccf48e960f8739b60d83",
+      "isIntVariant": false
+    },
+    "robotType": "six-axis",
+    "axisCount": 6,
+    "robotTypeCodeRaw": 6,
+    "kinematicVariant": null,
+    "joint2OffsetRadians": 0,
+    "kinematicStructure": [
+      187,
+      1270,
+      200,
+      1747,
+      130,
+      565,
+      0,
+      0
+    ],
+    "links": [
+      {
+        "a": 0.187,
+        "d": 0.565,
+        "pitch": 0,
+        "mass": 241.5247465,
+        "inertia": [
+          2637345,
+          -10926,
+          7.103504507,
+          209960,
+          593612,
+          9682
+        ],
+        "cog": [
+          0.041708591,
+          0.042022585,
+          2162
+        ],
+        "ratio": 140,
+        "motorInertia": 0.00954842,
+        "ratedTrq": 35,
+        "stiffness": 6203259.44635061,
+        "coulombFric": 283.6535742,
+        "viscousFric": 138.8822511
+      },
+      {
+        "a": 1.27,
+        "d": 0,
+        "pitch": 0,
+        "mass": 138.1097789,
+        "inertia": [
+          27.35737077,
+          1.568671376,
+          32.90411885,
+          2162,
+          0.00172824,
+          -1.068753511
+        ],
+        "cog": [
+          -0.0000822002,
+          0.502787958,
+          0.166690451
+        ],
+        "ratio": 171,
+        "motorInertia": 0.009234908,
+        "ratedTrq": 35,
+        "stiffness": 3370000,
+        "coulombFric": 364.0620626,
+        "viscousFric": 104.8430165
+      },
+      {
+        "a": 0.2,
+        "d": 0,
+        "pitch": 0,
+        "mass": 108.472,
+        "inertia": [
+          1.848621737,
+          1.499461046,
+          1.858277561,
+          0.745588501,
+          0.0687,
+          0.053173769
+        ],
+        "cog": [
+          0.096302498,
+          -0.040616476,
+          -0.026149556
+        ],
+        "ratio": 171,
+        "motorInertia": 0.001685776,
+        "ratedTrq": 12.733333,
+        "stiffness": 1350000,
+        "coulombFric": 180.5829759,
+        "viscousFric": 50.01142318
+      },
+      {
+        "a": 0,
+        "d": 1.747,
+        "pitch": 0,
+        "mass": 63.41932775,
+        "inertia": [
+          17.20471805,
+          14.88393544,
+          0.26525851,
+          -0.000587,
+          -0.00815,
+          -0.317
+        ],
+        "cog": [
+          0.00104,
+          0.014410788,
+          0.79713468
+        ],
+        "ratio": 101.5248,
+        "motorInertia": 0.000822443,
+        "ratedTrq": 4.775,
+        "stiffness": 789198.539046026,
+        "coulombFric": 52.81668094,
+        "viscousFric": 15.17330247
+      },
+      {
+        "a": 0,
+        "d": 0,
+        "pitch": 0,
+        "mass": 3.902073992,
+        "inertia": [
+          0.014018466,
+          0.0112,
+          0.015325025,
+          0,
+          0,
+          -0.0056
+        ],
+        "cog": [
+          -0.000173,
+          -0.026004109,
+          0.01479
+        ],
+        "ratio": 100,
+        "motorInertia": 0.000140494,
+        "ratedTrq": 1.6,
+        "stiffness": 53076,
+        "coulombFric": 15.85058077,
+        "viscousFric": 13.49685862
+      },
+      {
+        "a": 0,
+        "d": 0.13,
+        "pitch": 0,
+        "mass": 2.16431877,
+        "inertia": [
+          0.0011,
+          0.0011,
+          0.0026,
+          0,
+          0,
+          0
+        ],
+        "cog": [
+          0,
+          0,
+          0.06687151
+        ],
+        "ratio": 81,
+        "motorInertia": 0.0000778865,
+        "ratedTrq": 1.27,
+        "stiffness": 60053,
+        "coulombFric": 6.991766184,
+        "viscousFric": 5.810418736
+      }
+    ],
+    "installModeRaw": {
+      "alpha1": 90,
+      "alpha2": 0,
+      "alpha3": 90,
+      "alpha4": -90,
+      "alpha5": 90,
+      "beta2": 0,
+      "d3": 0,
+      "d5": 0,
+      "a4": 0,
+      "a5": 0,
+      "gravAlpha": 0,
+      "gravBeta": 0,
+      "gravGamma": 0,
+      "beta3": 0,
+      "a1": 0
+    },
+    "linkInputStage": "packaged-raw-before-native-geometry-and-load-initialization",
+    "velocityDegPerSec": [
+      175,
+      120,
+      175,
+      250,
+      250,
+      355
+    ],
+    "accelerationDegPerSec2": [
+      1600,
+      1600,
+      3000,
+      6000,
+      6000,
+      6000
+    ],
+    "jointMaxVelocityLimitRaw": [
+      183,
+      132,
+      183,
+      262,
+      262,
+      372
+    ],
+    "jointPositiveLimitRaw": [
+      180,
+      90,
+      170,
+      190,
+      125,
+      360
+    ],
+    "jointNegativeLimitRaw": [
+      -180,
+      -135,
+      -80,
+      -190,
+      -125,
+      -360
+    ],
+    "jointGearRatioRaw": [
+      140,
+      171,
+      171,
+      101.5248,
+      100,
+      81
+    ],
+    "couplingMatrixRaw": [
+      [
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    ],
+    "motorDirectionsRaw": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "screwLeadMm": null,
+    "nominalPayloadKg": 35,
+    "ramp": {
+      "startMs": 166,
+      "stopMs": 166,
+      "statementPercent": 50
+    },
+    "optimizationConfigKeyRaw": 0,
+    "initialPlanningTorqueRatios": [
+      2,
+      2,
+      2,
+      2,
+      2,
+      2
+    ],
+    "mechanical": {
+      "massSlope": 0.3833333,
+      "referenceMassKg": 60,
+      "baseTimeMilliseconds": 165,
+      "referenceLengthMm": 2395,
+      "lengthSlopeMillisecondsPerMm": 0.052386
+    },
+    "planningParameterSha256": "4a8dfeff838453fe2f8e4dbe866f8a5d87e194d52d908416297789b4e29e99d1"
+  },
+  "IR-R245-310": {
+    "modelName": "IR-R245-310S7-H1N-TP-INT_01741583",
+    "catalogName": "IR-R245-310S7-INT (임시)",
+    "sourceSha256": "60efa15919e2bf1aac42934f9ece6aeb051ad0a80b8d7196c0525b8d9dcac58d",
+    "isIntVariant": true,
+    "source": {
+      "firmware": "R26C2SPC4",
+      "path": "params_package/Standard/Body/IR-R245-310S7-H1N-TP-INT_01741583/IR-R245-310S7-H1N-TP-INT_01741583.json",
+      "sha256": "60efa15919e2bf1aac42934f9ece6aeb051ad0a80b8d7196c0525b8d9dcac58d",
+      "isIntVariant": true
+    },
+    "robotType": "six-axis",
+    "axisCount": 6,
+    "robotTypeCodeRaw": 6,
+    "kinematicVariant": null,
+    "joint2OffsetRadians": 0,
+    "kinematicStructure": [
+      312,
+      1120,
+      225,
+      1680,
+      248,
+      725.5,
+      0,
+      0
+    ],
+    "links": [
+      {
+        "a": 0.312,
+        "d": 0.7255,
+        "pitch": 0,
+        "mass": 387.8,
+        "inertia": [
+          6044264,
+          -106192,
+          48.6045139746,
+          697588,
+          2311009,
+          64157
+        ],
+        "cog": [
+          0.0206835867,
+          -0.06604,
+          57495
+        ],
+        "ratio": 222.5625,
+        "motorInertia": 0.0154501,
+        "ratedTrq": 35,
+        "stiffness": 12696212.8076715,
+        "coulombFric": 530.8350328483,
+        "viscousFric": 338.8917394776
+      },
+      {
+        "a": 1.12,
+        "d": 0,
+        "pitch": 0,
+        "mass": 210.0769042322,
+        "inertia": [
+          62.6078037611,
+          6.505489505,
+          65.3152752112,
+          57495,
+          -0.34,
+          -6.2427335039
+        ],
+        "cog": [
+          0.0105883572,
+          0.5515474609,
+          0.1683898376
+        ],
+        "ratio": 268.42,
+        "motorInertia": 0.0249465,
+        "ratedTrq": 48,
+        "stiffness": 8940000,
+        "coulombFric": 1357.3398967814,
+        "viscousFric": 711.0525815997
+      },
+      {
+        "a": 0.225,
+        "d": 0,
+        "pitch": 0,
+        "mass": 223.1831649594,
+        "inertia": [
+          63.9918665076,
+          6.5945684865,
+          84.0880528703,
+          8.4238328173,
+          1.89,
+          -3.9169551455
+        ],
+        "cog": [
+          0.1325463344,
+          -0.3812723414,
+          0.0361556095
+        ],
+        "ratio": 252.33,
+        "motorInertia": 0.0155943,
+        "ratedTrq": 35,
+        "stiffness": 5570000,
+        "coulombFric": 1351.9795733524,
+        "viscousFric": 447.75822
+      },
+      {
+        "a": 0,
+        "d": 1.68,
+        "pitch": 0,
+        "mass": 52.2885772782,
+        "inertia": [
+          1.2543344934,
+          1.69,
+          0.3334646338,
+          0.0000235,
+          0.000875,
+          -0.312
+        ],
+        "cog": [
+          -0.00008846,
+          0.0342958325,
+          1.0878
+        ],
+        "ratio": 219.57,
+        "motorInertia": 0.0020335,
+        "ratedTrq": 9.8,
+        "stiffness": 1010440.1638638,
+        "coulombFric": 257.908370193,
+        "viscousFric": 93.5824274474
+      },
+      {
+        "a": 0,
+        "d": 0,
+        "pitch": 0,
+        "mass": 61.49,
+        "inertia": [
+          0.0500491028,
+          0.595,
+          0.3952014533,
+          0.00037,
+          0.000577,
+          -0.1
+        ],
+        "cog": [
+          0.00003,
+          -0.0284647178,
+          0.04381
+        ],
+        "ratio": 255.2,
+        "motorInertia": 0.0026159,
+        "ratedTrq": 9.8,
+        "stiffness": 1680000,
+        "coulombFric": 250.8886305318,
+        "viscousFric": 184.2281672168
+      },
+      {
+        "a": 0,
+        "d": 0.248,
+        "pitch": 0,
+        "mass": 19.5011226427,
+        "inertia": [
+          0.0649,
+          0.0644,
+          0.1068864405,
+          0.0000802,
+          -0.0000235,
+          -0.00000656
+        ],
+        "cog": [
+          0.0000252,
+          0.0000158,
+          0.2496
+        ],
+        "ratio": 152.625,
+        "motorInertia": 0.0028657623,
+        "ratedTrq": 9.8,
+        "stiffness": 690000,
+        "coulombFric": 140.3003305289,
+        "viscousFric": 158.910207589
+      }
+    ],
+    "installModeRaw": {
+      "alpha1": 90,
+      "alpha2": 0,
+      "alpha3": 90,
+      "alpha4": -90,
+      "alpha5": 90,
+      "beta2": 0,
+      "d3": 0,
+      "d5": 0,
+      "a4": 0,
+      "a5": 0,
+      "gravAlpha": 0,
+      "gravBeta": 0,
+      "gravGamma": 0,
+      "beta3": 0,
+      "a1": 0
+    },
+    "linkInputStage": "packaged-raw-before-native-geometry-and-load-initialization",
+    "velocityDegPerSec": [
+      105,
+      90,
+      85,
+      120,
+      120,
+      200
+    ],
+    "accelerationDegPerSec2": [
+      1500,
+      1000,
+      1500,
+      4000,
+      3000,
+      6000
+    ],
+    "jointMaxVelocityLimitRaw": [
+      115.5,
+      99,
+      93.5,
+      132,
+      132,
+      220
+    ],
+    "jointPositiveLimitRaw": [
+      180,
+      60,
+      180,
+      360,
+      125,
+      360
+    ],
+    "jointNegativeLimitRaw": [
+      -180,
+      -76,
+      -79,
+      -360,
+      -125,
+      -360
+    ],
+    "jointGearRatioRaw": [
+      222.5625,
+      268.42,
+      252.33,
+      219.57063,
+      255.2,
+      152.625
+    ],
+    "couplingMatrixRaw": [
+      [
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        -0.00862069,
+        1,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0.009009009,
+        -0.009009009,
+        1,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    ],
+    "motorDirectionsRaw": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "screwLeadMm": null,
+    "nominalPayloadKg": 245,
+    "ramp": {
+      "startMs": 330,
+      "stopMs": 330,
+      "statementPercent": 50
+    },
+    "optimizationConfigKeyRaw": 0,
+    "initialPlanningTorqueRatios": [
+      2,
+      2,
+      2,
+      2,
+      2,
+      2
+    ],
+    "mechanical": {
+      "massSlope": 0.347,
+      "referenceMassKg": 245,
+      "baseTimeMilliseconds": 228,
+      "referenceLengthMm": 3050,
+      "lengthSlopeMillisecondsPerMm": 0.073
+    },
+    "planningParameterSha256": "d134dd315b46422450f4a61b8419fef277ff0bb98b42cb4b99cf28f27b19aa1d"
+  },
+  "IR-R300-270": {
+    "modelName": "IR-R300-270S7-H1N-TP-INT_01741584",
+    "catalogName": "IR-R300-270S7-INT (임시)",
+    "sourceSha256": "525a034398bc5892b3fa6064e5a862bb75c1a05f34aebf612f5566b86a1fd92d",
+    "isIntVariant": true,
+    "source": {
+      "firmware": "R26C2SPC4",
+      "path": "params_package/Standard/Body/IR-R300-270S7-H1N-TP-INT_01741584/IR-R300-270S7-H1N-TP-INT_01741584.json",
+      "sha256": "525a034398bc5892b3fa6064e5a862bb75c1a05f34aebf612f5566b86a1fd92d",
+      "isIntVariant": true
+    },
+    "robotType": "six-axis",
+    "axisCount": 6,
+    "robotTypeCodeRaw": 6,
+    "kinematicVariant": null,
+    "joint2OffsetRadians": 0,
+    "kinematicStructure": [
+      312,
+      1120,
+      225,
+      1280,
+      248,
+      725.5,
+      0,
+      0
+    ],
+    "links": [
+      {
+        "a": 0.312,
+        "d": 0.7255,
+        "pitch": 0,
+        "mass": 602.739598859,
+        "inertia": [
+          5690055,
+          -72449,
+          72.2110432903,
+          593608,
+          1521548,
+          62716
+        ],
+        "cog": [
+          0.0187134664,
+          -0.0587672439,
+          67134
+        ],
+        "ratio": 222.5625,
+        "motorInertia": 0.0105117807,
+        "ratedTrq": 35,
+        "stiffness": 9945283.00607015,
+        "coulombFric": 383.6906030352,
+        "viscousFric": 266.2488039206
+      },
+      {
+        "a": 1.12,
+        "d": 0,
+        "pitch": 0,
+        "mass": 256.5306961669,
+        "inertia": [
+          72.0381680066,
+          5.7846246266,
+          55.1602076576,
+          67134,
+          -0.34,
+          -5.3312896302
+        ],
+        "cog": [
+          0.0081453651,
+          0.4784293967,
+          0.2405114426
+        ],
+        "ratio": 268.42,
+        "motorInertia": 0.0151748273,
+        "ratedTrq": 48,
+        "stiffness": 11278850.2594664,
+        "coulombFric": 902.0070860016,
+        "viscousFric": 354.7459693459
+      },
+      {
+        "a": 0.225,
+        "d": 0,
+        "pitch": 0,
+        "mass": 325.6740078717,
+        "inertia": [
+          27.1335834033,
+          8.2013904181,
+          43.5363499754,
+          1.8031736254,
+          0.76,
+          -0.2650577962
+        ],
+        "cog": [
+          0.1249927613,
+          -0.1464555202,
+          0.0195133764
+        ],
+        "ratio": 252.33,
+        "motorInertia": 0.0096391518,
+        "ratedTrq": 35,
+        "stiffness": 5793658.60077402,
+        "coulombFric": 591.525538849,
+        "viscousFric": 295.4239519928
+      },
+      {
+        "a": 0,
+        "d": 1.28,
+        "pitch": 0,
+        "mass": 37.4736029708,
+        "inertia": [
+          1.3305480566,
+          1.3239381207,
+          0.4578480044,
+          0.0000235,
+          0.000875,
+          -0.312
+        ],
+        "cog": [
+          -0.00008846,
+          0.037703365,
+          1.1151403075
+        ],
+        "ratio": 219.57,
+        "motorInertia": 0.00144148,
+        "ratedTrq": 9.8,
+        "stiffness": 1356482.23258325,
+        "coulombFric": 177.0257126023,
+        "viscousFric": 118.0768837186
+      },
+      {
+        "a": 0,
+        "d": 0,
+        "pitch": 0,
+        "mass": 31.0256979694,
+        "inertia": [
+          0.0490744315,
+          0.595,
+          0.3630708349,
+          0.00037,
+          0.000577,
+          -0.1
+        ],
+        "cog": [
+          0.00003,
+          -0.0283551069,
+          0.04381
+        ],
+        "ratio": 255.2,
+        "motorInertia": 0.0020060163,
+        "ratedTrq": 9.8,
+        "stiffness": 1545223.89185855,
+        "coulombFric": 161.6693400836,
+        "viscousFric": 153.7970942403
+      },
+      {
+        "a": 0,
+        "d": 0.248,
+        "pitch": 0,
+        "mass": 20.6736981125,
+        "inertia": [
+          0.0649,
+          0.0644,
+          0.1448302176,
+          0.0000802,
+          -0.0000235,
+          -0.00000656
+        ],
+        "cog": [
+          0.0000252,
+          0.0000158,
+          0.2328738065
+        ],
+        "ratio": 152.625,
+        "motorInertia": 0.0025976436,
+        "ratedTrq": 9.8,
+        "stiffness": 690000,
+        "coulombFric": 147.4191529216,
+        "viscousFric": 69.4084021086
+      }
+    ],
+    "installModeRaw": {
+      "alpha1": 90,
+      "alpha2": 0,
+      "alpha3": 90,
+      "alpha4": -90,
+      "alpha5": 90,
+      "beta2": 0,
+      "d3": 0,
+      "d5": 0,
+      "a4": 0,
+      "a5": 0,
+      "gravAlpha": 0,
+      "gravBeta": 0,
+      "gravGamma": 0,
+      "beta3": 0,
+      "a1": 0
+    },
+    "linkInputStage": "packaged-raw-before-native-geometry-and-load-initialization",
+    "velocityDegPerSec": [
+      105,
+      90,
+      85,
+      120,
+      120,
+      200
+    ],
+    "accelerationDegPerSec2": [
+      1500,
+      1000,
+      1500,
+      4000,
+      3000,
+      6000
+    ],
+    "jointMaxVelocityLimitRaw": [
+      115.5,
+      99,
+      93.5,
+      132,
+      132,
+      220
+    ],
+    "jointPositiveLimitRaw": [
+      180,
+      60,
+      180,
+      360,
+      125,
+      360
+    ],
+    "jointNegativeLimitRaw": [
+      -180,
+      -76,
+      -79,
+      -360,
+      -125,
+      -360
+    ],
+    "jointGearRatioRaw": [
+      222.5625,
+      268.42,
+      252.33,
+      219.57063,
+      255.2,
+      152.625
+    ],
+    "couplingMatrixRaw": [
+      [
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        -0.00862069,
+        1,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0.009009009,
+        -0.009009009,
+        1,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    ],
+    "motorDirectionsRaw": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "screwLeadMm": null,
+    "nominalPayloadKg": 300,
+    "ramp": {
+      "startMs": 330,
+      "stopMs": 330,
+      "statementPercent": 50
+    },
+    "optimizationConfigKeyRaw": 0,
+    "initialPlanningTorqueRatios": [
+      2,
+      2,
+      2,
+      2,
+      2,
+      2
+    ],
+    "mechanical": {
+      "massSlope": 0.3036,
+      "referenceMassKg": 280,
+      "baseTimeMilliseconds": 228,
+      "referenceLengthMm": 2764,
+      "lengthSlopeMillisecondsPerMm": 0.097
+    },
+    "planningParameterSha256": "2901b796661180266a43e49b925a56939f4a3bb13b0e1b095680f5c86739173b"
   }
 };

@@ -133,6 +133,7 @@ document.addEventListener('DOMContentLoaded', () => {
             caption: '리모트 커플러를 로봇 컨트롤러에 EtherCAT으로 연결해 사용할 수 있습니다.'
         },
         axisZeroing: {file: '7.Other Accessories/6-axis_Zero_cali_Tool.png'},
+        axisZeroing01660015: {file: '7.Other Accessories/6-axis_Zero_cali_Tool_01660015.png'},
         battery: {
             file: '7.Other Accessories/Abs_Encoder_Battery.png',
             caption: '로봇의 절대값 엔코더에 전원을 공급하는 배터리입니다. (로봇 바디에 기본 내장되어 출고되며, 추가 구매를 원할 때 체크하세요.)'
@@ -359,17 +360,16 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function updateSavedRobotOptions(item) {
         if (!item || item.kind === 'hardware' || !Array.isArray(item.accessories)) return item;
-        const r7h = /^IR-R7H-/i.test(item.modelId || item.modelName || '');
-        const correctedTool = r7h && state.accessories.find(part => part.code === '32022076');
-        const correctedCode = code => correctedTool && code === '01660018' ? correctedTool.code : code;
+        const unifiedTool = state.accessories.find(part => part.code === '01660018');
+        const correctedCode = code => unifiedTool && code === '32022076' ? unifiedTool.code : code;
         const accessories = item.accessories.filter(part => part.code !== '01660004').map(part => {
             if (correctedCode(part.code) === part.code) return part;
-            return {...part, code: correctedTool.code, inputName: 'accSelection', inputValue: correctedTool.code, name: correctedTool.name,
-                detail: correctedTool.description + ' (' + correctedTool.spec + ')'};
+            return {...part, code: unifiedTool.code, inputName: 'accSelection', inputValue: unifiedTool.code, name: unifiedTool.name,
+                detail: unifiedTool.description};
         });
         const selections = {...item.selections};
         if (Array.isArray(selections.accessories)) {
-            selections.accessories = selections.accessories.filter(code => code !== '01660004').map(correctedCode);
+            selections.accessories = [...new Set(selections.accessories.filter(code => code !== '01660004').map(correctedCode))];
         }
         return {...item, accessories, selections};
     }
@@ -871,7 +871,8 @@ document.addEventListener('DOMContentLoaded', () => {
             case 'Telescopic Cover': return 'cover';
             case 'Pendant dummy Plug': return 'pendantPlug';
             case 'Zeroing tool':
-                return ['32020626', '32020627', '32040084'].includes(part.code) ? 'scaraZeroing' : 'axisZeroing';
+                if (['32020626', '32020627', '32040084'].includes(part.code)) return 'scaraZeroing';
+                return part.code === '01660015' ? 'axisZeroing01660015' : 'axisZeroing';
             default: return '';
         }
     }

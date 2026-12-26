@@ -340,6 +340,8 @@
     "프로젝트를 불러왔지만 일부 항목을 복원하지 못했습니다.": "Proje yüklendi ancak bazı öğeler geri yüklenemedi.",
     "{name}을(를) 불러왔습니다.": "{name} Yüklendi.",
     "시뮬레이션 프로젝트 불러오기에 실패했습니다.": "Simülasyon projesi yüklenemedi.",
+    "4축 팔레타이징 로봇": "4 Eksenli Paletleme Robotu",
+    "대형": "Büyük",
     "로봇 모델 선택": "Robot Modeli Seçimi",
     "로봇 모델을 변경하거나 추가할 수 있습니다. 아래에서 작업을 선택하세요.": "Bir robot modelini değiştirebilir veya ekleyebilirsiniz. Aşağıdan bir eylem seçin.",
     "현재 로봇 모델이 {count}개 있습니다. 선택한 로봇만 {name}으로 변경할지 새 로봇으로 추가할지 선택하세요.": "Şu anda {count} robot modelleri var. Yalnızca seçilen robotu {name} ile değiştirmeyi veya yeni bir robot olarak eklemeyi seçin.",
@@ -748,6 +750,10 @@
     "치수 기준 모델 배치": "Boyut bazlı model yerleştirme",
     "포인트 번호": "Nokta numarası",
     "포인트 라벨": "Nokta etiketi",
+    "출발점에서 수직 상승할 높이": "Başlangıç noktasından dikey yükselme mesafesi",
+    "베이스 좌표계의 중간 Z 높이": "Taban koordinat sisteminde ara Z yüksekliği",
+    "도착점까지 수직 하강할 높이": "Hedefe dikey iniş mesafesi",
+    "수평 이동 중 최고점 위치": "Yatay hareket boyunca tepe noktasının konumu",
     "전환 방식": "Geçiş türü",
     "비연속": "Dur",
     "연속": "Sürekli",
@@ -3005,5 +3011,13 @@
     "OLP 명령": "OLP komutu",
     "OLP 대기": "OLP bekleme"
   },
-  "patterns": []
+  "patterns": [],
+  "로봇 종류": "Robot Tipi",
+  "천장형": "Tavan Tipi",
+  "고강성": "Yüksek Rijitlik",
+  "중공형": "Boşluklu Bilek",
+  "기타": "Diğer",
+  "분류": "Sınıf",
+  "소형": "Küçük",
+  "중형": "Orta"
 }

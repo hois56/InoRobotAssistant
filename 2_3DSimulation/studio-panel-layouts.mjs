@@ -166,8 +166,9 @@ function wristPanel(folder) {
             })
         };
     }
-    if (folder === 'IR-R50-250') {
-        return { axes: top(0, 2132), sockets: [838.5, 1028.5].flatMap(x =>
+    if (folder === 'IR-R50-250' || folder === 'IR-R60-210' || folder === 'IR-R80-210') {
+        const z = folder === 'IR-R50-250' ? 2132 : 1732;
+        return { axes: top(0, z), sockets: [838.5, 1028.5].flatMap(x =>
             [-59.5, 40.5].map(y => [x, y, 8.25, 3.68, -15])) };
     }
     if (folder === 'IR-R16-210' || folder === 'IR-R25-178') {

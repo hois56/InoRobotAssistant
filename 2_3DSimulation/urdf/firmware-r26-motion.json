@@ -172,6 +172,952 @@
         "reserve2": 0.3833333,
         "reserve3": 60
       }
+    },
+    "IR-R60-210S7-H1N-TP-INT_01741578": {
+      "sourceSha256": "f15fc644fa6402ebb99593e1dcdd7ff6f61911ed0b36f9a9fbf39d01a6578b63",
+      "axisCount": 6,
+      "playback": {
+        "stJoint": {
+          "dMaxVel": [
+            175,
+            175,
+            175,
+            250,
+            250,
+            355,
+            0,
+            0
+          ],
+          "dMaxAcc": [
+            350,
+            350,
+            350,
+            550,
+            900,
+            900,
+            0,
+            0
+          ],
+          "dStopDec": [
+            350,
+            350,
+            350,
+            550,
+            900,
+            900,
+            0,
+            0
+          ]
+        },
+        "stCartesian": {
+          "dMaxVel": 2000,
+          "dMaxAcc": 5000,
+          "dMaxRVel": 533.3,
+          "dMaxRAcc": 2800,
+          "dStopDec": 5000,
+          "dRStopDec": 2800
+        }
+      },
+      "rapidDefaults": {
+        "key": 0,
+        "defaultJointVel": [
+          175,
+          175,
+          175,
+          250,
+          250,
+          355,
+          0,
+          0
+        ],
+        "defaultJointAcc": [
+          1600,
+          1600,
+          3000,
+          8000,
+          8000,
+          8000,
+          0,
+          0
+        ],
+        "defaultPosVel": 13300,
+        "defaultRotVel": 610,
+        "defaultPosAcc": 10000,
+        "defaultRotAcc": 8000,
+        "temperatureLimit": [
+          40,
+          40,
+          40,
+          40,
+          40,
+          40,
+          0.052386,
+          2395
+        ],
+        "reserve1": 165,
+        "reserve2": 0.3833333,
+        "reserve3": 60
+      }
+    },
+    "IR-R80-210S7-H1N-TP-INT_01741579": {
+      "sourceSha256": "89492156d7a230850e69ec716fe21ab3b825a1a10cba908bfbe4c92dea116a9b",
+      "axisCount": 6,
+      "playback": {
+        "stJoint": {
+          "dMaxVel": [
+            175,
+            140,
+            160,
+            230,
+            230,
+            355,
+            0,
+            0
+          ],
+          "dMaxAcc": [
+            300,
+            300,
+            300,
+            450,
+            750,
+            750,
+            0,
+            0
+          ],
+          "dStopDec": [
+            700,
+            500,
+            800,
+            2000,
+            1500,
+            4000,
+            0,
+            0
+          ]
+        },
+        "stCartesian": {
+          "dMaxVel": 2000,
+          "dMaxAcc": 5000,
+          "dMaxRVel": 533.3,
+          "dMaxRAcc": 2800,
+          "dStopDec": 5000,
+          "dRStopDec": 2800
+        }
+      },
+      "rapidDefaults": {
+        "key": 0,
+        "defaultJointVel": [
+          175,
+          140,
+          160,
+          230,
+          230,
+          355,
+          0,
+          0
+        ],
+        "defaultJointAcc": [
+          1600,
+          1600,
+          3000,
+          6000,
+          6000,
+          6000,
+          0,
+          0
+        ],
+        "defaultPosVel": 13300,
+        "defaultRotVel": 610,
+        "defaultPosAcc": 10000,
+        "defaultRotAcc": 8000,
+        "temperatureLimit": [
+          40,
+          40,
+          40,
+          40,
+          40,
+          40,
+          0.052386,
+          2395
+        ],
+        "reserve1": 165,
+        "reserve2": 0.3833333,
+        "reserve3": 60
+      }
+    },
+    "IR-R130-310S7-H1N-TP-INT_01741580": {
+      "sourceSha256": "4b7e2168c43021a595654280cfe4908b6c2578eb31d34bf726e88849225fac4f",
+      "axisCount": 6,
+      "playback": {
+        "stJoint": {
+          "dMaxVel": [
+            130,
+            115,
+            115,
+            180,
+            180,
+            260,
+            0,
+            0
+          ],
+          "dMaxAcc": [
+            200,
+            160,
+            300,
+            1500,
+            1800,
+            2000,
+            0,
+            0
+          ],
+          "dStopDec": [
+            200,
+            160,
+            300,
+            1500,
+            1800,
+            2000,
+            0,
+            0
+          ]
+        },
+        "stCartesian": {
+          "dMaxVel": 2000,
+          "dMaxAcc": 5000,
+          "dMaxRVel": 533.3,
+          "dMaxRAcc": 2800,
+          "dStopDec": 5000,
+          "dRStopDec": 2800
+        }
+      },
+      "rapidDefaults": {
+        "key": 0,
+        "defaultJointVel": [
+          130,
+          115,
+          115,
+          180,
+          180,
+          260,
+          0,
+          0
+        ],
+        "defaultJointAcc": [
+          1500,
+          1000,
+          1500,
+          4000,
+          3000,
+          6000,
+          0,
+          0
+        ],
+        "defaultPosVel": 10500,
+        "defaultRotVel": 610,
+        "defaultPosAcc": 10000,
+        "defaultRotAcc": 8000,
+        "temperatureLimit": [
+          40,
+          40,
+          40,
+          40,
+          40,
+          40,
+          0.052386,
+          2395
+        ],
+        "reserve1": 400,
+        "reserve2": 0.6,
+        "reserve3": 220
+      }
+    },
+    "IR-R170-270S7-H1N-TP-INT_01741581": {
+      "sourceSha256": "767a1fee6eeb780780568cfadf1fa5002f6f4b56ebf5425ff0e904bdc8a48598",
+      "axisCount": 6,
+      "playback": {
+        "stJoint": {
+          "dMaxVel": [
+            130,
+            115,
+            115,
+            180,
+            180,
+            260,
+            0,
+            0
+          ],
+          "dMaxAcc": [
+            200,
+            160,
+            300,
+            1500,
+            1800,
+            2000,
+            0,
+            0
+          ],
+          "dStopDec": [
+            200,
+            160,
+            300,
+            1500,
+            1800,
+            2000,
+            0,
+            0
+          ]
+        },
+        "stCartesian": {
+          "dMaxVel": 2000,
+          "dMaxAcc": 5000,
+          "dMaxRVel": 533.3,
+          "dMaxRAcc": 2800,
+          "dStopDec": 5000,
+          "dRStopDec": 2800
+        }
+      },
+      "rapidDefaults": {
+        "key": 0,
+        "defaultJointVel": [
+          130,
+          115,
+          115,
+          180,
+          180,
+          260,
+          0,
+          0
+        ],
+        "defaultJointAcc": [
+          1500,
+          1000,
+          1500,
+          4000,
+          3000,
+          6000,
+          0,
+          0
+        ],
+        "defaultPosVel": 10500,
+        "defaultRotVel": 610,
+        "defaultPosAcc": 10000,
+        "defaultRotAcc": 8000,
+        "temperatureLimit": [
+          40,
+          40,
+          40,
+          40,
+          40,
+          40,
+          0.052386,
+          2395
+        ],
+        "reserve1": 400,
+        "reserve2": 0.6,
+        "reserve3": 220
+      }
+    },
+    "IR-R220-270S7-H1N-INT_01741582": {
+      "sourceSha256": "4378686f5f7919c4df26f98dfbb3d775f3923baf2fa0d4f5dea8095343a26167",
+      "axisCount": 6,
+      "playback": {
+        "stJoint": {
+          "dMaxVel": [
+            120,
+            105,
+            110,
+            140,
+            140,
+            220,
+            0,
+            0
+          ],
+          "dMaxAcc": [
+            150,
+            80,
+            200,
+            1400,
+            1200,
+            2000,
+            0,
+            0
+          ],
+          "dStopDec": [
+            300,
+            200,
+            400,
+            1500,
+            2000,
+            2000,
+            0,
+            0
+          ]
+        },
+        "stCartesian": {
+          "dMaxVel": 2000,
+          "dMaxAcc": 5000,
+          "dMaxRVel": 533.3,
+          "dMaxRAcc": 2800,
+          "dStopDec": 5000,
+          "dRStopDec": 2800
+        }
+      },
+      "rapidDefaults": {
+        "key": 0,
+        "defaultJointVel": [
+          120,
+          105,
+          110,
+          140,
+          140,
+          220,
+          0,
+          0
+        ],
+        "defaultJointAcc": [
+          1500,
+          1000,
+          1500,
+          4000,
+          3000,
+          6000,
+          0,
+          0
+        ],
+        "defaultPosVel": 10500,
+        "defaultRotVel": 610,
+        "defaultPosAcc": 10000,
+        "defaultRotAcc": 8000,
+        "temperatureLimit": [
+          40,
+          40,
+          40,
+          40,
+          40,
+          40,
+          0.052386,
+          2395
+        ],
+        "reserve1": 400,
+        "reserve2": 0.6,
+        "reserve3": 220
+      }
+    },
+    "IR-R30-185S7-D1NH_01741003": {
+      "sourceSha256": "b92a8f7559b63d9652b21313989956d41dd52bf1c65bca6a331ee35b840e1963",
+      "axisCount": 6,
+      "playback": {
+        "stJoint": {
+          "dMaxVel": [
+            200,
+            180,
+            242,
+            450,
+            336,
+            407,
+            0,
+            0
+          ],
+          "dMaxAcc": [
+            350,
+            350,
+            350,
+            1000,
+            1200,
+            1000,
+            0,
+            0
+          ],
+          "dStopDec": [
+            350,
+            350,
+            350,
+            1000,
+            1200,
+            1000,
+            0,
+            0
+          ]
+        },
+        "stCartesian": {
+          "dMaxVel": 2000,
+          "dMaxAcc": 5000,
+          "dMaxRVel": 533.3,
+          "dMaxRAcc": 2800,
+          "dStopDec": 5000,
+          "dRStopDec": 2800
+        }
+      },
+      "rapidDefaults": {
+        "key": 0,
+        "defaultJointVel": [
+          200,
+          180,
+          242,
+          450,
+          336,
+          407,
+          0,
+          0
+        ],
+        "defaultJointAcc": [
+          11000,
+          8000,
+          12000,
+          10000,
+          12000,
+          12000,
+          0,
+          0
+        ],
+        "defaultPosVel": 12098,
+        "defaultRotVel": 610,
+        "defaultPosAcc": 10000,
+        "defaultRotAcc": 8000,
+        "temperatureLimit": [
+          40,
+          40,
+          40,
+          40,
+          40,
+          40,
+          0.1092,
+          1767
+        ],
+        "reserve1": 0,
+        "reserve2": 0,
+        "reserve3": 0
+      }
+    },
+    "IR-R35-320S7-H1NH_01741404": {
+      "sourceSha256": "17eb8741e7b3fbc3f35b5767ad5880d842dce3402cfcccf48e960f8739b60d83",
+      "axisCount": 6,
+      "playback": {
+        "stJoint": {
+          "dMaxVel": [
+            175,
+            120,
+            175,
+            250,
+            250,
+            355,
+            0,
+            0
+          ],
+          "dMaxAcc": [
+            300,
+            235,
+            300,
+            450,
+            750,
+            750,
+            0,
+            0
+          ],
+          "dStopDec": [
+            300,
+            235,
+            300,
+            450,
+            750,
+            750,
+            0,
+            0
+          ]
+        },
+        "stCartesian": {
+          "dMaxVel": 2000,
+          "dMaxAcc": 5000,
+          "dMaxRVel": 533.3,
+          "dMaxRAcc": 2800,
+          "dStopDec": 5000,
+          "dRStopDec": 2800
+        }
+      },
+      "rapidDefaults": {
+        "key": 0,
+        "defaultJointVel": [
+          175,
+          120,
+          175,
+          250,
+          250,
+          355,
+          0,
+          0
+        ],
+        "defaultJointAcc": [
+          1600,
+          1600,
+          3000,
+          6000,
+          6000,
+          6000,
+          0,
+          0
+        ],
+        "defaultPosVel": 13300,
+        "defaultRotVel": 610,
+        "defaultPosAcc": 10000,
+        "defaultRotAcc": 8000,
+        "temperatureLimit": [
+          40,
+          40,
+          40,
+          40,
+          40,
+          40,
+          0.052386,
+          2395
+        ],
+        "reserve1": 165,
+        "reserve2": 0.3833333,
+        "reserve3": 60
+      }
+    },
+    "IR-R245-310S7-H1N-TP-INT_01741583": {
+      "sourceSha256": "60efa15919e2bf1aac42934f9ece6aeb051ad0a80b8d7196c0525b8d9dcac58d",
+      "axisCount": 6,
+      "playback": {
+        "stJoint": {
+          "dMaxVel": [
+            105,
+            90,
+            85,
+            120,
+            120,
+            200,
+            1500,
+            720
+          ],
+          "dMaxAcc": [
+            120,
+            90,
+            180,
+            1200,
+            1100,
+            1800,
+            0,
+            0
+          ],
+          "dStopDec": [
+            120,
+            90,
+            180,
+            1200,
+            1100,
+            1800,
+            0,
+            0
+          ]
+        },
+        "stCartesian": {
+          "dMaxVel": 2000,
+          "dMaxAcc": 5000,
+          "dMaxRVel": 533.3,
+          "dMaxRAcc": 2800,
+          "dStopDec": 5000,
+          "dRStopDec": 2800
+        }
+      },
+      "rapidDefaults": {
+        "key": 0,
+        "defaultJointVel": [
+          105,
+          90,
+          85,
+          120,
+          120,
+          200,
+          1500,
+          720
+        ],
+        "defaultJointAcc": [
+          1500,
+          1000,
+          1500,
+          4000,
+          3000,
+          6000,
+          0,
+          0
+        ],
+        "defaultPosVel": 10500,
+        "defaultRotVel": 610,
+        "defaultPosAcc": 10000,
+        "defaultRotAcc": 8000,
+        "temperatureLimit": [
+          40,
+          40,
+          40,
+          40,
+          40,
+          40,
+          0.073,
+          3050
+        ],
+        "reserve1": 228,
+        "reserve2": 0.347,
+        "reserve3": 245
+      }
+    },
+    "IR-R300-270S7-H1N-TP-INT_01741584": {
+      "sourceSha256": "525a034398bc5892b3fa6064e5a862bb75c1a05f34aebf612f5566b86a1fd92d",
+      "axisCount": 6,
+      "playback": {
+        "stJoint": {
+          "dMaxVel": [
+            105,
+            90,
+            85,
+            120,
+            120,
+            200,
+            1500,
+            720
+          ],
+          "dMaxAcc": [
+            120,
+            90,
+            180,
+            1200,
+            1100,
+            1800,
+            0,
+            0
+          ],
+          "dStopDec": [
+            120,
+            90,
+            180,
+            1200,
+            1100,
+            1800,
+            0,
+            0
+          ]
+        },
+        "stCartesian": {
+          "dMaxVel": 2000,
+          "dMaxAcc": 5000,
+          "dMaxRVel": 533.3,
+          "dMaxRAcc": 2800,
+          "dStopDec": 5000,
+          "dRStopDec": 2800
+        }
+      },
+      "rapidDefaults": {
+        "key": 0,
+        "defaultJointVel": [
+          105,
+          90,
+          85,
+          120,
+          120,
+          200,
+          1500,
+          720
+        ],
+        "defaultJointAcc": [
+          1500,
+          1000,
+          1500,
+          4000,
+          3000,
+          6000,
+          0,
+          0
+        ],
+        "defaultPosVel": 10500,
+        "defaultRotVel": 610,
+        "defaultPosAcc": 10000,
+        "defaultRotAcc": 8000,
+        "temperatureLimit": [
+          40,
+          40,
+          40,
+          40,
+          40,
+          40,
+          0.097,
+          2764
+        ],
+        "reserve1": 228,
+        "reserve2": 0.3036,
+        "reserve3": 280
+      }
+    },
+    "IR-PL130-320S7-H1S_01741505": {
+      "sourceSha256": "5ef46461abd5c49cb84f7df198079fd4d1716c0e25de57d65be0d14d5e2aef45",
+      "axisCount": 4,
+      "playback": {
+        "stJoint": {
+          "dMaxVel": [
+            140,
+            130,
+            140,
+            330,
+            0,
+            0,
+            0,
+            0
+          ],
+          "dMaxAcc": [
+            200,
+            200,
+            250,
+            327.12,
+            0,
+            0,
+            0,
+            0
+          ],
+          "dStopDec": [
+            200,
+            200,
+            250,
+            327.12,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "stCartesian": {
+          "dMaxVel": 1500,
+          "dMaxAcc": 3000,
+          "dMaxRVel": 330,
+          "dMaxRAcc": 3000,
+          "dStopDec": 3000,
+          "dRStopDec": 3000
+        }
+      },
+      "rapidDefaults": {
+        "key": 1,
+        "defaultJointVel": [
+          140,
+          130,
+          140,
+          330,
+          0,
+          0,
+          0,
+          0
+        ],
+        "defaultJointAcc": [
+          215.59,
+          180,
+          180,
+          668.82,
+          0,
+          0,
+          0,
+          0
+        ],
+        "defaultPosVel": 3000,
+        "defaultRotVel": 800,
+        "defaultPosAcc": 6000,
+        "defaultRotAcc": 4500,
+        "temperatureLimit": [
+          40,
+          40,
+          40,
+          40,
+          40,
+          40,
+          0.0488,
+          1350
+        ],
+        "reserve1": 170,
+        "reserve2": 0.3077,
+        "reserve3": 130
+      }
+    },
+    "IR-PL180-320S7-H1S_01741503": {
+      "sourceSha256": "0965e900a1ab4dd250eafa8abc7647d0e6369a153ea99f5745b3290c8fc2f854",
+      "axisCount": 4,
+      "playback": {
+        "stJoint": {
+          "dMaxVel": [
+            130,
+            130,
+            130,
+            330,
+            0,
+            0,
+            0,
+            0
+          ],
+          "dMaxAcc": [
+            119.04,
+            150,
+            170,
+            327.12,
+            0,
+            0,
+            0,
+            0
+          ],
+          "dStopDec": [
+            119.04,
+            150,
+            170,
+            327.12,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "stCartesian": {
+          "dMaxVel": 1500,
+          "dMaxAcc": 3000,
+          "dMaxRVel": 720,
+          "dMaxRAcc": 3000,
+          "dStopDec": 3000,
+          "dRStopDec": 3000
+        }
+      },
+      "rapidDefaults": {
+        "key": 1,
+        "defaultJointVel": [
+          130,
+          130,
+          130,
+          330,
+          0,
+          0,
+          0,
+          0
+        ],
+        "defaultJointAcc": [
+          215.59,
+          180,
+          180,
+          668.82,
+          0,
+          0,
+          0,
+          0
+        ],
+        "defaultPosVel": 3000,
+        "defaultRotVel": 800,
+        "defaultPosAcc": 6000,
+        "defaultRotAcc": 4500,
+        "temperatureLimit": [
+          40,
+          40,
+          40,
+          40,
+          40,
+          40,
+          0.0488,
+          3212
+        ],
+        "reserve1": 275,
+        "reserve2": 0.455555556,
+        "reserve3": 180
+      }
     }
   }
 }

@@ -3,13 +3,13 @@ import { renderCopySource } from './render-copy.mjs?v=20261215-record-2';
 import { buildRobotOutlinePositions } from './outline-geometry-core.mjs?v=20261213-detail-1';
 import { refineCadSurface } from './studio-geometry.mjs?v=20261213-detail-1';
 import { prepareStepDisplay, takeStepSurface } from './step-geometry.mjs?v=20261216-large-2';
-import { studioPart, isStandaloneSurface } from './studio-parts.mjs?v=20261214-motors-1';
-import { studioBandSource, clipStudioBand } from './robot-joint-accent.mjs?v=20261213-spline-1';
+import { studioPart, isStandaloneSurface } from './studio-parts.mjs?v=20261226-s7-b12';
+import { studioBandSource, clipStudioBand } from './robot-joint-accent.mjs?v=20261226-s7-b12';
 import { detailBallSpline } from './studio-ball-spline.mjs?v=20261213-spline-1';
 import { robotPanel } from './studio-panel-layouts.mjs?v=20261213-fittings-2';
 import { detailPanel, panelFinishes } from './studio-hardware.mjs?v=20261213-fittings-2';
 import { robotFasteners } from './studio-fasteners.mjs?v=20261213-detail-1';
-import { materialShaderBeforeAO, renderWithContactAO } from './contact-ambient-occlusion.mjs?v=20261216-quality-1';
+import { materialShaderBeforeAO, renderWithContactAO } from './contact-ambient-occlusion.mjs?v=20261226-shadow-b5';
 import { allowStepColors, finishVersion } from './step-surface-palette.mjs?v=20261216-large-2';
 import { StepSurfaceBatches } from './step-surface-batches.mjs?v=20261216-large-2';
 import { StepRenderPlan, dimStudioOutline } from './step-render-plan.mjs?v=20261216-large-2';
@@ -219,9 +219,39 @@ void main() {
             renderer.setRenderTarget(previous);
         }
     };
+    // Fade the virtual receiver after contact AO. The light map still casts
+    // full shadows on actual parts, even when only a TCP offset changes.
+    const mounts = { value: [] };
+    const fadeEnabled = { value: false };
+    ground.material.defines = { ...ground.material.defines, MOUNT_COUNT: 0 };
     ground.material.onBeforeCompile = shader => {
         shader.uniforms.floorMask = { value: target.texture };
+        shader.uniforms.floorMounts = mounts;
+        shader.uniforms.fadeFloor = fadeEnabled;
+        shader.vertexShader = 'varying vec2 floorXY;\n' + shader.vertexShader.replace(
+            '#include <begin_vertex>', `#include <begin_vertex>
+    floorXY = (modelMatrix * vec4(transformed, 1.0)).xy;`);
+        shader.fragmentShader = shader.fragmentShader.replace('#include <tonemapping_fragment>', `
+#include <tonemapping_fragment>
+#if MOUNT_COUNT > 0
+    if (fadeFloor) {
+        float fade = 0.0;
+        float outsideBases = 1.0;
+        for (int i = 0; i < MOUNT_COUNT; ++i) {
+            vec4 mount = floorMounts[i];
+            float d = distance(floorXY, mount.xy) / mount.z;
+            outsideBases = min(outsideBases, smoothstep(0.15, 0.30, d));
+            fade = max(fade, mount.w * (1.0 - smoothstep(1.1, 1.4, d)));
+        }
+        gl_FragColor.a *= 1.0 - fade * outsideBases;
+    }
+#endif`);
         shader.fragmentShader = shader.fragmentShader.replace('#include <shadowmask_pars_fragment>', `
+varying vec2 floorXY;
+#if MOUNT_COUNT > 0
+uniform vec4 floorMounts[MOUNT_COUNT];
+uniform bool fadeFloor;
+#endif
 uniform sampler2D floorMask;
 float getShadowMask() {
     #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
@@ -235,6 +265,23 @@ float getShadowMask() {
 }`);
     };
     return {
+        setMounts(robots) {
+            fadeEnabled.value = false;
+            if (mounts.value.length !== robots.length) {
+                mounts.value = robots.map(() => new THREE.Vector4());
+                ground.material.defines.MOUNT_COUNT = robots.length;
+                ground.material.needsUpdate = true;
+            }
+            robots.forEach((robot, i) => {
+                const { manifest, tcpFrame } = robot.userData;
+                const world = robot.matrixWorld.elements;
+                const reach = manifest.workRadius;
+                const depth = world[14] - tcpFrame.matrixWorld.elements[14];
+                const fade = THREE.MathUtils.smoothstep(depth, 0, reach * 0.1);
+                mounts.value[i].set(world[12], world[13], reach, fade);
+                if (fade > 0) fadeEnabled.value = true;
+            });
+        },
         invalidate() { filtered = false; },
         dispose() {
             target.dispose();
@@ -453,6 +500,7 @@ class Studio {
         rim.position.set(1, 1.4, 0.8);
         const ground = this.ground = new THREE.Mesh(new THREE.PlaneGeometry(),
             new THREE.ShadowMaterial({ color: 0x1d2b40, opacity: 0.46, depthWrite: false }));
+        ground.geometry.setAttribute('aoFloor', new THREE.Float32BufferAttribute([1, 1, 1, 1], 1));
         this.groundShadow = setupGroundShadow(ground, key, software);
         this.shadowInputs = new ShadowInputs();
         this.canvas = renderer.domElement;
@@ -569,7 +617,7 @@ class Studio {
         return current;
     }
 
-    aimLights() {
+    aimLights(mountZ) {
         const { bounds, key, ground } = this;
         ground.visible = !bounds.isEmpty();
         if (bounds.isEmpty()) return;
@@ -581,7 +629,12 @@ class Studio {
             near: radius, far: 6 * radius });
         camera.updateProjectionMatrix();
         key.shadow.normalBias = radius * 1.7 / key.shadow.mapSize.x;
-        ground.position.set(target.x, target.y, Math.min(0, bounds.min.z) - radius * 0.0001);
+        // The light follows the whole pose, but the floor must not follow the
+        // wrist. Keep its depth offset fixed in mm even as the light radius changes.
+        const floorZ = Number.isFinite(mountZ)
+            ? Math.min(0, mountZ) - 0.1
+            : Math.min(0, bounds.min.z) - radius * 0.0001;
+        ground.position.set(target.x, target.y, floorZ);
         ground.scale.setScalar(radius * 6);
     }
 
@@ -604,12 +657,22 @@ class Studio {
         this.remainingFaces = 1_600_000;
         this.shadowInputs.begin(camera);
         bounds.makeEmpty();
+        let mountZ = Infinity;
+        const mountedRobots = [];
         const visit = (object, model, parentShape) => {
             if (!object.visible) return;
             let shape;
             let job;
             if (roots.has(object)) {
                 model = object;
+                // Upright robot origins lie on the mounting surface. Only one
+                // horizontal receiver is shared by all visible models.
+                const { manifest } = model.userData;
+                const world = model.matrixWorld.elements;
+                if (manifest && manifest.kinematicVariant !== 'ceiling-scara' && world[10] > 0.9999) {
+                    mountZ = Math.min(mountZ, world[14]);
+                    if (model.userData.tcpFrame && manifest.workRadius > 0) mountedRobots.push(model);
+                }
                 if (combine) {
                     job = this.steps.begin(model, this, camera, changed, outlines);
                     if (job === true) return;
@@ -672,7 +735,9 @@ class Studio {
         try {
             this.steps.updateWorld(scene);
             visit(scene, null);
-            this.aimLights();
+            this.aimLights(mountZ);
+            this.groundShadow.setMounts(mountedRobots);
+            this.shadowInputs.add(this.ground.position.z);
             hiddenLights.forEach(light => { light.visible = false; });
             scene.add(group);
             const shadow = this.key.shadow;
@@ -831,9 +896,12 @@ function standardPanel(mesh, folder, count) {
     return entry;
 }
 
-export function renderStandard(renderer, scene, camera, models, software) {
+export function renderStandard(renderer, scene, camera, models, software, keepStudioBackdrop = false) {
     const changed = [];
+    const background = scene.background;
     try {
+        // Keep the viewer background steady while the camera is in motion.
+        if (keepStudioBackdrop) scene.background = studios.get(renderer)?.backdrop ?? background;
         for (const model of models) {
             if (!model.visible || !model.userData.manifest) continue;
             model.traverseVisible(mesh => {
@@ -860,6 +928,7 @@ export function renderStandard(renderer, scene, camera, models, software) {
         }
         renderWithContactAO(renderer, scene, camera, models, { software });
     } finally {
+        scene.background = background;
         for (const [object, geometry, material] of changed) {
             object.geometry = geometry;
             object.material = material;
