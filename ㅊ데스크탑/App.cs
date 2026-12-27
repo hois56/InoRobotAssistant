@@ -41,15 +41,10 @@ static class Desktop {
     [STAThread] static int Main(string[] args) {
         try {
 #if LAUNCHER
-            var candidates = Directory.GetDirectories(Home).Select(p=>new {
-                dir=p, match=Regex.Match(Path.GetFileName(p),@"^(\d+\.\d+\.\d+)(?:-?b(?:eta\.?)?(\d+))?$")
-            }).Where(x=>x.match.Success && new[]{"InoRobot.exe","node.exe","WebView2Loader.dll","Microsoft.Web.WebView2.Core.dll","Microsoft.Web.WebView2.WinForms.dll","bridge/InoRobotVirtualControllerBridge.exe","tools/desktop-bridge.cjs","tools/serve-local.cjs","tools/routes.cjs","tools/serve-video.cjs","tools/virtual-vision-server.cjs","tools/virtual-vision-protocols.cjs","tools/collaboration-server.cjs","groups.json","packed.json","0_Home/ko/index.html","shared/offline.js","ready"}.All(f=>File.Exists(Path.Combine(x.dir,f))))
-              .OrderByDescending(x=>new Version(x.match.Groups[1].Value))
-              .ThenByDescending(x=>x.match.Groups[2].Success?int.Parse(x.match.Groups[2].Value):int.MaxValue);
-            var chosen=candidates.FirstOrDefault();
+            var chosen=InstalledApp.Latest(Home);
             if(chosen==null) throw new Exception("실행 가능한 버전이 없습니다. 설치 파일을 다시 실행하세요.");
-            var start=new ProcessStartInfo(Path.Combine(chosen.dir,"InoRobot.exe"),string.Join(" ",args.Select(Quote)));
-            start.WorkingDirectory=chosen.dir;
+            var start=new ProcessStartInfo(Path.Combine(chosen,"InoRobot.exe"),string.Join(" ",args.Select(Quote)));
+            start.WorkingDirectory=chosen;
             start.UseShellExecute=false;
             Process.Start(start);
 #else
@@ -105,10 +100,11 @@ static class Desktop {
                         }else{
                             SetProcessDPIAware();
                             Application.EnableVisualStyles();
-                            using(var windows=new AppWindows(url,key,route,Path.GetDirectoryName(runtime)))
+                            using(var windows=new AppWindows(url,key,route,Path.GetDirectoryName(runtime))){
                                 Application.Run(windows);
-                            server.StandardInput.Close();
-                            server.WaitForExit(9000);
+                                server.StandardInput.Close();
+                                windows.Finish(server.WaitForExit(9000)&&server.ExitCode==0);
+                            }
                         }
                     } finally {
                         if(!server.HasExited) server.Kill();

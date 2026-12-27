@@ -29,6 +29,7 @@ function Test-DesktopVersion([string]$folder,[bool]$valid,[string]$expected) {
         New-Item -ItemType File -Path (Join-Path $version.FullName $f) -Force | Out-Null
     }
     if($valid){New-Item -ItemType File -Path (Join-Path $version.FullName 'bridge/InoRobotVirtualControllerBridge.exe') -Force|Out-Null}
+    [IO.File]::WriteAllText((Join-Path $version.FullName 'ready'),$(if($folder -eq '0.2.13'){'0.2.8'}else{$folder}))
     $result=Join-Path $base.FullName 'result.txt'
     [IO.File]::WriteAllText($result,'')
     $null=$shell.Run('"'+$shortcut+'"',0,$true)
@@ -43,3 +44,4 @@ Test-DesktopVersion '0.2.10b12' $true '0.2.10b12'
 Test-DesktopVersion '0.2.10' $true '0.2.10'
 Test-DesktopVersion '0.2.11' $false '0.2.10'
 Test-DesktopVersion '0.2.12' $true '0.2.10'
+Test-DesktopVersion '0.2.13' $true '0.2.10'

@@ -1,0 +1,17 @@
+[
+  {
+    "url": "https://github.com/hois56/InoRobotAssistant/releases/download/downloads-2026-10-30/IMC100_API_SDK_R24C4_CSharp.zip",
+    "size": 87394,
+    "sha256": "6c9ed48d40fc7dfc1e8a18dab6b8ba730083ec77c4cf7313302f6e31966c8670"
+  },
+  {
+    "url": "https://github.com/hois56/InoRobotAssistant/releases/download/downloads-2026-10-30/IMC100_API_SDK_R24C4_Cpp.zip",
+    "size": 114833,
+    "sha256": "a8e6a5c89735a8625cc97e18bbf1119a420b06dd844a242ce7ebfed8a2cb73d2"
+  },
+  {
+    "url": "https://github.com/hois56/InoRobotAssistant/releases/download/downloads-2026-10-30/String_API_Example.zip",
+    "size": 14273391,
+    "sha256": "ec1511deb837e3c6292ed32f52f8eb45367a57ba4c4e518fb7db7ef0c4f20009"
+  }
+]

@@ -189,6 +189,63 @@ test('표준화 모드에서 추가한 프로그램 명령은 번호와 라벨�
     expect(errors).toEqual([]);
 });
 
+test('P 번호 변경은 프로그램의 표준 라벨만 새 공정과 역할에 맞춘다', async ({ page }) => {
+    test.setTimeout(60000);
+    const errors = await setup(page);
+    for (let i = 0; i < 4; i++) await page.locator('#program-add-step').click();
+    const input = page.locator('[data-program-step-point-index]').last();
+    const label = page.locator('[data-program-step-label]').last();
+    const change = async index => {
+        await input.click();
+        await input.fill(String(index));
+        await input.press('Tab');
+        await expect(input).toHaveValue(String(index));
+    };
+    await expect(label).toHaveValue('P1_Safe');
+    await change(500);
+    await expect(label).toHaveValue('P5_Safe');
+    await page.locator('#btn-undo').click();
+    await expect(input).toHaveValue('100');
+    await expect(label).toHaveValue('P1_Safe');
+    await page.locator('#btn-redo').click();
+    await expect(label).toHaveValue('P5_Safe');
+    for (const [id, name] of [[501,'P5_Wait'],[510,'P5_Pre_work'],[9911,'P99_Work']]) {
+        await change(id);
+        await expect(label).toHaveValue(name);
+    }
+    await label.click();
+    await label.fill('Custom_Pick');
+    await label.press('Tab');
+    await change(600);
+    await expect(label).toHaveValue('Custom_Pick');
+    await change(111);
+    await expect(label).toHaveValue('P1_Work');
+    expect(errors).toEqual([]);
+});
+
+test('P 번호 변경은 P.pts와 같은 위치를 쓰는 모든 프로그램 행의 표준 라벨을 갱신한다', async ({ page }) => {
+    test.setTimeout(60000);
+    const errors = await setup(page);
+    await page.evaluate(() => {
+        const a = window.__programPoints, robot = a.state.activeProgramRobot;
+        const program = a.ensureMotionProgram(robot);
+        const safe = () => a.captureRobotMotionStep(robot, {pointIndex:100, label:'P1_Safe'});
+        program.positions.push(safe());
+        program.steps.push(safe(),safe());
+        a.renderMotionProgramPanel();
+    });
+    await page.locator('[data-panel-toggle="position-points-panel"]').click();
+    await page.locator('[data-pts-edit-field="index"]').dblclick();
+    const editor = page.locator('[data-pts-cell-editor]');
+    await editor.fill('500');
+    await editor.press('Enter');
+    await expect(page.locator('[data-pts-edit-field="label"]')).toHaveText('P5_Safe');
+    expect(await metadata(page)).toEqual(Array(2).fill({index:500,label:'P5_Safe'}));
+    await page.locator('#btn-undo').click();
+    expect(await metadata(page)).toEqual(Array(2).fill({index:100,label:'P1_Safe'}));
+    expect(errors).toEqual([]);
+});
+
 test('프로그램 표준화는 P.pts 등록 번호를 건너뛰고 로봇마다 독립적으로 생성한다', async ({ page }) => {
     const errors = await setup(page);
     await page.locator('[data-panel-toggle="position-points-panel"]').click();

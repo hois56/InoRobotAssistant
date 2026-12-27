@@ -55,6 +55,8 @@ function testAreas(file, source) {
   if (file.includes('regression-contracts.')) return Object.values(pageRoots);
   if (file.endsWith('/site-rust.test.mjs')) return ['home', 'model', 'tool', 'document', 'debugging'];
   if (file.includes('version-history')) return ['home', 'history'];
+  // Guides also verify that the localized home link keeps the selected language.
+  if (file.endsWith('/video-guides.spec.mjs')) return ['video','home'];
   if (file.includes('bridge-output-scheduling.')) return ['bridge'];
   if (file.includes('project-generator-')) return ['project'];
   if (file.includes('servo-')) return ['servo'];
@@ -65,6 +67,7 @@ function testAreas(file, source) {
 }
 
 function fileAreas(file) {
+  if (/^(Edu_Vedio|8_VideoGuide)\//.test(file)) return ['video','localized'];
   if (file.startsWith('simulator-rust/') || file.startsWith('test-fixtures/cad/')
     || ['tests/support/load-collision-system.mjs', 'tests/support/load-olp-runtime.mjs'].includes(file)) return ['simulation'];
   if (file === '0_Home/UPDATE_HISTORY.md') return ['history'];

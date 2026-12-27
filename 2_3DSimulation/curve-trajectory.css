@@ -3,6 +3,22 @@
 #curve-trajectory-panel .auto-path-heading,
 #curve-trajectory-panel .auto-path-actions { padding: 8px 0; }
 #trajectory-body { overflow-y: auto; overscroll-behavior: contain; }
+#curve-trajectory-panel:not(.teaching-mode) :is(#standard-teaching,.teach-actions),
+#curve-trajectory-panel.teaching-mode > :is(#trajectory-body,.auto-path-actions:not(.teach-actions)) { display: none; }
+#standard-teaching { overflow-y: auto; overscroll-behavior: contain; padding-right: 4px; }
+.teach-controls { display: flex; align-items: center; gap: 5px; margin: 6px 0; }
+#curve-trajectory-panel .teach-controls button { white-space: nowrap; font-size: 11px; }
+.teach-controls select, .teach-controls label, .teach-modes button, #teach-pick, #teach-capture { flex: 1; }
+#curve-trajectory-panel .teach-controls label { white-space: nowrap; }
+#curve-trajectory-panel #teach-count { min-width: 44px; }
+#curve-trajectory-panel #teach-list { max-height: 100px; }
+#curve-trajectory-panel #teach-list button { width: 100%; text-align: left; margin: 1px 0; font-size: 11px; font-variant-numeric: tabular-nums; }
+#curve-trajectory-panel:not(.teaching-mode) #trajectory-mode-curve,
+#curve-trajectory-panel.teaching-mode #trajectory-mode-standard,
+#curve-trajectory-panel #standard-teaching button[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); font-weight: 700; }
+#curve-trajectory-panel #teach-status.error { color: #ed6357; }
+#teach-result:empty { display: none; }
+#teach-confirm-row { margin: 8px 0; }
 #curve-trajectory-panel h3 { font-size: 12px; margin: 12px 0 6px; color: var(--accent); }
 #curve-trajectory-panel details { margin-top: 10px; }
 #curve-trajectory-panel summary { cursor: pointer; font-size: 12px; color: var(--text-2); }

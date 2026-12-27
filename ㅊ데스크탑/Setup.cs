@@ -67,7 +67,8 @@ partial class Setup {
         if(!m.Success)return null;
         Version v;
         if(!Version.TryParse(m.Groups[1].Value,out v))return null;
-        int beta=m.Groups[2].Success?int.Parse(m.Groups[2].Value):int.MaxValue;
+        int beta=int.MaxValue;
+        if(m.Groups[2].Success&&!int.TryParse(m.Groups[2].Value,out beta))return null;
         return Tuple.Create(v,beta);
     }
     static bool IsOlderVersion(Tuple<Version,int> a,Tuple<Version,int> b){
@@ -87,11 +88,18 @@ partial class Setup {
         var current=ParseVersion(Build.Version);
         return InstalledVersions(root).Where(dir=>{
             var ver=ParseVersion(Path.GetFileName(dir));
+#if DELTA
+            return IsOlderVersion(ver,current);
+#else
             return ver.Item2!=int.MaxValue&&IsOlderVersion(ver,current);
+#endif
         }).ToArray();
     }
     static bool IsLink(string path){return (File.GetAttributes(path)&FileAttributes.ReparsePoint)!=0;}
     static string Previous(string target){
+#if DELTA
+        return InstalledApp.Latest(target)??Path.Combine(target,Build.Version);
+#else
         foreach(string dir in Same(target,DefaultRoot)?new[]{target,LegacyRoot}:new[]{target}){
             string current=Path.Combine(dir,Build.Version);
             if(File.Exists(Path.Combine(current,"ready")))return current;
@@ -99,6 +107,7 @@ partial class Setup {
             if(previous!=null)return previous;
         }
         return Path.Combine(target,Build.Version);
+#endif
     }
     static string SavedRoot(){
         foreach(var location in new[]{Environment.SpecialFolder.Programs,Environment.SpecialFolder.DesktopDirectory}){
@@ -300,6 +309,10 @@ partial class Setup {
         if(Same(target,DefaultRoot)&&!InstallWorker.IsAdmin())
             InstallWorker.Run(selected,progress,token);
         else Install(target,selected,Media,progress,token);
+        using(var key=Microsoft.Win32.Registry.CurrentUser.CreateSubKey(InstallKey)){
+            key.SetValue("InstallLocation",target);
+            key.SetValue("SystemComponent",1,Microsoft.Win32.RegistryValueKind.DWord);
+        }
         Shortcut(target,Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),desktop);
         Shortcut(target,Environment.GetFolderPath(Environment.SpecialFolder.Programs),menu);
         if(Same(target,DefaultRoot))CleanupBetas(LegacyRoot,true);
@@ -309,9 +322,7 @@ partial class Setup {
         var old=PreviousBetas(parent).ToArray();
         if(old.Length==0)return;
         var known=new HashSet<string>(StringComparer.OrdinalIgnoreCase){"groups.json","ready",@"2_3DSimulation\bridge\InoRobotVirtualControllerBridge.zip"};
-        using(var zip=new ZipArchive(Resource("core.zip"),ZipArchiveMode.Read)){
-            foreach(var entry in zip.Entries)known.Add(entry.FullName.Replace('/','\\'));
-        }
+        foreach(var entry in CoreFiles)known.Add(entry[0].Replace('/','\\'));
         foreach(string dir in old){
             foreach(var row in Rows)known.Add(DataPath(dir,row[1]).Substring(dir.Length+1).Replace('/','\\'));
             var pending=new Stack<string>();
@@ -384,6 +395,18 @@ partial class Setup {
             if(hash!=row[3]&&hash!=row[4])throw new InvalidDataException("파일 검증 실패");
         }
     }
+    // Sync clients and virus scanners can briefly hold a handle on a newly written directory.
+    static void MovePackage(string source,string destination){
+        for(int attempt=0;;attempt++){
+            try{Directory.Move(source,destination);return;}
+            catch(IOException ex){
+                int code=ex.HResult&65535;
+                if(attempt>=8||(code!=5&&code!=32&&code!=33)||Directory.Exists(destination))throw;
+            }
+            catch(UnauthorizedAccessException){if(attempt>=8)throw;}
+            Thread.Sleep(150*(attempt+1));
+        }
+    }
     static void Install(string root,string[] selected,string media,IProgress<Tuple<int,string>> reporter,CancellationToken ct) {
         ct.ThrowIfCancellationRequested();
         Directory.CreateDirectory(root);
@@ -409,6 +432,10 @@ partial class Setup {
             }
         };
         try{
+#if DELTA
+            CopyVerifiedCore(previous,stage);
+            done=Core;
+#else
             using(var zip=new ZipArchive(Resource("core.zip"),ZipArchiveMode.Read)){
                 foreach(var entry in zip.Entries){
                     ct.ThrowIfCancellationRequested();
@@ -419,6 +446,7 @@ partial class Setup {
                     report("프로그램 파일 압축 해제 중");
                 }
             }
+#endif
             var handler=new HttpClientHandler{AutomaticDecompression=DecompressionMethods.Deflate|DecompressionMethods.GZip};
             using(var client=new HttpClient(handler)){
                 client.DefaultRequestHeaders.UserAgent.ParseAdd("InoRobotAssistant/0.1");
@@ -450,11 +478,15 @@ partial class Setup {
                             }
                         }
                         if(!reused){
+#if DELTA
+                            throw new InvalidDataException("준비한 자료가 변경되었습니다.");
+#else
                             using(var response=client.GetAsync(row[5],HttpCompletionOption.ResponseHeadersRead,ct).GetAwaiter().GetResult()){
                                 response.EnsureSuccessStatusCode();
                                 using(var input=response.Content.ReadAsStreamAsync().GetAwaiter().GetResult())
                                 using(ct.Register(()=>input.Dispose()))Transfer(input,file,row,advance,ct);
                             }
+#endif
                         }
                     }catch(Exception ex){
                         ct.ThrowIfCancellationRequested();
@@ -470,11 +502,11 @@ partial class Setup {
             Save(Resource("Launcher.exe"),temp);
             if(File.Exists(launcher))File.Replace(temp,launcher,null);else File.Move(temp,launcher);
             string old=stage+".old";
-            if(Directory.Exists(dest))Directory.Move(dest,old);
-            try {Directory.Move(stage,dest);}
-            catch {if(Directory.Exists(old)) Directory.Move(old,dest);throw;}
+            if(Directory.Exists(dest))MovePackage(dest,old);
+            try {MovePackage(stage,dest);}
+            catch {if(Directory.Exists(old))MovePackage(old,dest);throw;}
             if(Directory.Exists(old))Directory.Delete(old,true);
-            CleanupBetas(root,false);
+            try{CleanupBetas(root,false);}catch(IOException){}catch(UnauthorizedAccessException){}
         }finally{
             if(Directory.Exists(stage)) Directory.Delete(stage,true);
         }
@@ -482,6 +514,10 @@ partial class Setup {
     [STAThread] static int Main(string[] args){
         
         ServicePointManager.SecurityProtocol=SecurityProtocolType.Tls12;
+#if DELTA
+        if(args.Length==3&&args[0]=="--program-files")return InstallWorker.Receive(args);
+        return UpdateMain(args);
+#else
         if((args.Length==3&&args[0]=="--program-files")||(args.Length==5&&args[0]=="--test-files"))return InstallWorker.Receive(args);
         if(args.Length==4&&args[0]=="--test"){
             try {
@@ -499,6 +535,7 @@ partial class Setup {
             app.Run(new Setup().window);
         }
         return 0;
+#endif
     }
 }
 

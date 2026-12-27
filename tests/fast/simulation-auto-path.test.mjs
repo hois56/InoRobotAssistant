@@ -3,9 +3,28 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
 import { createSeededRandom, planJointPath, planJointWaypointGraph } from '../../2_3DSimulation/path-planning-core.mjs';
+import { planTeaching, processNumbers, teachingSequence } from '../../2_3DSimulation/standard-teaching.mjs';
 
 const threeSource = readFileSync(new URL('../../3_ToolSelector/vendor/three/three.module.js', import.meta.url), 'utf8');
 const THREE = await import(`data:text/javascript;base64,${Buffer.from(threeSource).toString('base64')}`);
+
+test('표준화 티칭은 이전 Safe를 다시 선택하고 복귀 경로가 막히면 생성을 거부한다', async () => {
+  assert.deepEqual(processNumbers([{index:311,label:'P3_Work'}], ['Program/sP01_Tray_Get.pro','sP03_Stage_Put.pro']), [1,3]);
+  const rows = [3,1].map((no,i) => ({no,work:{position:new THREE.Vector3(100+i*300,0,0),quaternion:new THREE.Quaternion()}}));
+  const settings = {axis:'base',distance:30};
+  const home = { position:new THREE.Vector3(0,0,0),joints:[0,0,0] };
+  const api = {home, top:150, pause(){}, solve:p=>p.position.toArray(), linear:(_,p)=>p.position.toArray(),
+    edge:(from,to)=>!(from[0]<200 && from[2] >= 190 && to[0]>250)};
+  const groups = await planTeaching(rows,settings,api);
+  assert.ok(groups[0][0].position.z < 190);
+  assert.equal(groups[0][2].position.z,30);
+  assert.deepEqual(teachingSequence(groups).map(s=>s.point.pointIndex),[300,301,310,311,310,301,300,100,101,110,111,110,101,100]);
+  await assert.rejects(planTeaching(rows,settings,{...api,edge:(_,to)=>to!==home.joints}),/연결 실패/);
+  await assert.rejects(planTeaching(rows,settings,{...api,linear:()=>null}),/직선 이동 불가/);
+  const work = {position:new THREE.Vector3(10,0,0),quaternion:new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),Math.PI/2)};
+  const tool = await planTeaching([{no:1,work}],{...settings,axis:'tool'},api);
+  assert.ok(tool[0][2].position.distanceTo(new THREE.Vector3(-20,0,0)) < 1e-7);
+});
 const source = readFileSync(new URL('../../2_3DSimulation/main.js', import.meta.url), 'utf8');
 const functions = names => names.map(name => source.match(new RegExp(`(?:async )?function ${name}\\([^]*?\\n\\}`))?.[0] || '').join('\n');
 const bounds = [{ min: 0, max: 10 }, { min: 0, max: 10 }];
@@ -66,6 +85,36 @@ test('planning a robot is not blocked by cached collisions elsewhere in the scen
     asCollisionResults: hits => hits, applyPlanningJointAngles() {}, isSimulationCollisionPair() {}, shouldCheckSceneCollisionMeshes() {} });
   vm.runInContext(functions(['createAutoPathCollisionEvaluator']), c);
   assert.equal(c.createAutoPathCollisionEvaluator(robot, [0]).isSafe([0]), true);
+});
+
+test('only unchanged clear wrist fits are reused, never collisions or moving arm checks', () => {
+  const flangeFrame = new THREE.Object3D();
+  const robot = {userData: {flangeFrame, joints: [{}, {}]}};
+  const tool = {userData: {placement: 'tcp', attachmentHost: robot}};
+  const wrist = new THREE.Mesh(), pad = new THREE.Mesh(), arm = new THREE.Mesh();
+  wrist.userData.robotJointIndex = 1;
+  arm.userData.robotJointIndex = 0;
+  let checks = 0;
+  const system = {
+    prepare() {},
+    checkAll(_, {meshPairFilter}) {
+      assert.ok(meshPairFilter(robot, arm, tool, pad));
+      if (!meshPairFilter(robot, wrist, tool, pad)) return [];
+      checks++;
+      return pad.matrixWorld.elements[12] ? [{objectA:robot,objectB:tool}] : [];
+    }
+  };
+  const context = vm.createContext({ state: {collision:{system}}, getCollisionModels:()=>[robot,tool],
+    asCollisionResults:h=>h, applyPlanningJointAngles(){}, isSimulationCollisionPair(){}, shouldCheckSceneCollisionMeshes:()=>true });
+  vm.runInContext(functions(['createAutoPathCollisionEvaluator']),context);
+  const probe = context.createAutoPathCollisionEvaluator(robot, []);
+  assert.equal(probe.isSafe([]),true);
+  assert.equal(probe.isSafe([]),true);
+  assert.equal(checks,1);
+  pad.matrixWorld.makeTranslation(1,0,0);
+  assert.equal(probe.isSafe([]),false);
+  assert.equal(probe.isSafe([]),false);
+  assert.equal(checks,3);
 });
 
 function cartesianFixture() {

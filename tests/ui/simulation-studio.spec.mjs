@@ -337,6 +337,66 @@ test('일반 화질에서 PNG 생성이 실패해도 배경과 선택 강조, �
     expect(errors).toEqual([]);
 });
 
+test('로봇 동작 중 CAD 설치판 위로 가상 바닥 그림자가 줄무늬로 겹치지 않는다', async ({ page }) => {
+    const errors = await openSimulator(page);
+    const samples = await page.evaluate(() => {
+        const { THREE, state: { renderer }, renderStudio } = window.studioTest;
+        renderer.setPixelRatio(1);
+        renderer.setSize(480, 360);
+        const gl = renderer.getContext();
+        const scene = new THREE.Scene(), robot = new THREE.Group();
+        robot.userData.manifest = { robotType: 'six-axis', workRadius: 900 };
+        function box(w, d, h, x, y, z) {
+            const part = new THREE.Mesh(new THREE.BoxGeometry(w, d, h),
+                new THREE.MeshStandardMaterial({ color: 0xb0b0b0 }));
+            part.position.set(x, y, z);
+            return part;
+        }
+        // Test_Equipment_CAD has a 30 mm plate whose top is exactly at Z=0.
+        const plate = box(1800, 1400, 30, 0, 0, -15);
+        const obstacle = box(380, 300, 460, -600, 0, 230);
+        const arm = box(180, 160, 180, 300, 0, 600);
+        robot.add(arm);
+        scene.add(plate, obstacle, robot);
+        const camera = new THREE.PerspectiveCamera(45, 4 / 3, 0.1, 1e7);
+        camera.position.set(420, -1550, 2640);
+        camera.lookAt(0, 0, 0);
+        const draw = renderer.render;
+        let hideFloor = false;
+        renderer.render = function (world, view) {
+            let floor;
+            if (world === scene && !world.overrideMaterial && hideFloor) {
+                world.traverseVisible(o => { if (o.material?.isShadowMaterial) floor = o; });
+                floor.visible = false;
+            }
+            try { return draw.apply(this, arguments); }
+            finally { if (floor) floor.visible = true; }
+        };
+        function pixels(hide, software) {
+            hideFloor = hide;
+            renderStudio(renderer, scene, camera, [plate, obstacle, robot], software);
+            // Sample only the opaque plate, including the obstacle's shadow.
+            const data = new Uint8Array(120 * 96 * 4);
+            gl.readPixels(140, 132, 120, 96, gl.RGBA, gl.UNSIGNED_BYTE, data);
+            return data.filter((_, i) => i % 4 === 0);
+        }
+        try {
+            return [630, 830, 540, 730].map((z, i) => {
+                arm.position.z = z;
+                const software = i < 2;
+                const visible = pixels(false, software), reference = pixels(true, software);
+                return {
+                    shadowContrast: Math.max(...reference) - Math.min(...reference),
+                    overdraw: visible.filter((v, i) => Math.abs(v - reference[i]) > 2).length
+                };
+            });
+        } finally { renderer.render = draw; }
+    });
+    expect(errors).toEqual([]);
+    expect(samples.map(s => s.overdraw)).toEqual([0, 0, 0, 0]);
+    for (const sample of samples) expect(sample.shadowContrast).toBeGreaterThan(15);
+});
+
 test('고품질에서 TCP가 설치면 아래로 내려가도 베이스 그림자 높이는 유지된다', async ({ page }) => {
     const errors = await openSimulator(page);
     await page.locator('#model-select').selectOption('robot:IR-R10-140');

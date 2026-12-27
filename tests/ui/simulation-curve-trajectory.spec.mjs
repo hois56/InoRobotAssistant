@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { readFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 
 async function fillNumber(page, selector, value) {
     const input = page.locator(selector);
@@ -20,7 +20,10 @@ window.__curveTest = { THREE, state, setJointAngle, captureRobotMotionStep, ensu
 getRobotControllerBaseFrame, curveTrajectoryApp, collectCurveTrajectoryFeatures, applyCurveTrajectory, captureSceneSnapshot, undoLastAction,
 createPrimitiveShapeRoot, serializeMotionProject, openViewWindow, getPositionPointRecords, formatPositionPointRecord,
 buildCurvePositionData, getMotionSession, motionStepTargetPose, handleOlpFolderImport, getOlpProject, restorePositionPointHistory,
-OlpRuntime, runOlpMove, getOlpCurrentPosition };` });
+OlpRuntime, runOlpMove, getOlpCurrentPosition, getRobotToolMountFrame, preflightRobotMotion, setCollisionMode, COLLISION_MODE,
+applyTestTcpProfile, loadTestModelAssetFile, importTestModelFile, TEST_MODEL_ASSET_PATHS, standardWorkPose, previewStandardTeaching,
+applyStandardTeaching, applyPlanningJointAngles, getCollisionModels, solveRobotIK, solveMovlSamples, getRobotBodyBaseMesh,
+runActiveRobotProgram, updateMotionSessions, serializeMotionProgramFile, restoreMotionProgramFileData };` });
     });
     await page.goto('/2_3DSimulation/index.html');
     await page.waitForFunction(() => window.__curveTest);
@@ -69,6 +72,32 @@ async function clickFixtureCurve(page) {
     await expect(page.locator('#trajectory-curves [data-selected-curve]')).toHaveCount(1);
     await page.evaluate(() => { window.__curveTest.state.activeProgramRobot.visible = true; });
 }
+
+for (const model of ['IR-S7-60Z20', 'IR-R10H-120']) test(`표준화 티칭 · ${model} · 공정 순서, 왕복 이동과 실행 취소`, async ({page}, testInfo) => {
+    await setup(page, model);
+    await page.locator('#trajectory-mode-standard').click();
+    await fillNumber(page, '#teach-count', '2');
+    await page.locator('#teach-capture').click();
+    await page.locator('#teach-source').selectOption('1');
+    await page.locator('#teach-use').click();
+    await page.locator('#teach-up').click();
+    await page.locator('#teach-generate').click();
+    await expect(page.locator('#teach-status')).toContainText('✓', {timeout: 6000});
+    await page.locator('#curve-trajectory-panel').screenshot({path:testInfo.outputPath('teaching.png')});
+    await page.locator('#teach-apply').click();
+    const result = await page.evaluate(() => {
+        const a = window.__curveTest, robot = a.state.activeProgramRobot, program = a.ensureMotionProgram(robot);
+        a.preflightRobotMotion(robot,program.steps);
+        return {indices:program.steps.map(s=>s.pointIndex), motions:program.steps.slice(2,9).map(s=>s.motion),
+            positions:program.positions.map(p=>p.label), angles:robot.userData.joints.map(j=>j.angle)};
+    });
+    expect(result.indices).toEqual([1,0,200,201,210,211,210,201,200,100,101,110,111,110,101,100,0]);
+    expect(result.motions).toEqual(['MOVJ','MOVJ','MOVJ','MOVL','MOVL','MOVJ','MOVJ']);
+    expect(result.positions).toContain('P2_Pre_work');
+    expect(result.angles).toEqual(model.includes('S7') ? [-30,70,-50,-40] : [20,-35,60,15,35,20]);
+    await page.evaluate(() => window.__curveTest.undoLastAction());
+    expect(await page.evaluate(() => window.__curveTest.getPositionPointRecords().map(r=>r.index))).toEqual([1,2]);
+});
 
 for (const locale of ['ko', 'en']) test(`${locale}: 숫자 설정을 클릭하고 편집해도 입력칸과 주변 배치를 유지한다`, async ({ page }, testInfo) => {
     // Each numeric field is checked before focus, while editing and after blur.
@@ -277,6 +306,295 @@ test('원통 옆면의 법선을 추종하고 미리보기와 같은 MOVC 프로
     },files);
     expect(imported.ids).toEqual(ids);
     expect(imported.arcs).toEqual(result.program.arcs);
+});
+
+test('표준화 티칭 · 3D에서 찍기는 네 원통 윗면의 가장자리에서도 중심에 스냅한다', async ({page}) => {
+    await setup(page, 'IR-R7H-90', {pickOnMainCanvas:true});
+    await page.evaluate(async () => {
+        const a = window.__curveTest;
+        const file = await a.loadTestModelAssetFile(a.TEST_MODEL_ASSET_PATHS.scene);
+        await a.importTestModelFile(file, 'scene', {file, placement:'scene', testModel:true,
+            transform:{position:[0,0,0],quaternion:[0,0,0,1],scale:[1,1,1]}, throwOnError:true});
+        a.curveTrajectoryApp.close();
+        a.curveTrajectoryApp.open();
+    });
+    await page.locator('#trajectory-mode-standard').click();
+    await fillNumber(page, '#teach-count', '4');
+    const marker = page.locator('#simulation-snap-marker');
+    for (const [x,y] of [[470,-400],[470,400],[-300,500],[-300,-500]]) {
+        await page.locator('#teach-pick').click();
+        const point = await page.evaluate(([x,y]) => {
+            const a = window.__curveTest, {activeProgramRobot, camera, controls, renderer} = a.state;
+            const base = a.getRobotControllerBaseFrame(activeProgramRobot);
+            const center = base.localToWorld(new a.THREE.Vector3(x,y,210));
+            camera.position.copy(center).add(new a.THREE.Vector3(0,-5,400));
+            controls.target.copy(center); controls.update(); camera.updateMatrixWorld(true);
+            const p = base.localToWorld(new a.THREE.Vector3(x+13,y,210)).project(camera);
+            const r = renderer.domElement.getBoundingClientRect();
+            return [r.left+(1+p.x)*r.width/2, r.top+(1-p.y)*r.height/2];
+        },[x,y]);
+        await page.mouse.move(...point);
+        await expect(marker).toBeVisible();
+        await expect(marker).toHaveAttribute('data-snap-type','circle-center');
+        if (y === -400) await page.screenshot({path:test.info().outputPath('work-center.png')});
+        await page.mouse.click(...point);
+        await expect(page.locator('#teach-list')).toContainText([x,y,210].map(v=>v.toFixed(1)).join(' / '));
+        await expect(marker).toBeHidden();
+    }
+});
+
+test('표준화 티칭 · 평면 트레이와 3×3 중앙 물체 윗면을 수직 왕복한다', async ({page}) => {
+    test.setTimeout(180000);
+    await setup(page,'IR-R7H-90');
+    await page.evaluate(() => {
+        const a = window.__curveTest, robot = a.state.activeProgramRobot;
+        a.curveTrajectoryApp.close();
+        a.state.models.find(m=>m.name==='Trajectory fixture').visible = false;
+        const program = a.ensureMotionProgram(robot);
+        program.steps.length = program.positions.length = 0;
+        a.applyPlanningJointAngles(robot,[0,0,0,0,-90,0]);
+    });
+    await page.locator('#btn-test-model').click();
+    await page.locator('#btn-educational-test-model').click();
+    await expect(page.locator('#btn-test-model')).toBeEnabled({timeout:120000});
+    const result = await page.evaluate(async () => {
+        const a = window.__curveTest, robot = a.state.activeProgramRobot;
+        a.setCollisionMode(a.COLLISION_MODE.OFF);
+        const rows = [[650,350,176],[650,-350,216]].map((xyz,i) => {
+            const point = a.getRobotControllerBaseFrame(robot).localToWorld(new a.THREE.Vector3(...xyz));
+            return {no:i+1,work:a.standardWorkPose(robot,null,{point})};
+        });
+        if (a.state.models.filter(m=>m.userData.modelName==='Square_object_40x40x40.step').length!==9)
+            throw Error('3×3 objects missing');
+        const plan = await a.previewStandardTeaching(rows,{axis:'base',distance:30},()=>{});
+        a.applyStandardTeaching(plan);
+        const program = a.ensureMotionProgram(robot);
+        a.preflightRobotMotion(robot,program.steps);
+        a.runActiveRobotProgram();
+        const session = a.getMotionSession(robot);
+        if (!session) throw Error('Motion did not start');
+        for (let ms=0; ms<=120000 && a.getMotionSession(robot); ms+=20) a.updateMotionSessions(session.startAt+ms);
+        return {status:program.status, count:program.steps.length, points:plan.records.map(p=>[p.index,...p.values.slice(0,3)]),
+            home:a.getCurrentTcpPoseBase(robot).position.toArray().map(v=>Math.round(v)||0)};
+    });
+    expect(result.points).toEqual(expect.arrayContaining([[110,650,350,206],[111,650,350,176],[210,650,-350,246],[211,650,-350,216]]));
+    expect(result.count).toBe(16);
+    expect(result.status).toBe('completed');
+    expect(result.home).toEqual([470,0,652]);
+});
+
+test('표준화 티칭 · R7H 고정 베이스는 겹쳐도 로봇 암과 TCP, Tool은 네 원통의 프레임을 피한다', async ({page}) => {
+    test.setTimeout(210000);
+    await setup(page, 'IR-R7H-90');
+    const result = await page.evaluate(async () => {
+        const a = window.__curveTest, robot = a.state.activeProgramRobot;
+        a.curveTrajectoryApp.close();
+        const fixture = a.state.models.find(m=>m.name === 'Trajectory fixture');
+        fixture.visible = false;
+        const program = a.ensureMotionProgram(robot);
+        program.steps.length = 0;
+        program.positions.length = 0;
+        [0,0,0,0,-90,0].forEach((v,i) => a.setJointAngle(robot.userData.joints[i],v,false));
+        for (const placement of ['scene','tcp']) {
+            const file = await a.loadTestModelAssetFile(a.TEST_MODEL_ASSET_PATHS[placement]);
+            await a.importTestModelFile(file, placement, {file, placement, attachmentRobot: robot, testModel:true,
+                transform: placement === 'scene' ? {position:[0,0,0],quaternion:[0,0,0,1],scale:[1,1,1]} : undefined, throwOnError:true});
+        }
+        a.applyTestTcpProfile(robot);
+        const home = {position:new a.THREE.Vector3(581,0,440), quaternion:new a.THREE.Quaternion(-1,0,0,0)};
+        if (!a.solveRobotIK(robot,home,{positionTolerance:0.001,rotationTolerance:0.00001}).success) throw Error('Home IK');
+        const rows = [[467.878,-398.730],[470.886,398.842],[-300.665,500.898],[-300.828,-499.885]].map(([x,y],i) => {
+            const point = a.getRobotControllerBaseFrame(robot).localToWorld(new a.THREE.Vector3(x,y,210));
+            const work = a.standardWorkPose(robot, null, {point});
+            return {no:i+1,work};
+        });
+        const preview = (input = rows) => a.previewStandardTeaching(input, {axis:'base',distance:30}, () => {});
+        a.setCollisionMode(a.COLLISION_MODE.STOP);
+        const blocked = await preview().then(()=>'', error=>error.message);
+        a.setCollisionMode(a.COLLISION_MODE.OFF);
+        const fixed = {...rows[2], work:{...rows[2].work, allowToolSpin:false}};
+        const locked = await preview([fixed]).then(()=>'', error=>error.message);
+        const plan = await preview();
+        a.applyStandardTeaching(plan);
+        const file = a.serializeMotionProgramFile();
+        const {warnings} = a.restoreMotionProgramFileData(JSON.parse(JSON.stringify(file)));
+        if (warnings.length) throw Error(warnings.join(', '));
+        const restored = a.ensureMotionProgram(robot);
+        const steps = restored.steps;
+        a.preflightRobotMotion(robot,steps);
+        const system = a.state.collision.system;
+        const models = a.getCollisionModels();
+        const tool = models.find(m=>m.userData.attachmentHost === robot);
+        const obstacles = models.filter(m=>m !== robot && m !== tool);
+        const base = a.getRobotBodyBaseMesh(robot);
+        const hits = new Set();
+        let samples = 0;
+        // Independently recheck the generated program at half-degree MOVJ
+        // resolution, using the playback IK for the linear approach/retreat.
+        for (let i=1; i<steps.length; i++) {
+            const prev = steps[i-1], next = steps[i];
+            const inspect = () => {
+                samples++;
+                const tcp = robot.userData.tcpFrame.getWorldPosition(new a.THREE.Vector3());
+                const label = prev.label+'→'+next.label;
+                if (system.isPointInside(obstacles,tcp)) hits.add('TCP '+label);
+                for (const hit of system.checkAll([robot,tool,...obstacles], {
+                    pairFilter:(m,n)=>(m===robot||m===tool) && obstacles.includes(n),
+                    meshPairFilter:(m,mesh)=>mesh !== base, allowWarmHitReuse:false
+                })) {
+                    const part = hit.objectA === robot ? hit.meshA.name : 'Tool';
+                    hits.add(part+' '+label+' '+hit.meshB.name);
+                }
+                return true;
+            };
+            if (next.motion === 'MOVL') {
+                // Playback snaps the last sample to the stored joint angles
+                // before checking contact (the iterative IK has a tolerance).
+                let sample = 0;
+                a.solveMovlSamples(robot,a.motionStepTargetPose(next,robot),next.label,{
+                    minSamples:10,
+                    isStateSafe() {
+                        if (++sample === 10) a.applyPlanningJointAngles(robot,next.joints);
+                        return inspect();
+                    }
+                });
+                if (sample !== 10) throw Error('Unexpected MOVL sample count: '+sample);
+                continue;
+            }
+            const start = robot.userData.joints.map(j=>j.angle);
+            const count = Math.max(2, Math.ceil(Math.max(...next.joints.map((v,j)=>Math.abs(v-start[j]))) * 2));
+            for (let k=1; k<=count; k++) {
+                a.applyPlanningJointAngles(robot,next.joints.map((v,j)=>start[j]+(v-start[j])*k/count));
+                inspect();
+            }
+        }
+        a.runActiveRobotProgram();
+        const session = a.getMotionSession(robot);
+        if (!session) throw Error('Motion did not start');
+        for (let ms=0; ms<=120000 && a.getMotionSession(robot); ms+=20) {
+            a.updateMotionSessions(session.startAt+ms);
+        }
+        return {file,blocked,locked,hits:[...hits],count:steps.length, trace:plan.path.length, samples, turns:plan.toolTurns,
+            playback:restored.status, home:a.getCurrentTcpPoseBase(robot).position.toArray(),
+            safe:steps.filter(s=>s.label.endsWith('_Safe')).map(s=>s.tcp.position),
+            work:steps.filter(s=>s.label.endsWith('_Work')).map(s=>s.tcp.position)};
+    });
+    const {file, ...report} = result;
+    await writeFile(test.info().outputPath('arm-check.json'), JSON.stringify(report,null,2));
+    expect(result.blocked).toContain('Home');
+    expect(result.locked).toContain('P3');
+    expect(result.turns.map(t=>t.no)).toEqual([3,4]);
+    expect(result.playback).toBe('completed');
+    expect(result.home.map(Math.round).map(v=>v || 0)).toEqual([581,0,440]);
+    expect(result.count).toBe(30);
+    expect(result.trace).toBeGreaterThan(result.count);
+    expect(result.hits).toEqual([]);
+    expect(result.safe.every(([, , z])=>z > 400)).toBe(true);
+    expect(result.work).toEqual([[467.878,-398.730,210],[470.886,398.842,210],[-300.665,500.898,210],[-300.828,-499.885,210]]);
+    await writeFile(test.info().outputPath('InoRobot-Program-R7H.json'), JSON.stringify(file,null,2));
+});
+
+test('표준화 티칭 · Work와 Pre-work 사이의 Tool 충돌을 검사하고 로봇을 복원한다', async ({page}) => {
+    await setup(page);
+    await page.evaluate(() => {
+        const a = window.__curveTest, robot = a.state.activeProgramRobot;
+        const tool = a.createPrimitiveShapeRoot('box',{x:12,y:12,z:12},{name:'Tool'});
+        a.getRobotToolMountFrame(robot).add(tool);
+        tool.position.set(45,0,-20);
+        tool.userData.attachmentHost = robot;
+        tool.userData.placement = 'tcp';
+        const obstacle = a.createPrimitiveShapeRoot('box',{x:16,y:16,z:6},{name:'Obstacle'});
+        obstacle.position.copy(tool.getWorldPosition(new a.THREE.Vector3())).z += 15;
+        a.state.scene.add(obstacle);
+        a.state.models.push(tool,obstacle);
+        a.setCollisionMode(a.COLLISION_MODE.STOP);
+    });
+    await page.locator('#trajectory-mode-standard').click();
+    await page.locator('#teach-capture').click();
+    await page.locator('#teach-generate').click();
+    await expect(page.locator('#teach-status')).toContainText('직선 이동 불가');
+    await expect(page.locator('#teach-apply')).toBeDisabled();
+    for (const mode of ['DISPLAY','OFF']) {
+        await page.evaluate(mode => window.__curveTest.setCollisionMode(window.__curveTest.COLLISION_MODE[mode]), mode);
+        await page.locator('#teach-generate').click();
+        await expect(page.locator('#teach-status')).toContainText('직선 이동 불가');
+        await expect(page.locator('#teach-apply')).toBeDisabled();
+    }
+    expect(await page.evaluate(()=>window.__curveTest.state.activeProgramRobot.userData.joints.map(j=>j.angle))).toEqual([-30,70,-50,-40]);
+});
+
+test('표준화 티칭 · 충돌 OFF에서도 Tool이 없는 TCP가 얇은 판을 통과할 수 없다', async ({page}) => {
+    await setup(page);
+    await page.evaluate(() => {
+        const a = window.__curveTest, robot = a.state.activeProgramRobot;
+        // Keep the sheet clear of J4 at Home to isolate the TCP chord check.
+        a.applyTestTcpProfile(robot, [150,0,-100]);
+        const obstacle = a.createPrimitiveShapeRoot('box',{x:50,y:50,z:0.4},{name:'Sheet'});
+        obstacle.position.copy(robot.userData.tcpFrame.getWorldPosition(new a.THREE.Vector3())).z += 10.5;
+        a.state.scene.add(obstacle);
+        a.state.models.push(obstacle);
+        a.setCollisionMode(a.COLLISION_MODE.OFF);
+    });
+    await page.locator('#trajectory-mode-standard').click();
+    await page.locator('#teach-capture').click();
+    await page.locator('#teach-generate').click();
+    await expect(page.locator('#teach-status')).toContainText('직선 이동 불가');
+    await expect(page.locator('#teach-apply')).toBeDisabled();
+});
+
+test('표준화 티칭 · 모델 표면 지정과 도달 불가 차단, 곡선 모드 복귀', async ({page}) => {
+    const points = await setupBox(page);
+    await page.locator('#trajectory-mode-standard').click();
+    await page.locator('#teach-pick').click();
+    const marker = page.locator('#simulation-snap-marker');
+    await page.mouse.click(points.face.x+32, points.face.y);
+    await expect(page.locator('#teach-pick')).toHaveAttribute('aria-pressed','true');
+    await expect(page.locator('#teach-list')).not.toContainText('BASE');
+    await expect(marker).toBeHidden();
+    await page.mouse.move(points.face.x+6, points.face.y);
+    await expect(marker).toBeVisible();
+    await expect(marker).toHaveAttribute('data-snap-type','rectangle-center');
+    await page.mouse.click(points.face.x+6, points.face.y);
+    await expect(page.locator('#teach-list')).toContainText('BASE');
+    await page.locator('#teach-generate').click();
+    await expect(page.locator('#teach-status')).toContainText('이동 불가');
+    await expect(page.locator('#teach-apply')).toBeDisabled();
+    await page.locator('#trajectory-mode-curve').click();
+    await page.mouse.click(points.face.x, points.face.y);
+    await expect(page.locator('#trajectory-curves [data-selected-curve]')).toHaveCount(4);
+});
+
+test('표준화 티칭 · OLP 공정 번호를 유지하고 승인한 P.pts만 갱신한다', async ({ page }) => {
+    await setup(page);
+    const original = await page.evaluate(async () => {
+        const a = window.__curveTest;
+        a.curveTrajectoryApp.close();
+        const points = ['Safe','Wait','Pre_work','Work'].map((key,i) =>
+            `P[${[300,301,310,311][i]}]=0,0,0,0,0,0;0,0,0,0;0,0,0,0,0,0;Name=P3_${key};Notes="T1_W0";`).join('\n');
+        await a.handleOlpFolderImport([new File(['Start\nEnd'], 'main.pro'), new File([points], 'P.pts')], {connectBus:false});
+        return a.getOlpProject().files.get('P.pts').text;
+    });
+    await page.locator('[data-panel-toggle="position-points-panel"]').click();
+    await page.locator('[data-pts-trajectory]').click();
+    await page.locator('#trajectory-mode-standard').click();
+    await expect(page.locator('#teach-list')).toContainText('P3');
+    await page.locator('#teach-capture').click();
+    await page.selectOption('#teach-axis','tool');
+    await page.locator('#teach-generate').click();
+    await expect(page.locator('#teach-status')).toContainText('✓');
+    await expect(page.locator('#teach-apply')).toBeDisabled();
+    await page.locator('#teach-confirm').check();
+    await page.locator('#teach-apply').click();
+    const result = await page.evaluate(() => {
+        const a = window.__curveTest, project = a.getOlpProject();
+        const after = project.files.get('P.pts').text;
+        a.restorePositionPointHistory();
+        return [after, project.files.get('P.pts').text, project.files.get('main.pro').text];
+    });
+    expect(result[0]).not.toBe(original);
+    expect(result[0]).toContain('Name=P3_Work;Notes="T1_W0";');
+    expect(result[1]).toBe(original);
+    expect(result[2].trim()).toBe('Start\nEnd');
 });
 
 test('OLP 시뮬레이터에서 세 점 MOVC를 해석하고 마지막 위치까지 이동한다', async ({ page }) => {

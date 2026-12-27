@@ -1,11 +1,16 @@
 ﻿const fs=require('node:fs'), path=require('node:path'), zlib=require('node:zlib');
 const crypto=require('node:crypto'), JSZip=require('jszip');
+const {readSite}=require('./site-source.cjs');
 const {dir,files}=require('./tmp/source.json'), rows=require('./tmp/rows.json');
 const read=f=>fs.readFileSync(f,'utf8').replace(/^\uFEFF/,'');
 const zip=new JSZip(), index={};
+const payload=fs.openSync('tmp/desktop.bin','w'),manifest=[];
 let bytes=0;
 function put(f,data,store=false){
   const buffer=Buffer.from(data);
+  if(/[\r\n\t\\:]/.test(f)||f.split('/').includes('..')) throw Error(f);
+  manifest.push([f,bytes,buffer.length,crypto.createHash('sha256').update(buffer).digest('hex')].join('\t'));
+  fs.writeFileSync(payload,buffer);
   bytes+=buffer.length;
   zip.file(f,buffer,{compression:store?'STORE':'DEFLATE',createFolders:false});
 }
@@ -35,6 +40,11 @@ const cdn={
 };
 function transform(f,s){
   for(const [url,local] of Object.entries(cdn)) s=s.replaceAll(url,local);
+  if(f==='2_3DSimulation/main.js'){
+    const before="window.addEventListener('beforeunload', (event) => {";
+    if(!s.includes(before))throw Error('Missing simulator save guard');
+    s=s.replace(before,"window.desktopUpdateBlocked=()=>{flushOlpPendingEdit();return hasUnsavedOlpChanges();};\n    "+before);
+  }
   if(f==='2_3DSimulation/rust-ui.mjs'){
     if(!s.includes('entry.replaceWith(view);')) throw Error('Simulator mount changed');
     s=s.replace('entry.replaceWith(view);',"$&\n    window.configureDesktopController();");
@@ -79,8 +89,8 @@ for(const f of [...files,'favicon.ico','favicon.png']) {
   if(f===bridgeArchive) continue;
   if(/\.md$|^Language\/(?!runtime\/)|^0_Home\/(robot-chat|home.template|version-history)|^1_RobotModelSelect\/.*\.xlsx$|^2_3DSimulation\/models\/.*\.stp$/i.test(f)) continue;
   const isText=/\.(html|m?js|css)$/.test(f);
-  if(isText) asset(f,Buffer.from(transform(f,read((f.endsWith('.css')?'../':dir)+f))));
-  else asset(f,fs.readFileSync('../'+f));
+  if(isText) asset(f,Buffer.from(transform(f,read(dir+f))));
+  else asset(f,fs.readFileSync((/\.json$/i.test(f)?dir:'../')+f));
 }
 const packages=['three','jszip','file-saver','@fortawesome/fontawesome-free','es-module-shims','occt-old','occt-wasm','occt-import-js'];
 for(const pkg of packages) {
@@ -102,8 +112,8 @@ for(const f of three) {
   for(const [,dep] of s.matchAll(/(?:from |import\s*\()['"](\.[^'"]+\.js)['"]/g)) three.add(path.posix.join(path.posix.dirname(f),dep));
   asset('shared/lib/three/'+f,Buffer.from(s));
 }
-for(const f of ['virtual-vision-server','virtual-vision-protocols','serve-video','collaboration-server']) put('tools/'+f+'.cjs',read('../tools/'+f+'.cjs'));
-let server=read('../tools/serve-local.cjs');
+for(const f of ['virtual-vision-server','virtual-vision-protocols','serve-video','collaboration-server']) put('tools/'+f+'.cjs',readSite('tools/'+f+'.cjs'));
+let server=readSite('tools/serve-local.cjs').toString('utf8');
 function patch(before,after){
   if(!server.includes(before)) throw Error(before);
   server=server.replace(before,after);
@@ -134,6 +144,8 @@ async function finish(){
     if(!exe.includes(flag)) throw Error('Unsupported bridge build: '+flag);
   }
   put('bridge/'+bridgeName,exe);
+  fs.closeSync(payload);
+  fs.writeFileSync('tmp/core.tsv',manifest.join('\n'));
   fs.writeFileSync('tmp/size.txt',String(bytes));
   console.log('Core bytes',bytes);
   await require('node:stream/promises').pipeline(zip.generateNodeStream({type:'nodebuffer',streamFiles:true,compressionOptions:{level:6}}),fs.createWriteStream('tmp/core.zip'));

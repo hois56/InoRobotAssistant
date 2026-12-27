@@ -498,8 +498,12 @@ class Studio {
         key.shadow.bias = -0.00014;
         const rim = new THREE.DirectionalLight(0xdceaff, 1.2);
         rim.position.set(1, 1.4, 0.8);
+        // At factory viewing distances the 0.1 mm gap under the mounting
+        // plate can be smaller than a depth step. Bias only the transparent
+        // receiver so a changing floor mesh cannot shade the plate twice.
         const ground = this.ground = new THREE.Mesh(new THREE.PlaneGeometry(),
-            new THREE.ShadowMaterial({ color: 0x1d2b40, opacity: 0.46, depthWrite: false }));
+            new THREE.ShadowMaterial({ color: 0x1d2b40, opacity: 0.46, depthWrite: false,
+                polygonOffset: true, polygonOffsetUnits: 4 }));
         ground.geometry.setAttribute('aoFloor', new THREE.Float32BufferAttribute([1, 1, 1, 1], 1));
         this.groundShadow = setupGroundShadow(ground, key, software);
         this.shadowInputs = new ShadowInputs();

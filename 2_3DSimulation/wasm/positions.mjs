@@ -1,4 +1,5 @@
 import { engine, numbers } from './engine.mjs';
+import { renumberPointLabel } from '../standard-teaching.mjs?v=20261227b5';
 
 const encoder = new TextEncoder(), decoder = new TextDecoder();
 function request(operation, input) {
@@ -20,6 +21,10 @@ function copyRecord(record) {
     return { ...record, values: [...record.values], armParameters: [...record.armParameters], externalAxes: [...record.externalAxes] };
 }
 function write(record, field, component, value) {
+    // An explicit Name pasted after the ID takes precedence.
+    if (field === 'index' && value !== record.index && (record.symbol || record.sourceSymbol || 'P') === 'P') {
+        record.label = renumberPointLabel(record.label, value);
+    }
     if (field === 'label' || field === 'index') record[field] = value;
     else record[field][component] = value;
 }

@@ -392,6 +392,15 @@
             "title": "3D Simulation",
             "versions": [
               {
+                "title": "Ver 26.12.27.01",
+                "items": [
+                  "`[추가]` 자동 궤적 생성에 3D 스냅으로 Work를 지정하고 공정 순서에 따라 Safe·Wait·Pre-work를 생성해 왕복 경로를 검사하는 표준화 티칭을 추가했습니다.",
+                  "`[개선]` 자동 경로 생성에서 TCP 자세를 유지하면서 긴 툴을 프레임 옆으로 빼고 위로 이동해 목표점에 진입하도록 개선했습니다.",
+                  "`[수정]` 상단 제목과 하단 상태 표시줄을 드래그해 선택한 뒤 3D 화면 회전이 중간에 멈추는 문제를 수정했습니다.",
+                  "`[수정]` 고품질 모드에서 로봇이 움직일 때 설비 상판에 그림자가 겹쳐 줄무늬처럼 깜빡이는 문제를 수정했습니다."
+                ]
+              },
+              {
                 "title": "Ver 26.12.27",
                 "items": [
                   "`[추가]` 자동 궤적 생성에 기준면 자세, 진행 방향 추종, 접근·이탈점 설정과 직선 이동 검사를 추가했습니다.",
@@ -1280,6 +1289,14 @@
           {
             "title": "Software",
             "versions": [
+              {
+                "title": "Ver 26.12.27",
+                "items": [
+                  "`[추가]` 한글 패치기 V2.1.0에 실행 시 새 정식 버전을 확인하고 즉시 설치해 다시 열거나 종료할 때 자동으로 설치하는 기능을 추가했습니다.",
+                  "`[수정]` 한글 패치기 V2.0.3에서 InoRobotLab의 카메라 설치 방향과 장착 축, 툴·워크 조회 시 로봇의 파지 여부를 한국어로 표시하도록 수정했습니다.",
+                  "`[수정]` 한글 패치기 V2.0.3에서 컨베이어 경계·티칭점·DI 무효 거리와 도면 5종의 한국어 표기, 예열 및 툴 부하 식별 안내의 번역을 수정했습니다."
+                ]
+              },
               {
                 "title": "Ver 26.12.25",
                 "items": [
@@ -2675,6 +2692,15 @@
             "title": "3D Simulation",
             "versions": [
               {
+                "title": "Ver 26.12.27.01",
+                "items": [
+                  "`[Added]` Added standard teaching to snap Work points to 3D geometry, generate Safe, Wait and Pre-work positions in process order and check the round trip.",
+                  "`[Improved]` Improved automatic path generation to withdraw long tools through a side opening, move above the frame and approach the target while maintaining TCP orientation.",
+                  "`[Fixed]` Fixed 3D rotation stopping mid-drag after selecting text across the title and status bars.",
+                  "`[Fixed]` Fixed overlapping shadows that caused flickering stripes on equipment surfaces during robot motion in high-quality mode."
+                ]
+              },
+              {
                 "title": "Ver 26.12.27",
                 "items": [
                   "`[Added]` Added face alignment, path following, approach and departure points, and linear motion checks to automatic trajectory generation.",
@@ -3563,6 +3589,14 @@
           {
             "title": "Software",
             "versions": [
+              {
+                "title": "Ver 26.12.27",
+                "items": [
+                  "`[Added]` Added automatic updates to Korean Patcher V2.1.0 so it checks for stable releases at startup and can install them immediately and restart or install them on exit.",
+                  "`[Fixed]` In Korean Patcher V2.0.3, restored Korean labels in InoRobotLab for camera orientation, mounting axis and the robot’s grip status when viewing tool and workpiece data.",
+                  "`[Fixed]` In Korean Patcher V2.0.3, corrected Korean labels for conveyor boundaries, taught points and DI ignore distance, annotations in five drawings, and instructions for warm-up and tool load identification."
+                ]
+              },
               {
                 "title": "Ver 26.12.25",
                 "items": [
@@ -4958,6 +4992,15 @@
             "title": "3D Simulation",
             "versions": [
               {
+                "title": "Ver 26.12.27.01",
+                "items": [
+                  "`[新增]` 自动轨迹生成新增标准示教，可通过三维捕捉指定 Work 点，按工序顺序生成 Safe、Wait 和 Pre-work 位置并检查往返路径。",
+                  "`[改进]` 改进了自动路径生成，使长工具在保持 TCP 姿态的同时从侧面退出、越过框架并接近目标点。",
+                  "`[修复]` 修复了拖选顶部标题和底部状态栏文字后，拖动旋转三维视图时中途停止的问题。",
+                  "`[修复]` 修复了高质量模式下机器人运动时，设备台面上的阴影重叠导致条纹闪烁的问题。"
+                ]
+              },
+              {
                 "title": "Ver 26.12.27",
                 "items": [
                   "`[新增]` 自动轨迹生成新增参考面姿态、方向跟随、接近和离开点设置及直线运动检查。",
@@ -5846,6 +5889,14 @@
           {
             "title": "Software",
             "versions": [
+              {
+                "title": "Ver 26.12.27",
+                "items": [
+                  "`[新增]` 韩语补丁工具 V2.1.0 新增自动更新功能，启动时检查新正式版，可立即安装并重新打开，也可在退出时自动安装。",
+                  "`[修复]` 韩语补丁工具 V2.0.3 修复了 InoRobotLab 中相机安装方向、安装轴以及查看工具和工件信息时机器人的抓取状态未以韩语显示的问题。",
+                  "`[修复]` 韩语补丁工具 V2.0.3 修正了输送带边界、示教点、DI 无效距离和五种图纸的韩语标注，以及预热和工具负载辨识说明的韩语翻译。"
+                ]
+              },
               {
                 "title": "Ver 26.12.25",
                 "items": [
@@ -7241,6 +7292,15 @@
             "title": "3D Simulation",
             "versions": [
               {
+                "title": "Ver 26.12.27.01",
+                "items": [
+                  "`[Thêm]` Đã thêm chế độ dạy chuẩn để bắt điểm Work trên mô hình 3D, tạo các vị trí Safe, Wait và Pre-work theo thứ tự công đoạn và kiểm tra đường đi và về.",
+                  "`[Cải tiến]` Cải tiến tính năng tạo đường đi tự động để rút dụng cụ dài qua bên hông, đi qua phía trên khung và tiếp cận đích mà vẫn giữ hướng TCP.",
+                  "`[Sửa lỗi]` Đã sửa lỗi xoay khung nhìn 3D bị gián đoạn khi kéo chuột sau khi chọn văn bản từ thanh tiêu đề đến thanh trạng thái.",
+                  "`[Sửa lỗi]` Đã sửa lỗi bóng chồng lên nhau tạo thành các sọc nhấp nháy trên mặt bàn thiết bị khi robot di chuyển ở chế độ chất lượng cao."
+                ]
+              },
+              {
                 "title": "Ver 26.12.27",
                 "items": [
                   "`[Thêm]` Đã thêm căn hướng theo mặt, bám hướng chạy, điểm tiếp cận và rút ra cùng kiểm tra chuyển động thẳng khi tạo quỹ đạo tự động.",
@@ -8129,6 +8189,14 @@
           {
             "title": "Software",
             "versions": [
+              {
+                "title": "Ver 26.12.27",
+                "items": [
+                  "`[Thêm]` Thêm tính năng tự động cập nhật cho trình cài bản vá tiếng Hàn V2.1.0, cho phép kiểm tra bản chính thức mới khi khởi động và chọn cài ngay rồi mở lại hoặc tự động cài khi thoát.",
+                  "`[Sửa lỗi]` Bản vá tiếng Hàn V2.0.3 – Sửa lỗi InoRobotLab không hiển thị bằng tiếng Hàn hướng lắp camera, trục lắp và trạng thái cầm nắm của robot khi xem thông tin dụng cụ và phôi.",
+                  "`[Sửa lỗi]` Bản vá tiếng Hàn V2.0.3 – Sửa nhãn tiếng Hàn cho ranh giới băng tải, điểm dạy và khoảng cách bỏ qua tín hiệu DI, chú thích trên 5 bản vẽ và hướng dẫn làm nóng máy và nhận dạng tải dụng cụ."
+                ]
+              },
               {
                 "title": "Ver 26.12.25",
                 "items": [
@@ -9524,6 +9592,15 @@
             "title": "3D Simulation",
             "versions": [
               {
+                "title": "Ver 26.12.27.01",
+                "items": [
+                  "`[Eklendi]` Work noktalarını 3B geometriye yakalayan, işlem sırasına göre Safe, Wait ve Pre-work konumlarını oluşturan ve gidiş dönüş yolunu kontrol eden standart öğretim eklendi.",
+                  "`[İyileştirme]` Otomatik yol oluşturma, TCP yönelimini koruyarak uzun takımı yandan geri çekip çerçevenin üzerinden hedefe yaklaştıracak şekilde iyileştirildi.",
+                  "`[Düzeltildi]` Başlık ve durum çubukları arasındaki metin seçildikten sonra sürükleme sırasında 3B görünümün dönmeyi durdurması sorunu giderildi.",
+                  "`[Düzeltildi]` Yüksek kalite modunda robot hareket ederken ekipman tablasında üst üste binen gölgelerin titreşen çizgiler oluşturması düzeltildi."
+                ]
+              },
+              {
                 "title": "Ver 26.12.27",
                 "items": [
                   "`[Eklendi]` Otomatik yörünge oluşturmaya yüzey hizalama, yön takibi, yaklaşma ve uzaklaşma noktaları ve doğrusal hareket kontrolü eklendi.",
@@ -10412,6 +10489,14 @@
           {
             "title": "Software",
             "versions": [
+              {
+                "title": "Ver 26.12.27",
+                "items": [
+                  "`[Eklendi]` Korece yama aracı V2.1.0’a açılışta yeni kararlı sürümleri denetleyen, güncellemeyi hemen yükleyip aracı yeniden başlatma veya çıkışta otomatik yükleme seçenekleri sunan otomatik güncelleme özelliği eklendi.",
+                  "`[Düzeltildi]` Korece yama aracı V2.0.3 – InoRobotLab’da kamera montaj yönü ve ekseni ile takım ve iş parçası bilgilerini görüntülerken robotun kavrama durumunun Korece gösterilmemesi sorunu düzeltildi.",
+                  "`[Düzeltildi]` Korece yama aracı V2.0.3 – Konveyör sınırları, öğretilen noktalar ve DI sinyalinin yok sayıldığı mesafeye ilişkin Korece etiketler, beş çizimdeki açıklamalar ve ısınma ile takım yükü tanımlama yönergelerinin Korece çevirileri düzeltildi."
+                ]
+              },
               {
                 "title": "Ver 26.12.25",
                 "items": [
@@ -11807,6 +11892,15 @@
             "title": "3D Simulation",
             "versions": [
               {
+                "title": "Ver 26.12.27.01",
+                "items": [
+                  "`[Добавлено]` Добавлено стандартное обучение с привязкой точек Work к 3D-модели, созданием позиций Safe, Wait и Pre-work в порядке операций и проверкой пути туда и обратно.",
+                  "`[Улучшено]` Автоматическое построение пути теперь позволяет вывести длинный инструмент через боковой проём, провести его над рамой и подвести к цели с сохранением ориентации TCP.",
+                  "`[Исправлено]` Исправлена преждевременная остановка вращения 3D-вида при перетаскивании после выделения текста от заголовка до строки состояния.",
+                  "`[Исправлено]` Исправлено мерцание полос на поверхности оборудования из-за наложения теней при движении робота в режиме высокого качества."
+                ]
+              },
+              {
                 "title": "Ver 26.12.27",
                 "items": [
                   "`[Добавлено]` В автоматическое создание траектории добавлены ориентация по грани и пути, точки подвода и отвода и проверка линейного движения.",
@@ -12695,6 +12789,14 @@
           {
             "title": "Software",
             "versions": [
+              {
+                "title": "Ver 26.12.27",
+                "items": [
+                  "`[Добавлено]` В установщик корейского языка V2.1.0 добавлено автоматическое обновление с проверкой новых стабильных версий при запуске и выбором между немедленной установкой с перезапуском и установкой при выходе.",
+                  "`[Исправлено]` Установщик корейского языка V2.0.3 – В InoRobotLab исправлено отображение на корейском языке ориентации камеры, оси её крепления и состояния захвата робота при просмотре данных об инструменте и заготовке.",
+                  "`[Исправлено]` Установщик корейского языка V2.0.3 – Исправлены корейские обозначения границ конвейера, точек обучения и расстояния игнорирования сигнала DI, подписи на пяти чертежах и перевод инструкций по прогреву и идентификации нагрузки инструмента."
+                ]
+              },
               {
                 "title": "Ver 26.12.25",
                 "items": [

@@ -78,6 +78,103 @@ window.__autoPathTest = { THREE, state, setJointAngle, captureRobotMotionStep, e
   });
 }
 
+test('R7H 긴 흡착 툴은 두 프레임에서 옆으로 빠져나와 자세를 유지하고 반대쪽 원통에 진입한다', async ({page}, info) => {
+  test.setTimeout(90000);
+  await page.setViewportSize({width:2050,height:1000});
+  await page.route('**/2_3DSimulation/main.js*', async route => {
+    const response = await route.fetch();
+    await route.fulfill({response,body:`${await response.text()}
+window.__framePath = {THREE,state,applyPlanningJointAngles,ensureMotionProgram,captureRobotMotionStep,
+    loadTestModelAssetFile,importTestModelFile,TEST_MODEL_ASSET_PATHS,applyTestTcpProfile,
+    openAutoPathPanel,applyAutoPath,getCurrentTcpPoseBase,showMotionProgramPanel,
+    runActiveRobotProgram,getMotionSession,updateMotionSessions,preflightRobotMotion,
+    fitCamera};`});
+  });
+  await page.goto('/2_3DSimulation/index.html');
+  await page.waitForFunction(()=>window.__framePath?.state.workspaceRecovery.ready);
+  await page.selectOption('#model-select','robot:IR-R7H-90');
+  await page.waitForFunction(()=>window.__framePath.state.models.some(m=>m.userData.tcpFrame));
+  const original = await page.evaluate(async () => {
+    const a=window.__framePath, robot=a.state.models.find(m=>m.userData.tcpFrame);
+    for(const placement of ['scene','tcp']){
+      const file=await a.loadTestModelAssetFile(a.TEST_MODEL_ASSET_PATHS[placement]);
+      await a.importTestModelFile(file,placement,{file,placement,attachmentRobot:robot,testModel:true,
+        transform:placement==='scene'?{position:[0,0,0],quaternion:[0,0,0,1],scale:[1,1,1]}:undefined,throwOnError:true});
+    }
+    a.applyTestTcpProfile(robot,[200,0,10]);
+    // P0 and P1 were taught independently, with opposite wrist configurations.
+    const program=a.ensureMotionProgram(robot);
+    program.steps=[
+      [-55.98063295643131,-39.25330881659833,-34.75123990885539,-0.00003487391492740244,-15.99544555513498,-55.98059700357004],
+      [55.9806270203492,-39.253296943424985,-34.751249089717945,180.00003283529765,15.995462626105097,-124.01940380630317]
+    ].map((angles,pointIndex)=>{
+      a.applyPlanningJointAngles(robot,angles);
+      return a.captureRobotMotionStep(robot,{motion:'MOVJ',pointIndex});
+    });
+    a.state.activeProgramRobot=robot;
+    a.applyPlanningJointAngles(robot,[0,0,0,0,0,0]);
+    a.showMotionProgramPanel();
+    a.fitCamera();
+    a.openAutoPathPanel();
+    document.querySelector('#auto-path-hold-orientation').checked=true;
+    document.querySelector('#auto-path-max-time').value='7';
+    document.querySelector('#auto-path-speed').value='20';
+    return JSON.stringify(program.steps);
+  });
+  await page.locator('#auto-path-generate').click();
+  const retry = page.locator('#auto-path-status button');
+  await expect(retry).toBeVisible();
+  await expect(page.locator('#auto-path-status')).toContainText('23 mm');
+  expect(await page.evaluate(()=>window.__framePath.state.activeProgramRobot.userData.tcpFrame.position.z)).toBe(10);
+  await page.screenshot({path: info.outputPath('tool-offset.png')});
+  const begin=Date.now();
+  await retry.click();
+  await page.waitForFunction(()=>!window.__framePath.state.autoPath.planning);
+  const elapsed=Date.now()-begin;
+  await page.screenshot({path: info.outputPath('frame-preview.png')});
+  const result = await page.evaluate(original => {
+    const a=window.__framePath, robot=a.state.activeProgramRobot;
+    const program=a.ensureMotionProgram(robot);
+    const [start,end]=program.steps;
+    const {path,motion,settings}=a.state.autoPath;
+    const report={settings,motion,status:document.querySelector('#auto-path-status').textContent,
+      tcp:robot.userData.tcpFrame.position.toArray(),unchanged:JSON.stringify(program.steps)===original, count:path?.length};
+    if(!path)return report;
+    report.points=path.map(q=>{
+      a.applyPlanningJointAngles(robot,q);
+      const pose=a.getCurrentTcpPoseBase(robot);
+      return [...pose.position.toArray(),pose.quaternion.angleTo(new a.THREE.Quaternion(1,0,0,0))];
+    });
+    a.applyAutoPath();
+    report.start=program.steps[0].tcp.position.map(Math.round);
+    a.applyPlanningJointAngles(robot,program.steps[0].joints);
+    report.ids=program.steps[0].id===start.id && program.steps.at(-1).id===end.id;
+    report.linear=program.steps.slice(1).every(s=>s.motion==='MOVL');
+    a.preflightRobotMotion(robot,program.steps);
+    a.runActiveRobotProgram();
+    const session=a.getMotionSession(robot);
+    if(!session)throw Error('Motion did not start');
+    for(let ms=0;ms<=180000&&a.getMotionSession(robot);ms+=40)a.updateMotionSessions(session.startAt+ms);
+    report.playback=program.status;
+    report.final=a.getCurrentTcpPoseBase(robot).position.toArray().map(Math.round);
+    return report;
+  },original);
+  result.elapsed=elapsed;
+  await info.attach('frame-route',{body:JSON.stringify(result,null,2),contentType:'application/json'});
+  expect(result.start, result.status).toEqual([470,-400,210]);
+  expect(result.points,result.status).toBeTruthy();
+  expect(result.unchanged && result.ids && result.linear).toBe(true);
+  expect(result.points[0].slice(0,3).map(Math.round)).toEqual([470,-400,210]);
+  expect(result.points.every(p=>p[3]<0.001)).toBe(true);
+  expect(result.tcp).toEqual([200,0,33]);
+  expect(result.count).toBe(8);
+  expect(result.points.slice(1,-1).map(p=>p.slice(0,3).map(Math.round))).toEqual([
+    [470,-400,240],[310,-400,270],[310,-400,440],[310,400,440],[310,400,270],[470,400,240]
+  ]);
+  expect(result.playback).toBe('completed');
+  expect(result.final).toEqual([470,400,210]);
+});
+
 test('SCARA Tool의 직선 이동이 넓은 장애물에 막히면 안전한 우회 궤적을 적용한다', async ({ page }) => {
   test.setTimeout(90000);
   await page.route('**/2_3DSimulation/main.js*', async route => {

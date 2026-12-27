@@ -1,5 +1,5 @@
 import { syncSettingsOptions } from './settings-controls.mjs';
-import { nextPositionPointMetadata, applyPositionPointCellEdit, pastePoints, navigatePositionTable, positionSelection } from './wasm/positions.mjs';
+import { nextPositionPointMetadata, applyPositionPointCellEdit, pastePoints, navigatePositionTable, positionSelection } from './wasm/positions.mjs?v=20261227b5';
 
 const STANDARDIZATION_STORAGE_KEY = 'inorobot-simulation-position-standardization';
 const POINT_COLUMNS = [{ field: 'index', label: 'ID' }, { field: 'label', label: 'Name' }];

@@ -1,4 +1,5 @@
 import { syncSetting } from './settings-controls.mjs';
+import { createTeachingUi } from './standard-teaching-ui.mjs?v=20261227b6';
 import * as THREE from 'three';
 import { Line2 } from 'three/addons/lines/Line2.js';
 import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
@@ -10,7 +11,9 @@ import { orderConnectedCurves } from './curve-trajectory-selection.mjs?v=2026122
 export function createCurveTrajectoryApp(api) {
     let panel, selected = [], hovered = [], group, preview, cursorCanvas, busy = false;
     const cache = new Map(), canvases = new WeakSet(), documents = new WeakSet();
-    const isPicking = () => Boolean(panel?.getClientRects().length && !busy && !api.isBusy());
+    let teaching;
+    const isPicking = () => Boolean(panel?.getClientRects().length && !busy && !api.isBusy()
+        && (!teaching?.active() || teaching.picking()));
     const sameCurve = (a, b) => a?.model === b?.model && a?.index === b?.index;
     const text = key => api.text(key);
     const field = id => panel.querySelector(`#trajectory-${id}`);
@@ -182,6 +185,46 @@ export function createCurveTrajectoryApp(api) {
             if (e.key === 'Escape' && panel?.getClientRects().length) { e.preventDefault(); close(); }
         });
     }
+    function workSnap(event, canvas, camera) {
+        const rect = canvas.getBoundingClientRect(), ray = new THREE.Raycaster();
+        const x = event.clientX - rect.left, y = event.clientY - rect.top;
+        const occluders = api.occluders();
+        const front = (u, v) => {
+            ray.setFromCamera(new THREE.Vector2(u,v), camera);
+            return ray.intersectObjects(occluders, true).find(({object}) => {
+                if (!object.isMesh) return false;
+                for (let parent = object; parent; parent = parent.parent) if (!parent.visible) return false;
+                return true;
+            });
+        };
+        const hit = front(x*2/rect.width-1, 1-y*2/rect.height);
+        if (!Number.isInteger(hit?.faceIndex)) return null;
+        const models = api.models();
+        let parent = hit.object;
+        while (parent && !models.includes(parent)) parent = parent.parent;
+        if (!parent) return null;
+        const localHit = hit.object.worldToLocal(hit.point.clone());
+        const nearby = [];
+        for (const {point, type, source} of api.workSnapCandidates(hit)) {
+            const localPoint = new THREE.Vector3().fromArray(point);
+            const worldPoint = localPoint.clone().applyMatrix4(hit.object.matrixWorld);
+            const projected = worldPoint.clone().project(camera);
+            if (projected.z < -1 || projected.z > 1) continue;
+            const screenX = (1+projected.x)*rect.width/2, screenY = (1-projected.y)*rect.height/2;
+            const pixelDistance = Math.hypot(screenX-x, screenY-y);
+            // A disk owns its interior even when zoomed in past the usual snap radius.
+            const disk = type === 'circle-center' && localHit.distanceTo(localPoint) <= source?.radiusMm
+                && Math.abs(localPoint.sub(localHit).dot(hit.face.normal)) < 0.001;
+            if (!disk && pixelDistance > api.snapRadius) continue;
+            nearby.push({worldPoint, type, projected, screenX, screenY, pixelDistance, disk,
+                cameraDistance:camera.position.distanceTo(worldPoint)});
+        }
+        nearby.sort((a,b) => Number(b.disk)-Number(a.disk) || api.compareSnaps(a,b));
+        return nearby.find(({worldPoint, projected}) => {
+            const obstruction = front(projected.x, projected.y);
+            return !obstruction || obstruction.distance + 0.001 >= ray.ray.origin.distanceTo(worldPoint);
+        }) ?? null;
+    }
     function bindCanvas(canvas, getCamera) {
         if (canvases.has(canvas)) return;
         canvases.add(canvas);
@@ -191,22 +234,36 @@ export function createCurveTrajectoryApp(api) {
             // A fixed view canvas can be moved into a separate window after binding.
             bindEscape(canvas.ownerDocument);
             if (e.button !== 0 || !isPicking()) return;
-            down = { x: e.clientX, y: e.clientY, moved: false, curves: pick(e, canvas, getCamera()) };
+            down = { x: e.clientX, y: e.clientY, moved: false, curves: teaching.active() ? null : pick(e, canvas, getCamera()) };
         }, true);
         canvas.addEventListener('pointermove', e => {
             if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 4) down.moved = true;
             if (!isPicking()) { canvas.style.cursor = ''; return; }
+            if (teaching.active()) {
+                const snap = e.buttons ? null : workSnap(e, canvas, getCamera());
+                cursorCanvas = canvas;
+                canvas.style.cursor = snap ? 'crosshair' : '';
+                api.showWorkSnap(snap, canvas);
+                return;
+            }
             if (e.buttons) return;
             setHover(pick(e, canvas, getCamera()), canvas);
         }, true);
-        canvas.addEventListener('pointerleave', () => { if (isPicking()) setHover([], canvas); });
-        canvas.addEventListener('pointercancel', () => { down = null; });
+        const clearWorkSnap = () => { if (teaching?.picking()) api.showWorkSnap(null); };
+        canvas.addEventListener('pointerleave', () => { clearWorkSnap(); if (isPicking()) setHover([], canvas); });
+        canvas.addEventListener('pointercancel', () => { down = null; clearWorkSnap(); });
+        canvas.addEventListener('wheel', clearWorkSnap, {passive:true});
         canvas.addEventListener('click', e => {
             const gesture = down; down = null;
             if (!isPicking() || e.button !== 0) return;
             // Capture before model/CAD/snap selection, but leave pointer drag and wheel events to OrbitControls.
             e.preventDefault(); e.stopImmediatePropagation();
             if (!gesture || gesture.moved) return;
+            if (teaching.active()) {
+                const snap = workSnap(e, canvas, getCamera());
+                return teaching.pick(snap && {point:snap.worldPoint});
+            }
+            if (!gesture.curves) return;
             const curves = gesture.curves;
             if (!curves.length) return;
             if (curves.every(curve => selected.some(entry => sameCurve(entry, curve)))) {
@@ -417,6 +474,8 @@ export function createCurveTrajectoryApp(api) {
         }
     }
     function close() {
+        teaching?.close();
+        panel?.classList.remove('teaching-mode');
         preview = null; hovered = []; clearVisual(); cache.clear(); panel?.classList.add('hidden');
         if (cursorCanvas) cursorCanvas.style.cursor = '';
         cursorCanvas = null;
@@ -460,7 +519,7 @@ export function createCurveTrajectoryApp(api) {
         field('status').textContent = statusText();
     }
     function refresh() {
-        if (!panel || panel.classList.contains('hidden') || busy) return;
+        if (!panel || panel.classList.contains('hidden') || busy || teaching?.active()) return;
         syncMoveControls();
         const context = api.context();
         const changed = field('context').textContent !== context;
@@ -483,6 +542,7 @@ export function createCurveTrajectoryApp(api) {
         if (busy || api.isBusy()) return;
         panel = api.panel();
         if (!panel.dataset.initialized) init();
+        if (teaching.active()) field('mode-curve').click();
         panel.classList.remove('hidden');
         bindEscape(panel.ownerDocument);
         syncSetting(field('first'), api.nextIndex(), true);
@@ -497,7 +557,13 @@ export function createCurveTrajectoryApp(api) {
         panel.dataset.initialized = 'true';
         const label = value => `<span data-trajectory-text="${value}">${text(value)}</span>`;
         const number = (id, name, value, min, max, step = 'any') => `<label>${label(name)}<input id="trajectory-${id}" type="number" value="${value}" min="${min}" max="${max}" step="${step}"></label>`;
-        panel.innerHTML = `<div class="auto-path-heading"><strong>${label('자동 궤적 생성')}</strong><button id="trajectory-close" type="button" aria-label="${text('닫기')}">×</button></div>
+        panel.innerHTML = `<div><div class="auto-path-heading"><strong>${label('자동 궤적 생성')}</strong><button id="trajectory-close" type="button" aria-label="${text('닫기')}">×</button></div>
+            <div class="teach-controls teach-modes"><button type="button" id="trajectory-mode-curve">${label('곡선 궤적')}</button>
+            <button type="button" id="trajectory-mode-standard">${label('표준화 티칭')}</button>
+            <button type="button" id="trajectory-mode-path">${label('자동 경로')}</button></div></div>
+            <section id="standard-teaching"></section>
+            <div class="auto-path-actions teach-actions"><button type="button" id="teach-generate" class="primary">${label('생성 및 검사')}</button>
+            <button type="button" id="teach-apply" disabled>${label('적용')}</button></div>
             <div id="trajectory-body">
             <p>${label('곡선을 따라 X/Y/Z/A/B/C 위치값을 만듭니다. 생성한 위치는 P.pts에서 확인하고 내보낼 수 있습니다.')}</p>
             <p id="trajectory-context"></p>
@@ -574,12 +640,24 @@ export function createCurveTrajectoryApp(api) {
             <p id="trajectory-status" class="auto-path-status" role="status" aria-live="polite"></p>
             </div>
             <div class="auto-path-actions"><button id="trajectory-generate" type="button" class="primary">${label('위치 미리보기')}</button><button id="trajectory-apply" type="button" disabled>${label('P.pts에 추가')}</button></div>`;
+        teaching = createTeachingUi(panel, api, points => points.length ? draw(points) : clearVisual(), close);
+        field('mode-standard').onclick = () => {
+            if (busy || api.isBusy() || teaching.active()) return;
+            selected = []; hovered = []; renderSelection(); invalidate();
+            panel.classList.add('teaching-mode');
+            teaching.open();
+        };
+        field('mode-curve').onclick = () => {
+            if (!teaching.active()) return;
+            teaching.close(); panel.classList.remove('teaching-mode'); invalidate(); refresh();
+        };
+        field('mode-path').onclick = () => { if (!busy) api.openAutoPathPanel(); };
         field('close').addEventListener('click', close);
         field('clear').addEventListener('click', () => { selected = []; renderSelection(); invalidate(); });
         field('reset').addEventListener('click', resetAdvanced);
         field('mode').addEventListener('change', refreshGuide);
         field('orientation').addEventListener('change', refreshGuide);
-        panel.addEventListener('input', invalidate);
+        field('body').addEventListener('input', invalidate);
         bindPreviewMoves();
         field('generate').addEventListener('click', generate);
         field('check').addEventListener('click', () => void check());

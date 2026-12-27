@@ -2,17 +2,20 @@
 const crypto = require('node:crypto');
 const path = require('node:path');
 const vm = require('node:vm');
-const read = file => fs.readFileSync('../' + file, 'utf8');
+const {readSite,assertLocalBinary}=require('./site-source.cjs');
+const read = file => readSite(file).toString('utf8');
 const site = 'https://inovancerobot.com/';
 const encode = name => name.split('/').map(encodeURIComponent).join('/');
-const downloads = JSON.parse(read('downloads/release-assets.json')).assets;
+const downloads = JSON.parse(read('downloads/release-assets.json')).assets.concat(require('./extra-releases.json'));
 
 function catalog() {
   const data = new Map();
   const add = (group, file, url = site + encode(file)) => {
     if (file.includes('..') || /[:\\\t\r\n]/.test(file) || !/^https:\/\/(github\.com\/hois56\/InoRobotAssistant\/releases\/download\/|inovancerobot\.com\/)/.test(url)) throw Error(file);
-    const size = fs.statSync('../' + file).size;
+    assertLocalBinary(file);
     const asset = downloads.find(a => a.url === url);
+    const size = fs.statSync('../' + file,{throwIfNoEntry:false})?.size ?? asset?.size;
+    if (!size || (asset && !/^[a-f0-9]{64}$/.test(asset.sha256))) throw Error('Missing catalog source '+file);
     if (asset && asset.size !== size) throw Error('Size mismatch ' + file);
     data.set(file, {group,file,url,size,hash:asset?.sha256});
   };

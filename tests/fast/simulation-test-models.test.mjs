@@ -80,7 +80,7 @@ test('교육용 TCP는 Tool 1의 Z ±100을 적용하고 기존 안내용 TCP와
             renderJogControls() {}, commitAllPendingHistories() {}, clearTcpProfileLive() {},
             captureCurrentTcpTarget() {}, refreshTcpProfileUi() {}, setTcpProfileStatus() {}, recordHistory() {}
         });
-        vm.runInContext(source.match(/function applyTestTcpProfile\([^]*?\n\}/)[0], context);
+        vm.runInContext(source.match(/const TEST_VACUUM_TIP = [^]*?function applyTestTcpProfile\([^]*?\n\}/)[0], context);
         context.applyTestTcpProfile(robot);
         assert.deepEqual(robot.userData.tcpFrame.position.toArray(), [200, 0, robotType === 'scara' ? -33 : 33]);
         context.applyTestTcpProfile(robot, [0, 0, robotType === 'scara' ? -100 : 100]);

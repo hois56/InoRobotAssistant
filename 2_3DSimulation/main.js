@@ -17,7 +17,8 @@ import {
 
 import * as THREE from 'three';
 import { configureJogHandles } from './jog-handles.mjs?v=20261213-axis-focus-1';
-import { createCurveTrajectoryApp } from './curve-trajectory-app.mjs?v=20261227';
+import { createCurveTrajectoryApp } from './curve-trajectory-app.mjs?v=20261227b6';
+import { planTeaching, teachingSequence, renumberPointLabel, lateralToolOffsets } from './standard-teaching.mjs?v=20261227b8';
 import { curveSegmentKeys, orderConnectedCurves, planarFaceTriangleRanges } from './curve-trajectory-selection.mjs?v=20261227';
 import {OlpSocketService} from './olp-socket-service.mjs?v=20261107-vision-1';
 import {evaluateOlpHomeStatus} from './olp-home-status.mjs?v=20261102-generator-2';
@@ -26,13 +27,13 @@ import {RAPID_MODEL_DATA} from './rapid-model-data.mjs?v=20261226-s7-b10';
 import { resolveRapidDynamicsModel } from './robot-rapid-dynamics.mjs?v=20261226-s7-b10';
 import { motionPolicy, projectMotionSource, planAdaptiveJoint, planPlaybackJoint, planPlaybackLinear,
     planSpc25Transition, withJointDirection, spc25StrokeTiming } from './spc25-motion.mjs?v=20261226-s7-b10';
-import { createPositionPointsUi, nextPositionPointMetadata } from './position-points-ui.mjs?v=20261227';
+import { createPositionPointsUi, nextPositionPointMetadata } from './position-points-ui.mjs?v=20261227b5';
 import { normalizeToolLoad, buildToolParamFile, buildWobjParamFile, combineToolLoads } from './tool-data-core.mjs?v=20261102-dat-export-1';
 import { setupToolSelection } from './tool-selection.mjs?v=20261227';
 import { VIEW_PRESET_COUNT } from './view-preset-core.mjs';
-import { createViewRecording } from './view-recording.mjs?v=20261226-shadow-b5';
+import { createViewRecording } from './view-recording.mjs?v=20261227-shadow-b6';
 import { disposeContactAO, holdStandardBatches } from './contact-ambient-occlusion.mjs?v=20261226-shadow-b5';
-import { createBackdrop, renderStandard, renderStudio, suspendStudio, disposeStudio, prepareStepSurfaces } from './studio-rendering.mjs?v=20261227-r300&shadow=20261226-b5&navigation=20261226-b1';
+import { createBackdrop, renderStandard, renderStudio, suspendStudio, disposeStudio, prepareStepSurfaces } from './studio-rendering.mjs?v=20261227-r300&shadow=20261227-b6&navigation=20261226-b1';
 import { shareStepGeometry, stepOutlinePositions } from './step-geometry.mjs?v=20261216-large-2';
 import { findOpenStep, openStepKey, rememberOpenStep } from './step-live-import.mjs?v=20261216-step-fast-1';
 import { nearestSurfaceDistance, raycastStepMesh } from './step-picking.mjs?v=20261226-b1';
@@ -14549,6 +14550,12 @@ const mainOrbitFocus = new WeakMap();
 const mainOrbitTargetOffsets = new WeakMap();
 
 function trackMainOrbitControlPointer(event) {
+    // A selection spanning both bars makes the browser drag the selection
+    // and cancel the canvas pointer before the camera gesture finishes.
+    const selection = window.getSelection();
+    if (selection && !selection.isCollapsed && selection.containsNode(event.currentTarget, true)) {
+        selection.removeAllRanges();
+    }
     if (event?.pointerId !== undefined) state.orbitControlPointerIds.add(event.pointerId);
     const controls = state.controls;
     if (controls) {
@@ -19197,7 +19204,10 @@ function showSimulationSnapMarker(snap) {
         state.measurement.hover = snap;
         updateMeasurementUi();
     }
-    const { container } = getSimulationSnapViewport();
+    renderSimulationSnapMarker(snap, getSimulationSnapViewport().container);
+}
+
+function renderSimulationSnapMarker(snap, container) {
     if (container && el.snapMarker.parentElement !== container) container.appendChild(el.snapMarker);
     const info = snapTypeInfo(snap.type);
     el.snapMarker.style.left = `${snap.screenX}px`;
@@ -31391,6 +31401,8 @@ function removeExistingTestModels() {
     return true;
 }
 
+const TEST_VACUUM_TIP = [200, 0, 33];
+
 function applyTestTcpProfile(robot, position = null) {
     if (!robot?.userData?.tcpFrame) return false;
     if (state.activeArticulatedModel !== robot) {
@@ -31404,7 +31416,7 @@ function applyTestTcpProfile(robot, position = null) {
     const profile = profiles[1];
     robot.userData.activeTcpProfileIndex = 1;
     const isScara = robot.userData.manifest?.robotType === 'scara';
-    profile.position.fromArray(position || [200, 0, isScara ? -33 : 33]);
+    profile.position.fromArray(position || (isScara ? [200, 0, -33] : TEST_VACUUM_TIP));
     profile.quaternion.identity();
     syncActiveTcpFrame(robot);
     captureCurrentTcpTarget(robot);
@@ -42106,7 +42118,286 @@ function openCurveTrajectoryPanel() {
     curveTrajectoryApp.open();
 }
 
+function standardTeachingContext() {
+    const robot = getOlpRobot();
+    if (!robot || !state.models.includes(robot)) throw Error(uiText('활성 로봇을 선택하세요.'));
+    const project = state.olp.enabled ? getOlpProject(robot) : null;
+    const records = getPositionPointRecords().filter(record => record.symbol === 'P');
+    const home = project ? getOlpHomeTargetAngles(robot, 0) : getRobotWorkOrigin(robot)?.joints;
+    return { robot, project, home, records, paths: project ? [...project.files.keys()] : [] };
+}
+
+// Keep only the hovered face. STL triangles need the connected planar patch,
+// while STEP and primitive faces already carry their triangle ranges.
+let workSnapFace;
+function workSnapCandidates({object: mesh, faceIndex}) {
+    const geometry = mesh.geometry;
+    if (workSnapFace?.mesh === mesh && workSnapFace.geometry === geometry &&
+        workSnapFace.ranges.some(({first,last}) => faceIndex >= first && faceIndex <= last)) {
+        return workSnapFace.candidates;
+    }
+    const face = getSimulationSnapFaceTriangleRanges(mesh, faceIndex);
+    const ranges = face.key.includes(':triangle:')
+        ? planarFaceTriangleRanges(geometry, faceIndex) : face.triangleRanges;
+    const candidates = ranges.length
+        ? buildSimulationSnapResultForMesh(mesh, false, {triangleRanges:ranges})?.candidates ?? [] : [];
+    workSnapFace = {mesh, geometry, ranges, candidates};
+    return candidates;
+}
+
+function standardWorkPose(robot, record, hit) {
+    const pose = getCurrentTcpPoseBase(robot);
+    let seed = robot.userData.joints.map(joint => joint.angle);
+    if (record) {
+        const saved = !state.olp.enabled && getSimulationPositionPoints(ensureMotionProgram(robot)).find(p => p.id === record.key);
+        seed = saved?.joints?.slice() ?? seed;
+        const [x,y,z,a,b,c] = record.values;
+        Object.assign(pose, motionStepTargetPose({ tcp: { position: [x,y,z],
+            quaternion: quaternionFromPointRotation(robot, c,b,a).toArray() } }, robot));
+    }
+    if (hit) pose.position = getRobotControllerBaseFrame(robot).worldToLocal(hit.point.clone());
+    return { ...pose, seed, allowToolSpin: Boolean(hit) };
+}
+
+function teachingSceneKey(robot) {
+    return JSON.stringify([state.collision.mode, getRobotExternalAxes(robot), getCollisionModels().map(model => {
+        model.updateWorldMatrix(true, false);
+        const parts = state.collision.system.collectMeshes(model).map(({mesh, geometry}) =>
+            [mesh.uuid, geometry.uuid, mesh.matrixWorld.elements]);
+        return [model.uuid, model.matrixWorld.elements, model.userData.joints?.map(j => j.angle), parts];
+    })]);
+}
+
+// Check the chords between successive FK samples too, including thin or
+// open CAD surfaces. A Work on the face itself is an intended endpoint.
+function createTeachingSegmentCheck(system, obstacles) {
+    const ray = new THREE.Raycaster();
+    const surface = new THREE.MeshBasicMaterial({side: THREE.DoubleSide});
+    const segments = obstacles.flatMap(root => system.collectMeshes(root)).map(collider => {
+        const mesh = new THREE.Mesh(collider.geometry, surface);
+        mesh.matrixWorld.copy(collider.mesh.matrixWorld);
+        return { mesh, bounds: collider.worldBounds.clone() };
+    });
+    const box = new THREE.Box3(), hits = [];
+    return (start, end) => {
+        const length = start.distanceTo(end);
+        if (length < 1e-6) return true;
+        box.setFromPoints([start, end]);
+        ray.set(start, end.clone().sub(start).normalize());
+        ray.near = 1e-6;
+        ray.far = length;
+        for (const {mesh, bounds} of segments) {
+            if (!box.intersectsBox(bounds)) continue;
+            hits.length = 0;
+            mesh.raycast(ray, hits);
+            if (hits.some(hit => hit.distance > 0.01 && hit.distance < length - 0.01)) return false;
+        }
+        return !system.isPointInside(obstacles, end);
+    };
+}
+
+async function previewStandardTeaching(rows, settings, check) {
+    const { robot, home: registered, project, records } = standardTeachingContext();
+    const angles = () => robot.userData.joints.map(j => j.angle);
+    const original = angles(), start = registered ?? original;
+    // A fixed mounting overlap must not mask a moving link hitting the fixture.
+    const fullCheck = collisionStopsMotion();
+    const evaluator = createAutoPathCollisionEvaluator(robot, original, { ignoreMountedBase: !fullCheck });
+    const obstacles = evaluator.collisionModels.filter(m => m !== robot && m.userData.attachmentHost !== robot);
+    const system = state.collision.system;
+    const tcp = robot.userData.tcpFrame;
+    const flangeOffset = tcp.worldToLocal(getRobotToolMountFrame(robot).getWorldPosition(new THREE.Vector3()));
+    const point = () => tcp.getWorldPosition(new THREE.Vector3());
+    const clear = createTeachingSegmentCheck(system, obstacles);
+    const bounds = autoPathJointBounds(robot);
+    if (obstacles.length) bounds.forEach((bound, i) => {
+        bound.sampleStep = robot.userData.joints[i].definition.type === 'prismatic' ? 3 : 1;
+    });
+    const valid = joints => joints.every((v,i) => Number.isFinite(v) && v >= bounds[i].min && v <= bounds[i].max)
+        && evaluator.isSafe(joints);
+    if (!evaluator.collisionModels.includes(robot)) throw Error(uiText('활성 로봇을 충돌 검사 대상으로 준비할 수 없습니다.'));
+    if (!valid(start)) {
+        const hits = evaluator.getHits(start);
+        if (hits.length) throw Error('Home · ' + uiText('충돌') + ' · ' + formatAutoPathCollisionPairs(hits));
+        throw Error('Home · ' + uiText('Target is outside the reachable range or joint limits.'));
+    }
+    const home = { ...getAutoPathPointPoseAtJoints(robot, start), joints: start };
+    const world = pose => getRobotControllerBaseFrame(robot).localToWorld(pose.position.clone()).toArray();
+    if (system.isPointInside(obstacles, new THREE.Vector3(...world(home)))) throw Error('Home · TCP · ' + uiText('충돌'));
+    const sceneKey = teachingSceneKey(robot);
+    function probe(callback) {
+        return withCollisionPoseProbe(() => {
+            try { return callback(); }
+            finally { applyPlanningJointAngles(robot, original); }
+        });
+    }
+    const traces = new Map();
+    const key = (from, to) => from.join(',') + '|' + to.join(',');
+    const edge = (from, to) => probe(() => {
+        const id = key(from, to);
+        if (traces.has(id)) return Boolean(traces.get(id));
+        applyPlanningJointAngles(robot, from);
+        let previous = point();
+        const first = previous.toArray();
+        const path = [];
+        const checkEdge = autoPathJointEdgeChecker(evaluator, bounds, joints => {
+            if (!valid(joints)) return false;
+            applyPlanningJointAngles(robot, joints);
+            const next = point();
+            if (!clear(previous, next)) return false;
+            previous = next;
+            path.push(next.toArray());
+            return true;
+        });
+        const ok = checkEdge(from, to);
+        traces.set(id, ok ? path : null);
+        // The reverse MOVJ visits exactly the same interpolated joint poses.
+        traces.set(key(to, from), ok ? [first, ...path.slice(0,-1)].reverse() : null);
+        return ok;
+    });
+    let last = 0;
+    const result = await planTeaching(rows, settings, {
+        home, edge, top: getAutoPathObstacleTopInBase(robot, obstacles),
+        toolOffset: pose => flangeOffset.clone().applyQuaternion(pose.quaternion),
+        async pause(no) {
+            if (performance.now() - last > 35) {
+                await new Promise(resolve => requestAnimationFrame(resolve));
+                last = performance.now();
+                check(no);
+                if (teachingSceneKey(robot) !== sceneKey) throw Error('장면이 변경되었습니다. 다시 검사하세요.');
+            }
+        },
+        solve(pose, seed) {
+            return probe(() => {
+                applyPlanningJointAngles(robot, seed);
+                if (!solveRobotIK(robot, pose, { positionTolerance: 0.001, rotationTolerance: THREE.MathUtils.degToRad(0.001) }).success) return null;
+                const target = angles();
+                return !system.isPointInside(obstacles, point()) && valid(target) ? target : null;
+            });
+        },
+        linear(seed, pose, settledJoints) {
+            return probe(() => {
+                applyPlanningJointAngles(robot, seed);
+                try {
+                    let previous = point();
+                    solveMovlSamples(robot, pose, 'Work', {
+                        settledJoints,
+                        minSamples: Math.max(2, Math.ceil(settings.distance / 3)),
+                        precision: {positionTolerance: 0.001, rotationTolerance: 0.00001},
+                        isStateSafe(joints) {
+                            const next = point();
+                            if (!clear(previous, next)) return false;
+                            previous = next;
+                            const safe = valid(joints);
+                            applyPlanningJointAngles(robot, joints);
+                            return safe;
+                        }
+                    });
+                    return angles();
+                } catch (error) {
+                    if (/collision detected|unreachable or outside joint limits/.test(error.message)) return null;
+                    throw error;
+                }
+            });
+        }
+    });
+    check();
+    const makePoint = pose => {
+        const step = captureRobotMotionStep(robot, { motion: 'MOVJ', pointIndex: pose.pointIndex, label: pose.label });
+        step.tcp = captureMotionPointCoordinates(robot, pose);
+        step.joints = pose.joints.slice();
+        step.armParameters = calculatePointArmParameters(robot, step.joints);
+        return step;
+    };
+    const groups = result.map(group => group.map(makePoint));
+    const positions = groups.flat();
+    // Without a registered origin use a separate return point. Do not change
+    // Work Origin, its output bit, or any existing point.
+    let returnPoint;
+    if (!registered) {
+        const used = new Set([...records.map(r => r.index), ...positions.map(p => p.pointIndex)]);
+        let pointIndex = 0;
+        while (used.has(pointIndex)) pointIndex++;
+        if (pointIndex > MAX_POINT_INDEX) throw Error('사용 가능한 포인트 번호가 없습니다.');
+        returnPoint = makePoint({ ...home, pointIndex, label: 'TeachHome' + pointIndex });
+        positions.push(returnPoint);
+    }
+    const replacements = positions.filter(point => {
+        const found = records.find(record => record.index === point.pointIndex);
+        if (found && found.label?.toLowerCase() !== point.label.toLowerCase()) {
+            throw Error(`P[${point.pointIndex}] 번호가 다른 위치에 사용 중입니다.`);
+        }
+        return found;
+    });
+    const path = [world(home)];
+    let previous = home;
+    for (const {point: target} of [...teachingSequence(result), {point: home}]) {
+        path.push(...(traces.get(key(previous.joints, target.joints)) || [world(target)]));
+        previous = target;
+    }
+    const toolTurns = result.flatMap((group, i) => group[3].toolTurn ? [{no: rows[i].no, degrees: group[3].toolTurn}] : []);
+    return { robot, project, sceneKey, groups, positions, returnPoint, replacements, toolTurns,
+        originalRecords: JSON.stringify(records), homeKey: JSON.stringify(registered),
+        records: positions.map(point => positionPointToRecord(robot, point)),
+        path };
+}
+
+function applyStandardTeaching(plan) {
+    const { robot, project, records, home } = standardTeachingContext();
+    if (robot !== plan.robot || project !== plan.project || JSON.stringify(records) !== plan.originalRecords
+        || JSON.stringify(home) !== plan.homeKey || teachingSceneKey(robot) !== plan.sceneKey) {
+        throw Error('장면 또는 위치가 변경되었습니다. 다시 검사하세요.');
+    }
+    if (project) {
+        const file = getPositionPointsFile(robot);
+        const path = file?.path ?? ((project.pointFiles[0]?.path.replace(/[^/]+$/, '') || '') + 'P.pts');
+        const before = file && { ...project.files.get(path) };
+        const lines = (before?.text || '').split(/\r?\n/);
+        for (const [i, point] of plan.positions.entries()) {
+            const source = file?.records.find(r => (r.sourceSymbol || 'P') === 'P' && r.index === point.pointIndex);
+            if (!source) { lines.push(formatPositionPointRecord(robot, point)); continue; }
+            const index = lines.indexOf(source.sourceLine);
+            if (index < 0) throw Error('원본 포인트 행을 찾을 수 없습니다.');
+            const record = plan.records[i];
+            lines[index] = formatOlpPointSourceLine(source, record.values, record.armParameters);
+        }
+        const after = { ...before, path, text: lines.join('\n'), binary: false };
+        try { restorePositionPointFile(project, path, after); }
+        catch (error) { restorePositionPointFile(project, path, before); throw error; }
+        recordPositionPointFileHistory(project, path, before, after);
+    } else {
+        const program = ensureMotionProgram(robot);
+        const move = (point, motion) => {
+            const step = captureRobotMotionStep(robot, { motion, pointIndex: point.pointIndex });
+            copyMotionPointTarget(step, point);
+            return step;
+        };
+        const origin = () => plan.returnPoint ? move(plan.returnPoint, 'MOVJ') : createWorkOriginMotionStep(robot);
+        const steps = [origin(), ...teachingSequence(plan.groups).map(({ point, motion }) => move(point, motion)), origin()];
+        const before = captureSceneSnapshot();
+        for (const point of plan.positions) {
+            if (!findRegisteredProgramPoint(program, point.pointIndex)) (program.positions ||= []).push(point);
+            updateSharedProgramPoint(program, point);
+        }
+        program.steps.push(...steps);
+        recordHistory('표준화 티칭', before, captureSceneSnapshot());
+        renderMotionProgramPanel(); scheduleMotionProjectSave(); requestRender();
+    }
+    showCurvePositionsPanel();
+}
+
 const curveTrajectoryApp = createCurveTrajectoryApp({
+    workSnapCandidates, snapRadius: SNAP_RADIUS_PX, compareSnaps: compareSimulationSnapCandidates,
+    showWorkSnap(snap, canvas) {
+        if (!snap) {
+            if (workSnapFace) el.snapMarker?.classList.add('hidden');
+            if (!canvas) workSnapFace = null;
+        } else if (el.snapMarker) {
+            renderSimulationSnapMarker(snap, getSimulationSnapViewport({target:canvas}).container);
+        }
+    },
+    standardTeachingContext, standardWorkPose, previewStandardTeaching, applyStandardTeaching, openAutoPathPanel,
+    teachingBusy: () => isMotionActive() || state.autoPath.planning || isOlpRunning() || state.olp.manualMoveBusy || state.olp.workOriginBusy,
     text: uiText, scene: () => state.scene, canvas: () => state.renderer.domElement, camera: () => state.camera,
     panel: () => el.programPanel.querySelector('#curve-trajectory-panel'),
     onClose: () => {
@@ -42362,7 +42653,7 @@ function isAutoPathTargetInsideModel(robot, targetPose, collisionModels) {
     return Boolean(state.collision.system?.isPointInside(obstacleModels, worldPoint));
 }
 
-function createAutoPathCollisionEvaluator(robot, originalAngles) {
+function createAutoPathCollisionEvaluator(robot, originalAngles, { ignoreMountedBase = false } = {}) {
     const collisionModels = getCollisionModels();
     const system = state.collision.system;
     if (!system) throw new Error('충돌 검사 시스템이 준비되지 않았습니다.');
@@ -42374,21 +42665,49 @@ function createAutoPathCollisionEvaluator(robot, originalAngles) {
     const changedRoots = new Set(collisionModels.filter((model) => (
         model === robot || model.userData?.attachmentHost === robot
     )));
+    const skipMount = (root, mesh, other) => ignoreMountedBase && root === robot
+        && mesh.userData.collisionRole === 'robot-mounted-base' && other.userData.placement === 'scene';
+    // The flange and bolted tool can have thousands of coplanar triangles.
+    // Reuse only a confirmed clear fit, and only while both transforms in
+    // flange space and the two collision geometries remain identical.
+    const clearFits = new Map(), pendingFits = new Map();
+    const meshPairFilter = (a, left, b, right) => {
+        if (skipMount(a, left, b) || skipMount(b, right, a)
+            || !shouldCheckSceneCollisionMeshes(a, left, b, right)) return false;
+        const flange = robot.userData.flangeFrame;
+        if (!flange || (a !== robot && b !== robot)) return true;
+        const tool = a === robot ? b : a;
+        const wrist = a === robot ? left : right;
+        if (tool.userData.attachmentHost !== robot || tool.userData.placement !== 'tcp'
+            || wrist.userData.robotJointIndex !== robot.userData.joints.length - 1) return true;
+        const inverse = flange.matrixWorld.clone().invert();
+        const key = [left, right].map(mesh => mesh.uuid + '/' + (mesh.userData.collisionGeometry || mesh.geometry).uuid).join('|');
+        const fit = [left, right].flatMap(mesh => inverse.clone().multiply(mesh.matrixWorld).elements);
+        const previous = clearFits.get(key);
+        if (previous && fit.every((v,i) => Math.abs(v - previous[i]) < 1e-10)) return false;
+        pendingFits.set(key, fit);
+        return true;
+    };
     const getHits = (angles) => {
         applyPlanningJointAngles(robot, angles);
         try {
-            return asCollisionResults(system.checkAll(collisionModels, {
+            pendingFits.clear();
+            const hits = asCollisionResults(system.checkAll(collisionModels, {
                 changedRoots,
                 pairFilter: isSimulationCollisionPair,
-                meshPairFilter: shouldCheckSceneCollisionMeshes,
+                meshPairFilter,
                 allowWarmHitReuse: false
             })).filter(hit => changedRoots.has(hit.objectA) || changedRoots.has(hit.objectB));
+            if (!hits.length) pendingFits.forEach((fit, key) => clearFits.set(key, fit));
+            return hits;
         } finally {
             applyPlanningJointAngles(robot, originalAngles);
         }
     };
     return {
         collisionModels,
+        solveIK: (model, pose, precision) => withCollisionPoseProbe(() =>
+            solveRobotIK(model, pose, { ...precision, chainOnly: true })),
         getHits,
         isSafe: (angles) => (!robot.userData.updatePalletizer || palletizerPoseAllowed(angles))
             && getHits(angles).length === 0
@@ -42784,6 +43103,8 @@ async function solveAutoPathLinear(
         deadline = Infinity,
         isStateSafe = evaluator.isSafe,
         allowUnsafeTarget = false,
+        continuous = false,
+        clearSegment = null,
         finalAngles = null,
         onBlocked = null
     } = {}
@@ -42802,6 +43123,7 @@ async function solveAutoPathLinear(
     };
     const path = [startAngles.slice()];
     let seed = startAngles.slice();
+    let previous = startPose.position;
     try {
         for (let sampleIndex = 1; sampleIndex <= samples; sampleIndex += 1) {
             if (shouldCancel()) throw new Error('경로 계산을 취소했습니다.');
@@ -42818,11 +43140,14 @@ async function solveAutoPathLinear(
                 )).normalize()
             };
             applyPlanningJointAngles(robot, seed);
-            const ik = solveRobotIK(robot, pose, {
+            const ik = (evaluator.solveIK || solveRobotIK)(robot, pose, continuous && sampleIndex === samples
+                ? { positionTolerance: 0.00001, rotationTolerance: 1e-7 } : {
                 positionTolerance: 0.8,
                 rotationTolerance: THREE.MathUtils.degToRad(0.5)
             });
             if (!ik.success) return fail();
+            if (continuous && robot.userData.joints.some((joint, i) =>
+                joint.definition.type !== 'prismatic' && Math.abs(joint.angle - seed[i]) > 60)) return fail();
             seed = robot.userData.joints.map((joint) => joint.angle);
             if (sampleIndex === samples && Array.isArray(finalAngles)) {
                 // A taught endpoint must be on the continuously solved IK branch.
@@ -42830,6 +43155,11 @@ async function solveAutoPathLinear(
                     > (robot.userData.joints[index].definition.type === 'prismatic' ? 0.8 : 1))) return fail();
                 applyPlanningJointAngles(robot, finalAngles);
                 seed = finalAngles.slice();
+            }
+            if (clearSegment) {
+                const current = getCurrentTcpPoseBase(robot).position;
+                if (!clearSegment(previous, current)) return fail();
+                previous = current;
             }
             if (!(allowUnsafeTarget && sampleIndex === samples) && !isStateSafe(seed)) {
                 return fail({
@@ -43374,6 +43704,58 @@ async function verifyAutoPathTargetApproach(
     return true;
 }
 
+// Solve out of one fixture and into the other on a single continuous wrist
+// branch. Independently taught joint states may differ by half a wrist turn.
+async function solveAutoPathFrameRoute(robot, startAngles, start, target, evaluator, deadline) {
+    const obstacles = evaluator.collisionModels.filter(m => m !== robot && m.userData.attachmentHost !== robot);
+    if (!obstacles.length) return null;
+    const tcp = robot.userData.tcpFrame;
+    const back = tcp.worldToLocal(getRobotToolMountFrame(robot).getWorldPosition(new THREE.Vector3()))
+        .applyQuaternion(start.quaternion);
+    const top = getAutoPathObstacleTopInBase(robot, obstacles);
+    const lift = new THREE.Vector3(0, 0, -30).applyQuaternion(start.quaternion);
+    if (lift.z < 1 || Math.hypot(back.x, back.y) < 1) return null;
+    const a = start.position.clone().add(lift), b = target.position.clone().add(lift);
+    const base = getRobotControllerBaseFrame(robot);
+    const clear = createTeachingSegmentCheck(state.collision.system, obstacles);
+    const clearSegment = (from, to) => clear(base.localToWorld(from.clone()), base.localToWorld(to.clone()));
+    const cancelled = () => state.autoPath.cancelRequested;
+    for (const [wait, safe] of lateralToolOffsets(a.z < b.z ? a : b, top, back)) {
+        const height = Math.max(a.z, b.z) + safe.z;
+        const positions = [a, a.clone().add(wait), a.clone().add(safe).setZ(height),
+            b.clone().add(safe).setZ(height), b.clone().add(wait), b, target.position];
+        const path = [startAngles];
+        let pose = start;
+        for (const position of positions) {
+            if (performance.now() >= deadline) return null;
+            const next = { position, quaternion: start.quaternion };
+            const leg = await solveAutoPathLinear(robot, path.at(-1), pose, next, evaluator, cancelled, null,
+                { deadline, continuous: true, clearSegment });
+            if (!leg) break;
+            path.push(leg.at(-1));
+            pose = getAutoPathPointPoseAtJoints(robot, path.at(-1));
+        }
+        if (path.length === positions.length + 1) return path;
+    }
+    return null;
+}
+
+// Only the bundled, untransformed suction tool has a known pad position.
+// A profile edit affects the whole robot, so require a separate user action.
+function autoPathVacuumMismatch(robot, models) {
+    const tcp = robot.userData.tcpFrame;
+    const [x, y, z] = TEST_VACUUM_TIP;
+    if (robot.userData.activeTcpProfileIndex !== 1 || robot.userData.tcpLiveProfile
+        || robot.userData.manifest?.robotType === 'scara'
+        || tcp.position.x !== x || tcp.position.y !== y || tcp.position.z >= z - 0.01
+        || tcp.quaternion.angleTo(new THREE.Quaternion()) > 1e-6) return null;
+    return models.find(model => model.userData.attachmentHost === robot
+        && model.userData.placement === 'tcp' && model.parent === robot.userData.flangeFrame
+        && model.userData.modelName === TEST_MODEL_ASSET_PATHS.tcp.split('/').at(-1)
+        && model.position.lengthSq() < 1e-10 && model.quaternion.angleTo(new THREE.Quaternion()) < 1e-6
+        && model.scale.equals(new THREE.Vector3(1,1,1)));
+}
+
 async function generateAutoPath() {
     if (!state.autoPath.active || state.autoPath.planning || isMotionActive()) return;
     const robot = state.autoPath.robot || getAutoPathRobot();
@@ -43415,16 +43797,20 @@ async function generateAutoPath() {
         if (!Array.isArray(startStep.joints) || startStep.joints.length !== robot.userData.joints.length) {
             throw new Error('선택한 시작 포인트의 관절 데이터를 읽을 수 없습니다.');
         }
-        validateMovjTarget(robot, startStep);
-        validateMovjTarget(robot, targetStep);
-        const startAngles = startStep.joints.map((angle) => Number(angle));
+        // TCP changes can require fresh IK. Never write it into the program during preview.
+        const from = { ...startStep }, to = { ...targetStep };
+        const precision = robot.userData.joints.length === 6
+            ? { positionTolerance: 0.00001, rotationTolerance: 1e-7 } : {};
+        validateMovjTarget(robot, from, precision);
+        validateMovjTarget(robot, to, precision);
+        const startAngles = from.joints.map((angle) => Number(angle));
         if (startAngles.some((angle) => !Number.isFinite(angle))) {
             throw new Error('선택한 시작 포인트의 관절 데이터를 읽을 수 없습니다.');
         }
         if (!Array.isArray(targetStep.joints) || targetStep.joints.length !== robot.userData.joints.length) {
             throw new Error('선택한 목표 포인트의 관절 데이터를 읽을 수 없습니다.');
         }
-        const targetAngles = targetStep.joints.map((angle) => Number(angle));
+        const targetAngles = to.joints.map((angle) => Number(angle));
         if (targetAngles.some((angle) => !Number.isFinite(angle))) {
             throw new Error('선택한 목표 포인트의 관절 데이터를 읽을 수 없습니다.');
         }
@@ -43448,7 +43834,8 @@ async function generateAutoPath() {
         const startPose = startEndpoint.pose;
         const targetPose = targetEndpoint.pose;
         if (!startPose || !targetPose) throw new Error('TCP 자세를 읽을 수 없습니다.');
-        const endpointTcpSyncRequired = startEndpoint.needsSync || targetEndpoint.needsSync;
+        const endpointTcpSyncRequired = startEndpoint.needsSync || targetEndpoint.needsSync
+            || from.joints !== startStep.joints || to.joints !== targetStep.joints;
         const routeTargetPose = settings.holdOrientation
             ? {
                 position: targetPose.position.clone(),
@@ -43460,7 +43847,34 @@ async function generateAutoPath() {
         const collisionModels = getCollisionModels();
         if (!collisionModels.includes(robot)) throw new Error('활성 로봇을 충돌 검사 대상으로 준비할 수 없습니다.');
         if (isAutoPathTargetInsideModel(robot, routeTargetPose, collisionModels)) throw new Error('타겟 위치가 3D 모델 내부에 있습니다.');
-        const evaluator = createAutoPathCollisionEvaluator(robot, originalAngles);
+        const evaluator = createAutoPathCollisionEvaluator(robot, originalAngles, {
+            ignoreMountedBase: collisionModels.length > 1 && !collisionStopsMotion()
+        });
+        const tool = collisionModels.length > 1 && autoPathVacuumMismatch(robot, collisionModels);
+        if (tool) {
+            for (const [point, angles] of [[startStep, startAngles], [targetStep, targetAngles]]) {
+                const contact = evaluator.getHits(angles).find(hit =>
+                    (hit.objectA === tool && hit.objectB.userData.placement === 'scene')
+                    || (hit.objectB === tool && hit.objectA.userData.placement === 'scene'));
+                if (!contact) continue;
+                const z = robot.userData.tcpFrame.position.z;
+                setAutoPathStatus('{point} · 흡착 툴 간섭 · 패드 끝이 TCP보다 {gap} mm 더 돌출되어 있습니다.',
+                    'error', { point: formatAutoPathPointOption(point), gap: +(TEST_VACUUM_TIP[2] - z).toFixed(3) });
+                const retry = document.createElement('button');
+                retry.type = 'button';
+                retry.className = 'primary';
+                retry.textContent = uiFormat('Tool 1 Z를 {z} mm로 변경하고 다시 계산', { z: TEST_VACUUM_TIP[2] });
+                retry.onclick = () => {
+                    if (isMotionActive() || state.autoPath.robot !== robot || state.autoPath.planning
+                        || autoPathVacuumMismatch(robot, getCollisionModels()) !== tool
+                        || robot.userData.tcpFrame.position.z !== z) return;
+                    if (applyTestTcpProfile(robot)) return generateAutoPath();
+                };
+                el.autoPathStatus.append(' ', retry);
+                return;
+            }
+        }
+        let wristChanged = false;
         let planningTargetAngles = targetAngles.slice();
         if (targetOrientationWillChange) {
             const goalCandidates = solveAutoPathGoalCandidates(
@@ -43563,6 +43977,15 @@ async function generateAutoPath() {
                 motion = 'MOVJ';
             }
             if (hintedRoute.reason === 'cancelled') throw new Error('경로 계산을 취소했습니다.');
+        }
+        if (!path && settings.holdOrientation && settings.maxPoints >= 6 && robot.userData.joints.length === 6) {
+            path = await solveAutoPathFrameRoute(robot, startAngles, startPose, routeTargetPose,
+                evaluator, phaseDeadline(0.65));
+            if (path) {
+                requiredMotion = 'MOVL';
+                wristChanged = path.at(-1).some((q, i) => Math.abs(q - targetAngles[i]) > 1);
+                planningTargetAngles = path.at(-1).slice();
+            }
         }
         if (!path && firstCollision) {
             setAutoPathStatus('최초 간섭점 6방향 탈출 검사 중', 'working');
@@ -43725,10 +44148,10 @@ async function generateAutoPath() {
         const generatedPointCount = Math.max(0, path.length - 2);
         if (generatedPointCount > settings.maxPoints) throw new Error(`생성 포인트가 최대 포인트 수(${settings.maxPoints})를 초과합니다.`);
         setAutoPathStatus('최종 간섭 검사 중', 'working');
-        const movjPathIsSafe = path.every((angles, index) => (
-            index === 0 || edgeIsSafe(path[index - 1], angles)
-        ));
         if (settings.holdOrientation) requiredMotion = 'MOVL';
+        const movjPathIsSafe = path.every((angles, index) => (
+            index === 0 || (!requiredMotion && edgeIsSafe(path[index - 1], angles))
+        ));
         motion = requiredMotion || (movjPathIsSafe ? 'MOVJ' : 'MOVL');
         for (let index = 0; index < path.length; index += 1) {
             if (state.autoPath.cancelRequested || !isPathStateSafe(path[index])) throw new Error('최종 경로 간섭 검사에 실패했습니다.');
@@ -43756,10 +44179,12 @@ async function generateAutoPath() {
         state.autoPath.generatedPointCount = generatedPointCount;
         state.autoPath.motion = motion;
         state.autoPath.motionChangeRequired = targetStep.motion !== motion;
-        state.autoPath.targetConfigurationChangeRequired = targetOrientationWillChange;
+        state.autoPath.targetConfigurationChangeRequired = targetOrientationWillChange || wristChanged;
         state.autoPath.endpointTcpSyncRequired = endpointTcpSyncRequired;
         buildAutoPathPreview(robot, path, originalAngles);
-        setAutoPathStatus(endpointTcpSyncRequired
+        setAutoPathStatus(wristChanged
+            ? '경로 생성 완료 · {count}개 우회 포인트 ({motion}) · 적용 시 TCP 자세를 유지하고 목표 관절값을 변경합니다.'
+            : endpointTcpSyncRequired
             ? '현재 TCP 기준으로 포인트를 보정했습니다. 경로 적용을 누르세요.'
             : targetOrientationWillChange
             ? generatedPointCount > 0
@@ -43878,7 +44303,7 @@ function applyAutoPath() {
             Object.assign(motionStep, replacement);
         };
         if (endpointTcpSyncChanged) {
-            syncMotionPointTcp(startStep, startAngles);
+            syncMotionPointTcp(startStep, path[0]);
         }
         if (targetConfigurationChanged || endpointTcpSyncChanged) {
             const plannedTargetAngles = path.at(-1);
@@ -45212,6 +45637,7 @@ function handleProgramStepListChange(event) {
         else {
             step.pointIndex = pointIndex;
             step.name = formatMotionPointName(pointIndex);
+            step.label = renumberPointLabel(step.label, pointIndex);
         }
         setMotionProgramStatus('');
         recordHistory('프로그램 포인트 번호 변경', before, captureSceneSnapshot());
@@ -50021,7 +50447,7 @@ function resolveAutoPathPointPose(robot, step, angles) {
     };
 }
 
-function validateMovjTarget(robot, step) {
+function validateMovjTarget(robot, step, precision = {}) {
     const joints = robot.userData.joints;
     if (!Array.isArray(step.joints) || step.joints.length !== joints.length) {
         throw new Error(`${step.name}: joint count mismatch.`);
@@ -50046,7 +50472,8 @@ function validateMovjTarget(robot, step) {
             const solved = solveRobotIK(robot, target, {
                 positionTolerance: 0.001,
                 rotationTolerance: THREE.MathUtils.degToRad(0.001),
-                armParameters: step.armParameters
+                armParameters: step.armParameters,
+                ...precision
             });
             if (!solved.success) throw new Error(`${step.name}: target is unreachable with the current TCP/Wobj.`);
             step.joints = joints.map(joint => joint.angle);
@@ -50056,7 +50483,7 @@ function validateMovjTarget(robot, step) {
     });
 }
 
-function solveMovlSamples(robot, target, label, { isStateSafe = null, minSamples = 1 } = {}) {
+function solveMovlSamples(robot, target, label, { isStateSafe = null, minSamples = 1, precision, settledJoints } = {}) {
     const start = getCurrentTcpPoseBase(robot);
     const distance = start.position.distanceTo(target.position);
     const rotation = THREE.MathUtils.radToDeg(start.quaternion.angleTo(target.quaternion));
@@ -50082,10 +50509,16 @@ function solveMovlSamples(robot, target, label, { isStateSafe = null, minSamples
         };
         applyPlanningJointAngles(robot, seedAngles);
         const previousAngles = seedAngles.slice();
-        const result = solveRobotIK(robot, pose);
+        const result = solveRobotIK(robot, pose, precision);
         if (!result.success) {
             restoreRobotJointAngles(robot, previousAngles);
             throw new Error(`${label}: unreachable or outside joint limits.`);
+        }
+        // Playback settles on the stored joints. Reuse the checked IK solution
+        // only within the same branch, before testing the last chord and meshes.
+        if (sample === samples.total && settledJoints?.length === robot.userData.joints.length
+            && settledJoints.every((v,i) => Math.abs(v - robot.userData.joints[i].angle) <= 0.01)) {
+            applyPlanningJointAngles(robot, settledJoints);
         }
         const solvedAngles = robot.userData.joints.map((joint) => joint.angle);
         if (isStateSafe && !isStateSafe(solvedAngles)) {

@@ -1,0 +1,40 @@
+name: Desktop update
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: desktop-main
+  cancel-in-progress: true
+jobs:
+  publish:
+    if: github.repository == 'hois56/InoRobotAssistant' && !github.event.deleted
+    runs-on: windows-2025
+    timeout-minutes: 35
+    permissions:
+      actions: read
+      contents: write
+    defaults:
+      run:
+        working-directory: ㅊ데스크탑
+        shell: pwsh
+    env:
+      DESKTOP_RELEASE: 0.2.${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26.13.1'
+      - run: npm ci --ignore-scripts
+      - run: node build.cjs
+      - run: powershell.exe -NoProfile -File check-update.ps1
+      - name: Publish only after this revision is live
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE: ${{ github.event.before }}
+        run: node publish-update.cjs

@@ -12,6 +12,29 @@ async function setup(page) {
   await page.evaluate(() => window.__navigationReady);
 }
 
+test('상단 제목과 하단 상태를 드래그로 선택해도 3D 회전이 끝까지 이어진다', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await setup(page);
+  const title = page.locator('#topbar .app-title');
+  const status = page.locator('#stat-status');
+  const rotation = () => page.evaluate(() => window.__navigationSpeed.state.camera.quaternion.toArray());
+  for (const [start, end] of [[title, status], [status, title]]) {
+    await start.hover();
+    await page.mouse.down();
+    await end.hover();
+    await page.mouse.up();
+    expect(await page.evaluate(() => getSelection().containsNode(window.__navigationSpeed.state.renderer.domElement, true))).toBe(true);
+
+    await page.mouse.move(720, 450);
+    await page.mouse.down();
+    await page.mouse.move(760, 450, { steps: 4 });
+    const halfway = await rotation();
+    await page.mouse.move(810, 450, { steps: 4 });
+    await page.mouse.up();
+    expect(await rotation()).not.toEqual(halfway);
+  }
+});
+
 async function measureNavigation(page) {
   const start = await page.evaluate(() => {
     const { state: { controls, camera, renderer } } = window.__navigationSpeed;

@@ -16,6 +16,12 @@ sealed class AppWindows : ApplicationContext {
     readonly System.Collections.Generic.List<Form> windows=new System.Collections.Generic.List<Form>();
     CoreWebView2Environment environment;
     bool closing;
+    bool failed;
+    readonly Updates updates;
+    public void Finish(bool cleanExit){updates.Finish(cleanExit&&!failed);}
+    void NotifyWindows(bool handoff=false){
+        if(windows.Count!=0)updates.NotifyOwner(((WebView2)windows[0].Controls[0]).CoreWebView2,handoff);
+    }
 
     public static bool ValidRoute(string value){
         return value!=null && value.Length<1024 && Regex.IsMatch(value,@"^/(?!/)[A-Za-z0-9_/-]*\z");
@@ -28,12 +34,14 @@ sealed class AppWindows : ApplicationContext {
     }
     public AppWindows(string url,string key,string route,string userData){
         origin=url;
+        updates=new Updates(userData,url,()=>windows.Count,()=>windows.FirstOrDefault());
         profile=Path.Combine(userData,"WebView2");
         pipe=new NamedPipeServerStream("InoRobotWindow-"+key,PipeDirection.In,1,
             PipeTransmissionMode.Byte,PipeOptions.Asynchronous);
         var main=CreateWindow();
         main.Shown+=async(s,e)=>{
             try{
+                updates.Start();
                 environment=await CoreWebView2Environment.CreateAsync(null,profile);
                 if(closing)return;
                 var browser=await Initialize(main);
@@ -48,6 +56,7 @@ sealed class AppWindows : ApplicationContext {
     }
     void Fail(string message){
         if(closing)return;
+        failed=true;
         MessageBox.Show(message,"InoRobot Assistant",MessageBoxButtons.OK,MessageBoxIcon.Error);
         foreach(var window in windows.ToArray())window.Close();
     }
@@ -80,8 +89,24 @@ sealed class AppWindows : ApplicationContext {
         var view=new WebView2{Dock=DockStyle.Fill};
         form.Controls.Add(view);
         windows.Add(form);
+        NotifyWindows();
+        bool confirmed=false;
+        form.FormClosing+=async(s,e)=>{
+            if(e.CloseReason!=CloseReason.UserClosing)failed=true;
+            if(failed||confirmed||!updates.Pending||view.CoreWebView2==null)return;
+            e.Cancel=true;
+            try{
+                if(await view.CoreWebView2.ExecuteScriptAsync("!window.desktopUpdateBlocked?.()")!="true"){
+                    MessageBox.Show(form,"시뮬레이션 변경 내용을 저장한 뒤 닫아 주세요.","InoRobot Assistant");
+                    return;
+                }
+            }catch{failed=true;}
+            if(!form.IsDisposed){confirmed=true;form.Close();}
+        };
         form.FormClosed+=(s,e)=>{
+            bool handoff=windows[0]==form;
             windows.Remove(form);
+            NotifyWindows(handoff);
             if(windows.Count==0){
                 closing=true;
                 pipe.Dispose();
@@ -105,6 +130,7 @@ sealed class AppWindows : ApplicationContext {
         var view=(WebView2)form.Controls[0];
         await view.EnsureCoreWebView2Async(environment);
         var core=view.CoreWebView2;
+        await updates.Attach(core,form);
         core.Settings.AreDevToolsEnabled=false;
         core.Settings.IsStatusBarEnabled=false;
         core.Settings.IsPasswordAutosaveEnabled=false;

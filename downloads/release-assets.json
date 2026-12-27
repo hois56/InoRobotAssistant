@@ -140,12 +140,12 @@
     },
     {
       "paths": [
-        "5_Software/InoRobotKoreanInstaller/InoRobotKoreanInstaller_V2.0.3.zip"
+        "5_Software/InoRobotKoreanInstaller/InoRobotKoreanInstaller_V2.1.0.zip"
       ],
-      "fileName": "InoRobotKoreanInstaller_V2.0.3.zip",
-      "size": 79228596,
-      "sha256": "2695c179b8a8795d2ca7f67f65e9606f15696e5cff89a5cbe3ed73e13b181581",
-      "url": "https://github.com/hois56/InoRobotAssistant/releases/download/inorobot-korean-installer-v2.0.3/InoRobotKoreanInstaller_V2.0.3.zip"
+      "fileName": "InoRobotKoreanInstaller_V2.1.0.zip",
+      "size": 79239999,
+      "sha256": "41daf4b01535d17b91a981bbfa076e22045fc3c2fd5c6702b668509e84838e9d",
+      "url": "https://github.com/hois56/InoRobotAssistant/releases/download/inorobot-korean-installer-v2.1.0/InoRobotKoreanInstaller_V2.1.0.zip"
     },
     {
       "paths": [

@@ -1,0 +1,37 @@
+<!-- Put the status button in the app footer. Keep both dialogs outside other forms. -->
+<button id="update-status" type="button" aria-live="polite" hidden></button>
+  <dialog id="update-dialog" class="update-dialog" aria-labelledby="update-dialog-title" aria-describedby="update-dialog-message">
+    <header class="update-header">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
+      <div>
+        <h2 id="update-dialog-title" tabindex="-1" autofocus>업데이트</h2>
+        <p id="update-dialog-message">앱을 닫고 새 버전을 자동으로 설치한 뒤 다시 엽니다.</p>
+      </div>
+    </header>
+    <div id="update-notes-wrap" class="update-notes-wrap" hidden>
+      <h3 id="update-notes-heading">변경 내용</h3>
+      <ul id="update-notes" class="update-notes" aria-labelledby="update-notes-heading" tabindex="0"></ul>
+    </div>
+    <p id="update-warning" role="alert" hidden></p>
+    <div class="update-actions">
+      <button id="update-skip" class="button secondary" type="button">이번 실행 건너뛰기</button>
+      <button id="update-install-now" class="button primary" type="button">지금 설치하고 다시 열기</button>
+    </div>
+  </dialog>
+
+  <dialog id="update-complete-dialog" class="update-dialog" aria-labelledby="update-complete-title" aria-describedby="update-complete-message">
+    <header class="update-header">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>
+      <div>
+        <h2 id="update-complete-title" tabindex="-1" autofocus>업데이트 완료</h2>
+        <p id="update-complete-message">새 버전으로 업데이트되었습니다.</p>
+      </div>
+    </header>
+    <div id="update-complete-notes-wrap" class="update-notes-wrap" hidden>
+      <h3 id="update-complete-notes-heading">변경 내용</h3>
+      <ul id="update-complete-notes" class="update-notes" aria-labelledby="update-complete-notes-heading" tabindex="0"></ul>
+    </div>
+    <div class="update-actions">
+      <button id="update-complete-ok" class="button primary" type="button">확인</button>
+    </div>
+  </dialog>

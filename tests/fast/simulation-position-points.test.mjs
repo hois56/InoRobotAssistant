@@ -72,6 +72,21 @@ test('표준화는 이미 등록된 값을 덮어쓰지 않고 마지막 공정�
     assert.equal(JSON.stringify(records), before);
 });
 
+test('P 번호를 편집하거나 붙여넣으면 표준 라벨만 갱신하며 직접 입력한 이름을 우선한다', () => {
+    const source = { ...point(), key: 'P:100', symbol: 'P', index: 100, label: 'P1_Safe', values: [1,2,3,4,5,6] };
+    const edit = (index, record = source) => applyPositionPointCellEdit(record, 'index', null, String(index));
+    for (const [index, label] of [[500,'P5_Safe'], [501,'P5_Wait'], [510,'P5_Pre_work'], [9911,'P99_Work']]) {
+        assert.deepEqual(edit(index), { ...source, index, label });
+    }
+    for (const index of [0, 11, 502, 9999]) assert.equal(edit(index).label, source.label);
+    for (const label of ['', 'Custom_Pick', 'P1_Safe_A']) assert.equal(edit(500, { ...source, label }).label, label);
+    const local = { ...source, symbol: 'LP', key: 'LP:100' };
+    const paste = text => buildPositionPointPaste([source,local], source.key, 0, text).map(u=>u.record.label);
+    assert.deepEqual(paste('500\n500'), ['P5_Safe','P1_Safe']);
+    assert.deepEqual(paste('500\tPick'), ['Pick']);
+    assert.equal(source.label, 'P1_Safe');
+});
+
 test('목록 셀 수정은 선택한 값만 바꾸고 원본 및 다른 정밀 좌표를 유지한다', () => {
     const record = { key: 'r1:111', index: 111, symbol: 'P', label: 'P1_Work',
         values: [123.123456789, 20, 30, 0, 0, 0], armParameters: [0, 0, 0, 1], externalAxes: [0, 0, 0, 0, 0, 0] };

@@ -76,6 +76,14 @@ test('history updates keep the multilingual history consistency check', () => {
   assert.deepEqual(result.ui, ['tests/ui/home-version-history.spec.mjs']);
 });
 
+test('video guide checks follow the player, media, localized home links and shared language runtime', () => {
+  const guide = 'tests/ui/video-guides.spec.mjs';
+  for (const file of ['Edu_Vedio/index.html','8_VideoGuide/SCARA/EN/demo.mp4','0_Home/home.template.html','Language/runtime/language.js']) {
+    assert.ok(plan([file], true).ui.includes(guide), file);
+  }
+  assert.ok(!plan(['5_Software/script.js'], true).ui.includes(guide));
+});
+
 test('shared language runtime and unclassified application files expand coverage safely', () => {
   for (const file of ['Language/runtime/language.js', 'new-feature/runtime.js']) {
     const result = plan([file], true);
