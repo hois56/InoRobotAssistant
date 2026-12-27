@@ -1,5 +1,5 @@
 import { fetchCompressedMesh } from './compressed-mesh.mjs';
-import { replacements } from './s7-finish-faces.mjs?v=20261226-s7-b12';
+import { replacements } from './s7-finish-faces.mjs?v=20261227-r300';
 import { studioParts } from './studio-parts/catalog.mjs?v=20261213-detail-1';
 import { positionFingerprint } from './studio-geometry.mjs?v=20261213-detail-1';
 

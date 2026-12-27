@@ -83,11 +83,24 @@ function cartesianFixture() {
     solveRobotIK(_, target) { target.position.toArray().forEach((v, i) => { robot.userData.joints[i].angle = v; }); return { success: true }; },
     solveAutoPathGoalCandidates: (_, target) => [{ angles: [...target.position.toArray(), 0] }],
     buildAutoPathCartesianWaypointPoses: () => [[0, 60, 0, 0], [100, 60, 0, 0]].map(pose) });
-  vm.runInContext(functions(['autoPathJointBounds', 'autoPathJointDistance', 'autoPathJointEdgeChecker',
+  vm.runInContext(functions(['autoPathJointBounds', 'autoPathJointDistance', 'motionSamples', 'autoPathJointEdgeChecker',
     'solveAutoPathLinear', 'createAutoPathCartesianEdgeChecker', 'solveAutoPathCartesianWaypointRoute',
     'solveAutoPathClearanceRoute']), context);
   return { robot, context, pose };
 }
+
+test('collision samples insert the midpoint without dropping existing probes', () => {
+  const { context: c } = cartesianFixture();
+  const fractions = n => {
+    const {total, fraction} = c.motionSamples(n);
+    return Array.from({length:total},(_,i)=>fraction(i+1));
+  };
+  assert.deepEqual(fractions(0.2), [0.5,1]);
+  assert.deepEqual(fractions(2.5), [1/3,0.5,2/3,1]);
+  assert.deepEqual(fractions(4), [0.25,0.5,0.75,1]);
+  const edge = c.autoPathJointEdgeChecker({isSafe:q=>q[0] !== 0.5}, [{min:0,max:100,sampleStep:10}]);
+  assert.equal(edge([0],[1]),false);
+});
 
 test('Cartesian planning connects two clearance corners when no single waypoint works', async () => {
   const { robot, context: c, pose } = cartesianFixture();

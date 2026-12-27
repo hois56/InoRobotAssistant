@@ -392,6 +392,26 @@
             "title": "3D Simulation",
             "versions": [
               {
+                "title": "Ver 26.12.27",
+                "items": [
+                  "`[추가]` 자동 궤적 생성에 기준면 자세, 진행 방향 추종, 접근·이탈점 설정과 직선 이동 검사를 추가했습니다.",
+                  "`[추가]` 자동 궤적 생성에 곡면 법선 추종을 추가했습니다.",
+                  "`[추가]` 자동 궤적의 MOVL·MOVC 프로그램 초안과 위치 파일을 함께 내보내는 기능을 추가했습니다.",
+                  "`[추가]` 자동 궤적 생성에서 P.pts에 저장하기 전에 미리보기의 각 위치로 즉시 이동하는 기능을 추가했습니다.",
+                  "`[추가]` P.pts에서 위치를 선택하면 프로그램의 MOVJ 100%와 같은 관절 경로와 속도로 이동하는 즉시 이동 옵션을 추가했습니다.",
+                  "`[추가]` 장착된 Tool을 우클릭하면 해당 로봇 모델을 자동으로 선택하고 모드 D 기준으로 부하 적합성을 판정하는 기능을 추가했습니다.",
+                  "`[개선]` 자동 궤적 생성에서 원과 원호의 분할 정밀도를 높이고 직선의 불필요한 점을 줄이도록 개선했습니다.",
+                  "`[개선]` 자동 궤적 생성의 고급 설정을 용도별로 나누고 선택에 따라 설명과 예시 그림이 바뀌도록 개선했습니다.",
+                  "`[개선]` 모델 선택에서 형번과 사양을 함께 검색하고, 종류·분류별 결과 수를 확인하거나 검색 조건을 한 번에 초기화할 수 있도록 개선했습니다.",
+                  "`[수정]` 모델 선택에서 kg 또는 mm 단위로 검색하면 하중이나 거리가 다른 모델도 표시되는 문제를 수정했습니다.",
+                  "`[수정]` 연결 허용 거리 안에 있는 모서리가 선택 순서에 따라 연결되지 않는 문제를 수정했습니다.",
+                  "`[수정]` 자동 경로 생성과 궤적 검사에서 구간 정중앙의 충돌 검사가 생략되는 문제를 수정했습니다.",
+                  "`[수정]` OLP에서 유효한 세 점을 지정해도 MOVC 명령을 실행할 수 없는 문제를 수정했습니다.",
+                  "`[수정]` 직각 측정, 도형 편집, 모델 배치 중 X·Y·Z 치수칸이 겹쳐 값을 읽기 어려운 문제를 수정했습니다.",
+                  "`[수정]` IR-R300-270S7-INT의 모터 주변 외장과 고정 볼트가 검은색으로 표시되는 문제를 수정했습니다."
+                ]
+              },
+              {
                 "title": "Ver 26.12.26",
                 "items": [
                   "`[추가]` 로봇 선택 목록에 6축 로봇 임시 모델 9종(IR-R30-185S-INT, IR-R35-320S-INT, IR-R60-210S7, IR-R80-210S7, IR-R130-310S7, IR-R170-270S7, IR-R220-270S7, IR-R245-310S7-INT, IR-R300-270S7-INT)을 추가했습니다.",
@@ -2654,6 +2674,26 @@
           {
             "title": "3D Simulation",
             "versions": [
+              {
+                "title": "Ver 26.12.27",
+                "items": [
+                  "`[Added]` Added face alignment, path following, approach and departure points, and linear motion checks to automatic trajectory generation.",
+                  "`[Added]` Added surface normal tracking to automatic trajectory generation.",
+                  "`[Added]` Added ZIP export of a draft MOVL/MOVC program and its position file from an automatic trajectory.",
+                  "`[Added]` Added instant moves to individual Auto trajectory preview positions before saving to P.pts.",
+                  "`[Added]` Added Move on selection in P.pts to follow the same joint path and speed as a program MOVJ at 100%.",
+                  "`[Added]` Added a right-click option for mounted tools that selects the host robot and checks the load using Mode D criteria.",
+                  "`[Improved]` Improved circle and arc sampling accuracy and reduced redundant points on straight paths.",
+                  "`[Improved]` Grouped advanced trajectory settings by task and added explanations and diagrams that adapt to the selection.",
+                  "`[Improved]` Model selection now combines model codes and specifications in one search, shows matching counts by type and category, and lets you reset an empty search in one click.",
+                  "`[Fixed]` Fixed searches in kg or mm returning robots with different payloads or distances.",
+                  "`[Fixed]` Fixed edges within the join tolerance failing to connect depending on selection order.",
+                  "`[Fixed]` Fixed skipped midpoint collision checks in automatic path planning and trajectory checks.",
+                  "`[Fixed]` Fixed OLP rejecting MOVC commands with three valid points.",
+                  "`[Fixed]` Fixed overlapping X, Y and Z dimension labels during orthogonal measurement, shape editing and model placement.",
+                  "`[Fixed]` Fixed black paint extending onto the housing and mounting bolts around the IR-R300-270S7-INT motors."
+                ]
+              },
               {
                 "title": "Ver 26.12.26",
                 "items": [
@@ -4918,6 +4958,26 @@
             "title": "3D Simulation",
             "versions": [
               {
+                "title": "Ver 26.12.27",
+                "items": [
+                  "`[新增]` 自动轨迹生成新增参考面姿态、方向跟随、接近和离开点设置及直线运动检查。",
+                  "`[新增]` 自动轨迹生成新增曲面法线跟随。",
+                  "`[新增]` 新增自动轨迹 MOVL、MOVC 程序草稿和位置文件的打包导出功能。",
+                  "`[新增]` 自动轨迹生成新增保存到 P.pts 前逐点移动到预览位置的功能。",
+                  "`[新增]` 在 P.pts 中新增立即移动选项，选中位置后按与程序中 100% 速度的 MOVJ 相同的关节路径和速度移动。",
+                  "`[新增]` 新增已安装工具的右键选型功能，可自动选择所连接的机器人，并按模式 D 的标准判断负载是否合适。",
+                  "`[改进]` 提高了自动轨迹生成的圆和圆弧采样精度，减少了直线上的冗余点。",
+                  "`[改进]` 自动轨迹生成的高级设置按用途分组，并根据选择显示对应说明和示意图。",
+                  "`[改进]` 模型选择支持组合搜索型号和规格，按类型和分类显示匹配数量，并可在没有结果时一键重置搜索条件。",
+                  "`[修复]` 修复了按 kg 或 mm 搜索时显示负载或距离不符的机器人模型的问题。",
+                  "`[修复]` 修复了连接公差内的边因选择顺序而无法连接的问题。",
+                  "`[修复]` 修复了自动路径规划和轨迹检查遗漏线段中点碰撞检测的问题。",
+                  "`[修复]` 修复了 OLP 拒绝包含三个有效点的 MOVC 指令的问题。",
+                  "`[修复]` 修复了正交测量、编辑形状和放置模型时 X、Y、Z 尺寸标签重叠的问题。",
+                  "`[修复]` 修复了 IR-R300-270S7-INT 电机周围的外壳和固定螺栓误显示为黑色的问题。"
+                ]
+              },
+              {
                 "title": "Ver 26.12.26",
                 "items": [
                   "`[新增]` 在机器人选择列表中新增 9 款六轴机器人的临时模型（IR-R30-185S-INT、IR-R35-320S-INT、IR-R60-210S7、IR-R80-210S7、IR-R130-310S7、IR-R170-270S7、IR-R220-270S7、IR-R245-310S7-INT、IR-R300-270S7-INT）。",
@@ -7180,6 +7240,26 @@
           {
             "title": "3D Simulation",
             "versions": [
+              {
+                "title": "Ver 26.12.27",
+                "items": [
+                  "`[Thêm]` Đã thêm căn hướng theo mặt, bám hướng chạy, điểm tiếp cận và rút ra cùng kiểm tra chuyển động thẳng khi tạo quỹ đạo tự động.",
+                  "`[Thêm]` Đã thêm tính năng bám pháp tuyến mặt cong khi tạo quỹ đạo tự động.",
+                  "`[Thêm]` Đã thêm tính năng xuất bản nháp chương trình MOVL, MOVC cùng tệp vị trí từ quỹ đạo tự động.",
+                  "`[Thêm]` Đã thêm tính năng di chuyển ngay đến từng vị trí xem trước của quỹ đạo tự động trước khi lưu vào P.pts.",
+                  "`[Thêm]` Đã thêm tùy chọn Di chuyển ngay trong P.pts để di chuyển theo cùng quỹ đạo khớp và tốc độ như lệnh MOVJ 100% trong chương trình.",
+                  "`[Thêm]` Đã thêm tùy chọn nhấp chuột phải vào dụng cụ đã gắn để tự chọn robot tương ứng và đánh giá tải theo chế độ D.",
+                  "`[Cải tiến]` Đã cải thiện độ chính xác lấy mẫu đường tròn và cung tròn, giảm điểm thừa trên đoạn thẳng.",
+                  "`[Cải tiến]` Đã nhóm các cài đặt nâng cao của quỹ đạo tự động theo mục đích và cập nhật hướng dẫn, hình minh họa theo lựa chọn.",
+                  "`[Cải tiến]` Có thể kết hợp mã mẫu và thông số khi tìm kiếm, xem số kết quả theo loại và nhóm, và đặt lại bộ lọc khi không có kết quả.",
+                  "`[Sửa lỗi]` Đã sửa lỗi tìm kiếm theo kg hoặc mm trả về mẫu robot có tải trọng hoặc khoảng cách không khớp.",
+                  "`[Sửa lỗi]` Đã sửa lỗi các cạnh trong dung sai không nối được do thứ tự chọn.",
+                  "`[Sửa lỗi]` Đã sửa lỗi bỏ qua kiểm tra va chạm tại trung điểm khi tạo đường đi và kiểm tra quỹ đạo.",
+                  "`[Sửa lỗi]` Đã sửa lỗi OLP từ chối lệnh MOVC có ba điểm hợp lệ.",
+                  "`[Sửa lỗi]` Đã sửa lỗi các nhãn kích thước X, Y và Z chồng lên nhau khi đo trực giao, chỉnh sửa hình dạng và đặt mô hình.",
+                  "`[Sửa lỗi]` Đã sửa lỗi vỏ và bu lông cố định xung quanh động cơ của IR-R300-270S7-INT hiển thị sai màu đen."
+                ]
+              },
               {
                 "title": "Ver 26.12.26",
                 "items": [
@@ -9444,6 +9524,26 @@
             "title": "3D Simulation",
             "versions": [
               {
+                "title": "Ver 26.12.27",
+                "items": [
+                  "`[Eklendi]` Otomatik yörünge oluşturmaya yüzey hizalama, yön takibi, yaklaşma ve uzaklaşma noktaları ve doğrusal hareket kontrolü eklendi.",
+                  "`[Eklendi]` Otomatik yörünge oluşturmaya yüzey normali takibi eklendi.",
+                  "`[Eklendi]` Otomatik yörüngenin MOVL ve MOVC program taslağını konum dosyasıyla birlikte dışa aktarma özelliği eklendi.",
+                  "`[Eklendi]` Otomatik yörünge önizlemesinde P.pts dosyasına kaydetmeden önce her konuma anında gitme özelliği eklendi.",
+                  "`[Eklendi]` P.pts içinde programdaki %100 hızlı MOVJ komutuyla aynı eklem yolunu ve hızı kullanan Anında hareket seçeneği eklendi.",
+                  "`[Eklendi]` Takılı takıma sağ tıklayarak bağlı robotu otomatik seçme ve yükü Mod D ölçütlerine göre değerlendirme seçeneği eklendi.",
+                  "`[İyileştirme]` Çember ve yay örnekleme doğruluğu iyileştirildi ve doğrulardaki gereksiz noktalar azaltıldı.",
+                  "`[İyileştirme]` Otomatik yörünge gelişmiş ayarları amaca göre gruplandırıldı ve seçime göre değişen açıklamalar ve örnek şekiller eklendi.",
+                  "`[İyileştirme]` Model seçiminde model kodu ve teknik özellikler birlikte aranabilir, tür ve kategoriye göre sonuç sayıları görüntülenebilir ve sonuç yoksa filtreler tek tıkla sıfırlanabilir.",
+                  "`[Düzeltildi]` kg veya mm ile arama yapıldığında farklı yük veya mesafe değerlerine sahip robotların listelenmesi düzeltildi.",
+                  "`[Düzeltildi]` Birleştirme toleransındaki kenarların seçim sırasına göre bağlanamaması düzeltildi.",
+                  "`[Düzeltildi]` Otomatik yol oluşturma ve yörünge kontrolünde orta noktadaki çarpışma denetiminin atlanması düzeltildi.",
+                  "`[Düzeltildi]` OLP’nin üç geçerli nokta içeren MOVC komutlarını reddetmesi düzeltildi.",
+                  "`[Düzeltildi]` Dik ölçüm, şekil düzenleme ve model yerleştirme sırasında X, Y ve Z ölçü etiketlerinin üst üste gelmesi düzeltildi.",
+                  "`[Düzeltildi]` IR-R300-270S7-INT motorlarının çevresindeki gövde ve bağlantı cıvatalarının yanlışlıkla siyah görünmesi düzeltildi."
+                ]
+              },
+              {
                 "title": "Ver 26.12.26",
                 "items": [
                   "`[Eklendi]` Robot seçim listesine 9 adet geçici 6 eksenli robot modeli (IR-R30-185S-INT, IR-R35-320S-INT, IR-R60-210S7, IR-R80-210S7, IR-R130-310S7, IR-R170-270S7, IR-R220-270S7, IR-R245-310S7-INT, IR-R300-270S7-INT) eklendi.",
@@ -11706,6 +11806,26 @@
           {
             "title": "3D Simulation",
             "versions": [
+              {
+                "title": "Ver 26.12.27",
+                "items": [
+                  "`[Добавлено]` В автоматическое создание траектории добавлены ориентация по грани и пути, точки подвода и отвода и проверка линейного движения.",
+                  "`[Добавлено]` В автоматическое создание траектории добавлено следование по нормали к поверхности.",
+                  "`[Добавлено]` Добавлен экспорт черновика программы MOVL и MOVC вместе с файлом позиций автоматической траектории.",
+                  "`[Добавлено]` В автоматической траектории добавлен переход к каждой позиции предпросмотра до сохранения в P.pts.",
+                  "`[Добавлено]` В P.pts добавлена опция «Сразу к точке» для движения по той же траектории суставов и с той же скоростью, что и команда MOVJ на 100% в программе.",
+                  "`[Добавлено]` В контекстное меню установленного инструмента добавлена проверка нагрузки по критериям режима D с автоматическим выбором робота.",
+                  "`[Улучшено]` Повышена точность разбиения окружностей и дуг, сокращено число лишних точек на прямых.",
+                  "`[Улучшено]` Расширенные настройки автоматической траектории сгруппированы по задачам, а пояснения и схемы меняются в зависимости от выбора.",
+                  "`[Улучшено]` В окне выбора модели можно искать по коду и характеристикам одновременно, видеть число совпадений по типам и категориям и сбрасывать фильтры одним нажатием при отсутствии результатов.",
+                  "`[Исправлено]` Исправлена ошибка, из-за которой поиск по значениям в kg или mm показывал модели с другой грузоподъёмностью или расстоянием.",
+                  "`[Исправлено]` Исправлена зависимость соединения рёбер в пределах допуска от порядка выбора.",
+                  "`[Исправлено]` Исправлен пропуск проверки столкновений в середине отрезка при построении пути и проверке траектории.",
+                  "`[Исправлено]` Исправлена ошибка, из-за которой OLP отклонял команды MOVC с тремя допустимыми точками.",
+                  "`[Исправлено]` Исправлено наложение размерных надписей X, Y и Z при ортогональном измерении, редактировании фигур и размещении моделей.",
+                  "`[Исправлено]` Исправлено ошибочное окрашивание корпуса и крепёжных болтов вокруг двигателей IR-R300-270S7-INT в чёрный цвет."
+                ]
+              },
               {
                 "title": "Ver 26.12.26",
                 "items": [

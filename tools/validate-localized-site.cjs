@@ -724,7 +724,9 @@ const softwareScript = read('5_Software/script.js');
 assert(softwareScript.includes("translateUiText('개')"), 'Software result counts are not localized.');
 const toolSelector = read('3_ToolSelector/index.html');
 assert(toolSelector.includes('function calculate()'), 'Tool Selector calculation hook is missing.');
-assert(toolSelector.includes("uiText('형식 SCARA')") && toolSelector.includes("uiText('부하 무게중심 기준 관성모멘트 산출값')"), 'Tool Selector dynamic labels are not localized.');
+const wristChart = read('3_ToolSelector/wrist-chart.js');
+assert(toolSelector.includes('src="./wrist-chart.js') && wristChart.includes("uiText('형식 SCARA')") &&
+    toolSelector.includes("uiText('부하 무게중심 기준 관성모멘트 산출값')"), 'Tool Selector dynamic labels are not localized.');
 assert(toolSelector.includes('.card:has(.info-wrap:hover)') && toolSelector.includes('z-index:2147483002'), 'Tool Selector info tooltips are not layered above the surrounding controls.');
 for (const [index, match] of [...toolSelector.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/gi)].entries()) {
     const attributes = match[1] || '';

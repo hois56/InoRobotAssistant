@@ -1,5 +1,5 @@
 import { BufferAttribute, BufferGeometry, Mesh, Vector3 } from 'three';
-import { parts, masks } from './s7-finish-faces.mjs?v=20261226-s7-b12';
+import { parts, masks } from './s7-finish-faces.mjs?v=20261227-r300';
 import { positionFingerprint } from './studio-geometry.mjs?v=20261213-detail-1';
 import { ROBOT_JOINT_ACCENT_COLOR, clipStudioBand } from './robot-joint-accent.mjs?v=20261226-s7-b12';
 

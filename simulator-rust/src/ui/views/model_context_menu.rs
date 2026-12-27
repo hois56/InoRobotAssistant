@@ -153,6 +153,10 @@ pub(super) const VIEW: Node = tag("div", &[("id", "model-context-menu"), ("class
         text("\n        "),
     ]),
     text("\n        "),
+    tag("button", &[("id", "model-tool-robot-selection"), ("type", "button"), ("role", "menuitem"), ("hidden", "")], &[
+        tag("i", &[("class", "fa-solid fa-robot")], &[]),
+        tag("span", &[("data-i18n", "legacy.로봇 선정")], &[text("로봇 선정")]),
+    ]),
     tag("label", &[("id", "model-change-color"), ("class", "model-context-color-control"), ("role", "menuitem")], &[
         text("\n            "),
         tag("i", &[("class", "fa-solid fa-palette")], &[]),

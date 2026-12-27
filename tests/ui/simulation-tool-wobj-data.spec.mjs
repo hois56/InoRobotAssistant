@@ -13,7 +13,7 @@ async function setup(page, model = 'IR-S7-60Z20') {
     await route.fulfill({ response, body: `${await response.text()}
 window.__toolWobj = { state, THREE, selectTcpProfile, applyTcpSnapPoint, serializeWorkspaceSnapshot, getRobotToolMountFrame,
   restoreWorkspaceSnapshot, undoLastAction, redoLastAction, restoreRobotTcpProfiles, applyOlpTcpProfile,
-  renderWorkObjectPanel, getRobotControllerBaseFrame };` });
+  renderWorkObjectPanel, getRobotControllerBaseFrame, openModelContextMenu };` });
   });
   await page.goto('/2_3DSimulation/index.html');
   await page.waitForFunction(() => window.__toolWobj?.state.renderer);
@@ -127,8 +127,8 @@ test('모델 부하 가져오기는 장착 위치와 회전 및 관성 축을 �
   await expect(page.locator('#btn-export-tool-data')).toContainText('Export file');
 });
 
-async function addToolLoadChoices(page) {
-  await setup(page);
+async function addToolLoadChoices(page, robotModel) {
+  await setup(page, robotModel);
   await page.locator('[data-panel-toggle="tcp-profile-panel"]').click();
   await page.locator('[data-tcp-profile="1"]').click();
   await page.evaluate(() => {
@@ -145,6 +145,79 @@ async function addToolLoadChoices(page) {
   });
   await fillNumber(page, '[data-tool-load="mass"]', '9');
 }
+
+async function toolMenu(page, name) {
+  await page.evaluate(name => {
+    const a = window.__toolWobj;
+    a.openModelContextMenu(new MouseEvent('contextmenu', { clientX: 300, clientY: 160 }),
+      a.state.models.find(model => model.name === name));
+  }, name);
+  return page.locator('#model-tool-robot-selection');
+}
+
+test('장착 Tool 우클릭은 장착 로봇과 플랜지 기준 부하로 모드 D 판정을 연다', async ({ page }, info) => {
+  test.setTimeout(90000);
+  await page.setViewportSize({ width: 1440, height: 1260 });
+  await addToolLoadChoices(page, 'IR-R10-140');
+  await expect(await toolMenu(page, 'Scene object')).toBeHidden();
+  await page.keyboard.press('Escape');
+  await page.locator('#model-select').selectOption('robot:IR-S7-60Z20');
+  await page.locator('#btn-add-robot-model-choice').click();
+  await page.waitForFunction(() => window.__toolWobj.state.activeArticulatedModel.userData.joints.length === 4);
+  await (await toolMenu(page, 'Gripper B')).click();
+  const panel = page.locator('#tool-load-info-panel');
+  await expect(panel.locator('[data-tool-view="selection"]')).toHaveText('로봇 선정');
+  const robot = panel.locator('#tool-selection-robot');
+  await expect(robot).toHaveValue('R10-140');
+  await expect(panel.locator('#tool-selection-spec')).toContainText('R10-140');
+  await expect(panel.locator('#tool-selection-j5')).toHaveValue('107.7');
+  await expect(panel.locator('tbody tr')).toHaveCount(5);
+  await expect(panel.locator('.wrist-coordinates')).toContainText('a 30.0 mm  b 22.4 mm');
+  await expect(panel.locator('.wrist-point')).toBeVisible();
+  await panel.screenshot({ path: info.outputPath('tool-selection.png') });
+  await page.evaluate(() => window.InoRobotI18n.setLocale('en', { persist: false }));
+  await expect(panel.locator('[data-tool-view="selection"]')).toHaveText('Robot selection');
+  await expect(panel.locator('#tool-robot-selection')).not.toContainText(/[가-힣]/);
+  await expect(robot).toHaveValue('R10-140');
+  await panel.locator('.wrist-link').first().click();
+  await expect(page.locator('#wrist-manual img')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await robot.selectOption('S4');
+  await expect(panel.locator('.overall')).toHaveClass(/ng/);
+  await expect(panel.locator('tbody tr')).toHaveCount(2);
+  await expect(panel.locator('.wrist-chart')).toBeHidden();
+  await (await toolMenu(page, 'Gripper B')).click();
+  await expect(robot).toHaveValue('R10-140');
+  await panel.locator('#tool-selection-j5').fill('0');
+  await expect(panel.locator('table')).toBeHidden();
+  await expect(panel.locator('#tool-selection-error')).not.toBeEmpty();
+});
+
+test('SCARA 장착 Tool 선정은 J4로 판정하고 변경한 질량을 반영한다', async ({ page }) => {
+  test.setTimeout(60000);
+  await addToolLoadChoices(page);
+  await (await toolMenu(page, 'Clamp <A>')).click();
+  const panel = page.locator('#tool-load-info-panel');
+  await expect(panel.locator('#tool-selection-robot')).toHaveValue('S7');
+  await expect(panel.locator('#tool-selection-j5')).toBeHidden();
+  await expect(panel.locator('tbody')).toContainText('J4');
+  await expect(panel.locator('.overall')).toHaveClass(/ok/);
+  await panel.locator('[data-tool-view="load"]').click();
+  await fillNumber(page, '#tool-load-mass', '8');
+  await panel.locator('[data-tool-view="selection"]').click();
+  await expect(panel.locator('.overall')).toHaveClass(/ng/);
+  await expect(panel.locator('tbody')).toContainText('8.000 kg');
+  await expect(page.locator('[data-tool-load="mass"]')).toHaveValue('9');
+  await page.evaluate(() => { window.__toolWobj.state.activeArticulatedModel.userData.motionModelFolder = 'IR-R300-270'; });
+  await (await toolMenu(page, 'Clamp <A>')).click();
+  await expect(panel.locator('#tool-selection-robot')).toHaveValue('');
+  await expect(panel.locator('#tool-selection-robot option:checked')).toHaveText('IR-R300-270');
+  await expect(panel.locator('#tool-selection-error')).toContainText('부하 사양');
+  await expect(panel.locator('table')).toBeHidden();
+  await panel.locator('#tool-selection-robot').selectOption('S10');
+  await expect(panel.locator('table')).toBeVisible();
+  await expect(panel.locator('#tool-selection-error')).toBeEmpty();
+});
 
 test('Tool 부하 정보 버튼은 가져오기 왼쪽에 있고 Tool 0에서도 단일 모델 정보를 바로 연다', async ({ page }) => {
   test.setTimeout(90000);

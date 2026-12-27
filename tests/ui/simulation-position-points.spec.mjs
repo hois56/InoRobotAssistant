@@ -10,7 +10,8 @@ async function setup(page, model = 'IR-S7-60Z20') {
             restoreMotionProgramFileData, serializeMotionProject, normalizeMotionProject, getPositionPointRecords,
             formatPositionPointRecord, undoLastAction, redoLastAction, handleOlpFolderImport, getOlpProject,
             renderMotionProgramPanel, setJointAngle, capturePositionPointRecord, getMotionSession,
-            applyRobotTravelAxis, savePositionPointRecord, stopActiveRobotMotion };` });
+            applyRobotTravelAxis, savePositionPointRecord, stopActiveRobotMotion,
+            captureRobotMotionStep, updateMotionSessions, runActiveRobotProgram };` });
     });
     await page.goto('/2_3DSimulation/index.html', { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => window.__ptsReady && window.__pts);
@@ -352,6 +353,134 @@ test('실제 P.pts 위치도 이동하고 도달할 수 없는 위치는 로봇�
     expect(await currentPose(page)).toEqual(before);
     expect(await page.evaluate(() => window.__pts.getOlpProject().files.get('P.pts').text)).toBe(text);
     expect(await page.evaluate(() => Boolean(window.__pts.getMotionSession(window.__pts.state.activeProgramRobot)))).toBe(false);
+});
+
+test('P.pts 즉시 이동은 단일 위치 선택만 100%로 실행하고 프로그램 속도는 유지한다', async ({ page }, testInfo) => {
+    await setup(page);
+    const immediate = page.locator('[data-pts-immediate-move]');
+    await expect(immediate).not.toBeChecked();
+    const standardBox = await page.locator('[data-pts-standardized]').boundingBox();
+    const immediateBox = await immediate.boundingBox();
+    expect(immediateBox.x).toBeGreaterThan(standardBox.x + standardBox.width);
+    expect(immediateBox.y).toBeCloseTo(standardBox.y, 0);
+    const first = await currentPose(page);
+    await page.locator('[data-pts-new]').click();
+    await page.evaluate(() => {
+        const a = window.__pts, r = a.state.activeProgramRobot;
+        a.setJointAngle(r.userData.joints[0], 90, false);
+        r.updateMatrixWorld(true);
+        a.state.programSpeedOverride = 1;
+    });
+    const second = await currentPose(page);
+    await page.locator('[data-pts-new]').click();
+    // Standardization registers P[111] before P[110], while the table sorts by ID.
+    const xCell = id => page.locator('[data-pts-row]').filter({ hasText: 'P[' + id + ']' })
+        .locator('[data-pts-edit-field="values"][data-pts-edit-index="0"]');
+    // The short move may already be complete when Playwright regains control.
+    await page.locator('#position-points-panel').evaluate(panel => {
+        const a = window.__pts;
+        a.clickSpeeds = [];
+        panel.addEventListener('click', () => {
+            const motion = a.getMotionSession(a.state.activeProgramRobot);
+            if (motion) a.clickSpeeds.push([motion.steps[0].speed, motion.fixedSpeedOverride]);
+        });
+    });
+    const clicks = () => page.evaluate(() => window.__pts.clickSpeeds);
+    const moving = () => page.evaluate(() => Boolean(window.__pts.getMotionSession(window.__pts.state.activeProgramRobot)));
+    await xCell(111).click();
+    await immediate.check();
+    expect(await clicks()).toEqual([]);
+    await xCell(110).click({ modifiers: ['Shift'] });
+    await xCell(111).click({ modifiers: ['Control'] });
+    expect(await clicks()).toEqual([]);
+    expect(await currentPose(page)).toEqual(second);
+    await xCell(111).click();
+    expect(await clicks()).toEqual([[100, 100]]);
+    await expect.poll(moving).toBe(false);
+    expect((await currentPose(page)).joints[0]).toBeCloseTo(first.joints[0], 2);
+    await expect(xCell(111)).toBeFocused();
+    await page.keyboard.press('ArrowUp');
+    await expect.poll(async () => (await currentPose(page)).joints[0]).toBeCloseTo(second.joints[0], 2);
+    await expect.poll(moving).toBe(false);
+    expect(await page.evaluate(() => window.__pts.state.programSpeedOverride)).toBe(1);
+    await page.locator('#position-points-panel').screenshot({ path: testInfo.outputPath('immediate-move.png') });
+    await immediate.uncheck();
+    await xCell(111).click();
+    expect(await clicks()).toEqual([[100, 100]]);
+});
+
+test('P.pts 즉시 이동은 다른 역기구학 해가 있어도 프로그램 MOVJ 100%와 관절 경로·시간이 같다', async ({ page }) => {
+    test.setTimeout(60000);
+    await setup(page, 'IR-R10H-120');
+    await page.locator('[data-pts-immediate-move]').check();
+    const cases = await page.evaluate(() => {
+        const a = window.__pts, robot = a.state.activeProgramRobot;
+        const program = a.ensureMotionProgram(robot), joints = robot.userData.joints;
+        const place = angles => {
+            joints.forEach((joint, i) => a.setJointAngle(joint, angles[i], false));
+            robot.updateMatrixWorld(true);
+        };
+        return [
+            [[15, -5, 43, 131, 9, -132], [-36, 52, 1, 94, 30, -148]],
+            [[15, -28, 44, -96, -55, 63], [50, 26, 50, -134, -40, 90]],
+            [[30, -20, 40, 40, 0, -40], [30, -20, 40, 45, 0, -45]]
+        ].map(([start, end], index) => {
+            place(end);
+            const point = a.captureRobotMotionStep(robot, { motion: 'MOVJ', speed: 100, pointIndex: 7 });
+            program.steps = [point];
+            program.positions = index === 1 ? [structuredClone(point)] : [];
+            a.renderMotionProgramPanel();
+            const play = immediate => {
+                place(start);
+                a.state.programSpeedOverride = immediate ? 1 : 100;
+                if (immediate) document.querySelector('[data-pts-row] td').click();
+                else a.runActiveRobotProgram();
+                const session = a.getMotionSession(robot);
+                a.updateMotionSessions(session.startAt);
+                const duration = session.segment?.motionDuration ?? 0;
+                const samples = [0.25, 0.5, 0.75, 1].map(fraction => {
+                    a.updateMotionSessions(session.startAt + duration * fraction);
+                    return joints.map(j => j.angle);
+                });
+                return { duration, samples, status: program.status };
+            };
+            return { panel: play(false), immediate: play(true) };
+        });
+    });
+    for (const { panel, immediate } of cases) {
+        expect(panel.status).toBe('completed');
+        expect(panel.duration).toBeGreaterThan(0);
+        expect(immediate.duration).toBe(panel.duration);
+        expect(immediate).toEqual(panel);
+    }
+});
+
+test('P.pts 즉시 이동은 긴 위치표와 프로그램 행을 다시 만들지 않고 선택한 셀을 유지한다', async ({ page }) => {
+    test.setTimeout(60000);
+    await setup(page);
+    await page.locator('[data-pts-new]').click();
+    await page.evaluate(() => {
+        const a = window.__pts, robot = a.state.activeProgramRobot;
+        const program = a.ensureMotionProgram(robot), original = program.positions[0];
+        program.positions = Array.from({ length: 300 }, (_, pointIndex) => ({
+            ...original, id: 'position-' + pointIndex, pointIndex
+        }));
+        program.steps = [{ ...original, id: 'program-step', pointIndex: 0 }];
+        a.setJointAngle(robot.userData.joints[0], 90, false);
+        robot.updateMatrixWorld(true);
+        a.renderMotionProgramPanel();
+    });
+    await page.locator('[data-pts-immediate-move]').check();
+    const target = page.locator('[data-pts-row="position-250"] td').first();
+    const cell = await target.elementHandle();
+    const step = await page.locator('[data-program-step-id="program-step"]').elementHandle();
+    await target.click();
+    await expect.poll(() => page.evaluate(() => window.__pts.ensureMotionProgram(window.__pts.state.activeProgramRobot).status)).toBe('completed');
+    expect(await cell.evaluate(node => node.isConnected)).toBe(true);
+    expect(await step.evaluate(node => node.isConnected)).toBe(true);
+    await expect(target).toBeFocused();
+    await expect(page.locator('[data-pts-update]')).toBeEnabled();
+    expect((await currentPose(page)).joints[0]).toBeCloseTo(20, 2);
 });
 
 test('위치 이동 중에는 중복 실행·위치 수정을 막고 목록의 정지 버튼은 표시하지 않는다', async ({ page }) => {

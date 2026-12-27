@@ -62,7 +62,12 @@ pub(super) const VIEW: Node = tag("aside", &[("id", "position-points-panel"), ("
                 tag("span", &[("data-i18n", "legacy.표준화 모드")], &[text("표준화 모드")]),
             ]),
             text("\n                        "),
-            tag("button", &[("type", "button"), ("data-pts-trajectory", ""), ("data-i18n", "legacy.곡선에서 위치 생성")], &[text("곡선에서 위치 생성")]),
+            tag("label", &[("class", "position-points-immediate-move")], &[
+                tag("input", &[("type", "checkbox"), ("data-pts-immediate-move", ""), ("autocomplete", "off")], &[]),
+                tag("span", &[("data-i18n", "legacy.즉시 이동")], &[text("즉시 이동")]),
+            ]),
+            text("\n                        "),
+            tag("button", &[("type", "button"), ("data-pts-trajectory", ""), ("data-i18n", "legacy.자동 궤적 생성")], &[text("자동 궤적 생성")]),
             text("\n                    "),
         ]),
         text("\n                    "),

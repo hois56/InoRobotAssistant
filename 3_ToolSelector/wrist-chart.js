@@ -1,20 +1,60 @@
 // Shared by direct input, block assembly and the CAD results.
-function showWristManual(name) {
+const uiText=value=>window.InoRobotI18n?window.InoRobotI18n.translate(String(value)):String(value);
+
+function robotSpecText(r) {
+  return r.type === 'scara'
+    ? `${uiText('형식 SCARA')} · ${uiText('정격 부하')} ${r.rated} kg · ${uiText('최대 부하')} ${r.load} kg · ${uiText('J4 정격 관성모멘트')} ${r.i4r} kgm² · ${uiText('J4 허용 관성모멘트')} ${r.i4} kgm²`
+    : `${uiText('허용 질량')} ${r.load} kg · ${uiText('J5 허용 토크')} ${r.t5} N·m · ${uiText('J6 허용 토크')} ${r.t6} N·m · ${uiText('J5 허용 관성모멘트')} ${r.i5} kgm² · ${uiText('J6 허용 관성모멘트')} ${r.i6} kgm²`;
+}
+
+const limitTables = new WeakMap();
+function renderToolLimits(table, rows, translateLabel = value => value) {
+  const { worst, marginsAndVerdicts } = InoSite.loadVerdicts(rows);
+  const classes = ['ok', 'warn', 'ng'];
+  const statuses = ['OK', uiText('OK (마진부족)'), 'NG'];
+  let sizes = limitTables.get(table);
+  if (!sizes) limitTables.set(table, sizes = new Map());
+  let rendered = sizes.get(rows.length);
+  if (!rendered) {
+    rendered = rows.map(() => {
+      const row = table.ownerDocument.createElement('tr');
+      for (let i = 0; i < 5; i++) row.insertCell();
+      return row;
+    });
+    sizes.set(rows.length, rendered);
+  }
+  rows.forEach(([label, value, limit, unit], i) => {
+    const margin = marginsAndVerdicts[i * 2];
+    const verdict = marginsAndVerdicts[i * 2 + 1];
+    const cells = rendered[i].cells;
+    const values = [translateLabel(label), `${value.toFixed(3)} ${unit}`, `${limit.toFixed(unit === 'kgm²' ? 3 : 2)} ${unit}`,
+      `${margin.toFixed(1)}%`, statuses[verdict]];
+    values.forEach((text, j) => {
+      if (cells[j].textContent !== text) cells[j].textContent = text;
+    });
+    if (cells[4].className !== classes[verdict]) cells[4].className = classes[verdict];
+  });
+  if (table.firstElementChild !== rendered[0]) table.replaceChildren(...rendered);
+  return { worst, marginsAndVerdicts };
+}
+
+function showWristManual(name, doc = document) {
   const profile = ToolWrist.profiles[name];
   if (!profile) return;
-  const dialog = document.getElementById('wrist-manual');
+  const dialog = doc.getElementById('wrist-manual');
   const title = `${name} · ${uiText('손목 부하 곡선')} · Fig. ${profile.figure}`;
   dialog.querySelector('h2').textContent = title;
   const image = dialog.querySelector('img');
   image.alt = title + ' (' + profile.masses.join(' / ') + ' kg)';
   image.src = profile.image;
-  dialog.querySelector('a').href = profile.pdf;
+  const link = dialog.querySelector('a');
+  if (link) link.href = profile.pdf;
   dialog.showModal();
 }
 
 function setWristManualButton(button, robot) {
   button.hidden = !ToolWrist.profiles[robot.name];
-  button.onclick = () => showWristManual(robot.name);
+  button.onclick = () => showWristManual(robot.name, button.ownerDocument);
 }
 
 function wristAxisScale(nominal, value, pixels, compact) {

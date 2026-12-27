@@ -4,7 +4,7 @@ import { PANEL_IDS, PANEL_STACK_IDS, panelOpen, panelAvailable, stackPanels, pan
 import { setupOlpLayout } from './olp-layout.mjs?v=20261220-2';
 import { uiText, uiFormat } from './ui-language.mjs';
 import { attachPalletizer, palletizerInverse, palletizerPoseAllowed } from './palletizer.mjs?v=20261226-s7-b7';
-import { createRobotModelPicker } from './robot-model-picker.mjs?v=20261226-row-i18n';
+import { createRobotModelPicker } from './robot-model-picker.mjs?v=20261227-picker';
 import { StandardInputClient } from './standard-input-client.mjs?v=20261114-inputs65-1';
 import { applyCadLightweightGltfUnits } from './gltf-import-units.mjs?v=20261103-1';
 import {
@@ -17,8 +17,8 @@ import {
 
 import * as THREE from 'three';
 import { configureJogHandles } from './jog-handles.mjs?v=20261213-axis-focus-1';
-import { createCurveTrajectoryApp } from './curve-trajectory-app.mjs?v=20261223b1';
-import { curveSegmentKeys, orderConnectedCurves, planarFaceTriangleRanges } from './curve-trajectory-selection.mjs?v=20261117-selection-1';
+import { createCurveTrajectoryApp } from './curve-trajectory-app.mjs?v=20261227';
+import { curveSegmentKeys, orderConnectedCurves, planarFaceTriangleRanges } from './curve-trajectory-selection.mjs?v=20261227';
 import {OlpSocketService} from './olp-socket-service.mjs?v=20261107-vision-1';
 import {evaluateOlpHomeStatus} from './olp-home-status.mjs?v=20261102-generator-2';
 import {OlpTorqueFeedback,sampleOlpJointMotion,finishOlpJointMotion,getOlpJointMotionSample} from './olp-torque-feedback.mjs?v=20261218-setacc-1';
@@ -26,16 +26,17 @@ import {RAPID_MODEL_DATA} from './rapid-model-data.mjs?v=20261226-s7-b10';
 import { resolveRapidDynamicsModel } from './robot-rapid-dynamics.mjs?v=20261226-s7-b10';
 import { motionPolicy, projectMotionSource, planAdaptiveJoint, planPlaybackJoint, planPlaybackLinear,
     planSpc25Transition, withJointDirection, spc25StrokeTiming } from './spc25-motion.mjs?v=20261226-s7-b10';
-import { createPositionPointsUi, nextPositionPointMetadata } from './position-points-ui.mjs?v=20261123-live-settings';
+import { createPositionPointsUi, nextPositionPointMetadata } from './position-points-ui.mjs?v=20261227';
 import { normalizeToolLoad, buildToolParamFile, buildWobjParamFile, combineToolLoads } from './tool-data-core.mjs?v=20261102-dat-export-1';
+import { setupToolSelection } from './tool-selection.mjs?v=20261227';
 import { VIEW_PRESET_COUNT } from './view-preset-core.mjs';
 import { createViewRecording } from './view-recording.mjs?v=20261226-shadow-b5';
 import { disposeContactAO, holdStandardBatches } from './contact-ambient-occlusion.mjs?v=20261226-shadow-b5';
-import { createBackdrop, renderStandard, renderStudio, suspendStudio, disposeStudio, prepareStepSurfaces } from './studio-rendering.mjs?v=20261226-s7-b12&shadow=20261226-b5&navigation=20261226-b1';
+import { createBackdrop, renderStandard, renderStudio, suspendStudio, disposeStudio, prepareStepSurfaces } from './studio-rendering.mjs?v=20261227-r300&shadow=20261226-b5&navigation=20261226-b1';
 import { shareStepGeometry, stepOutlinePositions } from './step-geometry.mjs?v=20261216-large-2';
 import { findOpenStep, openStepKey, rememberOpenStep } from './step-live-import.mjs?v=20261216-step-fast-1';
 import { nearestSurfaceDistance, raycastStepMesh } from './step-picking.mjs?v=20261226-b1';
-import { registerStudioPart, loadStudioParts, loadR16Motor, loadS7Motors } from './studio-parts.mjs?v=20261226-s7-b12';
+import { registerStudioPart, loadStudioParts, loadR16Motor, loadS7Motors } from './studio-parts.mjs?v=20261227-r300';
 import { loadRobotWorkspace } from './robot-workspace.mjs?v=20261226-s7-b2';
 import { usesSoftwareRasterizer, renderPacedSoftwareFrame, RenderFrameLimit } from './software-renderer.mjs?v=frame-limit-1';
 import { ROBOT_MOUNTING_HOLES } from './robot-mounting-holes.mjs?v=20261226-s7-b2';
@@ -44,7 +45,7 @@ import { TeachingPointScene, teachingJointMatrix } from './teaching-point-scene.
 import { buildCleanOutlinePositions, buildRobotOutlinePositions } from './outline-geometry-core.mjs?v=20261213-detail-1';
 import { computeSmoothTriangleNormals } from './smooth-triangle-normals-core.mjs';
 import { SCARA_CONDUIT_FITTINGS, deformScaraConduit, splitScaraGlandGeometry } from './scara-conduit.mjs?v=20261215-record-2';
-import { applyMotorFinish, applyScaraHardwareFinish, attachR16Motors, attachS7Motor } from './robot-hardware.mjs?v=20261226-s7-b12';
+import { applyMotorFinish, applyScaraHardwareFinish, attachR16Motors, attachS7Motor } from './robot-hardware.mjs?v=20261227-r300';
 import { polishScaraSpindle } from './scara-spindle-material.mjs?v=20261123-3';
 import { armQuadrant, scaraArmParameters, sixAxisArmParameters } from './arm-parameter-core.mjs';
 import { inverseJointStep, outsideSixAxisReach, scaraInverse } from './inverse-kinematics.mjs?v=20261216-reach-1';
@@ -242,7 +243,7 @@ import {
     formatOlpTactCsv,
     olpTactMovesForCycle,
     normalizeAddress as normalizeOlpAddress
-} from './olp-project-runtime.mjs?v=20261223b1';
+} from './olp-project-runtime.mjs?v=20261227';
 import {
     COLLABORATION_STATE_INTERVAL_MS,
     MAX_COLLABORATION_MESSAGE_BYTES,
@@ -1409,6 +1410,7 @@ const el = {
     modelSurfaceDepthOffset: document.getElementById('model-surface-depth-offset'),
     modelColorPicker: document.getElementById('model-color-picker'),
     modelToolLoadInfo: document.getElementById('model-tool-load-info'),
+    modelToolRobotSelection: document.getElementById('model-tool-robot-selection'),
     toolLoadInfoPanel: document.getElementById('tool-load-info-panel'),
     toolLoadSelectedName: document.getElementById('tool-load-selected-name'),
     toolLoadModeButtons: [...document.querySelectorAll('[data-tool-load-mode]')],
@@ -13897,6 +13899,56 @@ function setPrimitiveDimensionAxisVisual(
     });
 }
 
+// Place the three projected labels independently of the 3D lines. Read all
+// sizes together, including the wider number input during inline editing.
+function layoutDimensionLabels(container, entries, viewport = null) {
+    if (!container || !entries.length) return;
+    const width = container.clientWidth;
+    const height = container.clientHeight;
+    const view = viewport || { left: 0, top: 0, width, height };
+    const gap = 6;
+    const margin = 4;
+    const placed = [];
+    for (const { label, projected } of entries) {
+        const halfWidth = Math.ceil(label.offsetWidth / 2);
+        const halfHeight = Math.ceil(label.offsetHeight / 2);
+        const minX = margin + halfWidth;
+        const minY = margin + halfHeight;
+        const maxX = width - minX;
+        const maxY = height - minY;
+        const x = THREE.MathUtils.clamp(view.left + (1 + projected.x) * view.width / 2, minX, maxX);
+        const y = THREE.MathUtils.clamp(view.top + (1 - projected.y) * view.height / 2, minY, maxY);
+        const xs = [x], ys = [y];
+        for (const other of placed) {
+            const dx = halfWidth + other.halfWidth + gap;
+            const dy = halfHeight + other.halfHeight + gap;
+            xs.push(other.left - dx, other.left + dx);
+            ys.push(other.top - dy, other.top + dy);
+        }
+        // The closest free position is at the anchor or along a previous
+        // label's edge. Check both directions even when pinned to a corner.
+        let best = { left: x, top: y };
+        let distance = Infinity;
+        for (const left of xs) {
+            if (left < minX || left > maxX) continue;
+            for (const top of ys) {
+                if (top < minY || top > maxY) continue;
+                const d = (left - x) ** 2 + (top - y) ** 2;
+                if (d >= distance || placed.some(other =>
+                    Math.abs(left - other.left) < halfWidth + other.halfWidth + gap &&
+                    Math.abs(top - other.top) < halfHeight + other.halfHeight + gap)) continue;
+                best = { left, top };
+                distance = d;
+            }
+        }
+        placed.push({ label, halfWidth, halfHeight, ...best });
+    }
+    for (const { label, left, top } of placed) {
+        label.style.left = `${left}px`;
+        label.style.top = `${top}px`;
+    }
+}
+
 function updatePlacementDimensionOverlay() {
     const placement = state.placement;
     const overlay = state.primitiveShapeOverlay;
@@ -13928,7 +13980,7 @@ function updatePlacementDimensionOverlay() {
     const labelOffsetX = new THREE.Vector3(0, -15, 0);
     const labelOffsetY = new THREE.Vector3(-15, 0, 0);
     const labelOffsetZ = new THREE.Vector3(15, 15, 0);
-    const placedLabelPositions = [];
+    const labels = [];
     const axes = {
         x: { source: [source, pX], labelOffset: labelOffsetX },
         y: { source: [pX, pY], labelOffset: labelOffsetY },
@@ -13968,31 +14020,11 @@ function updatePlacementDimensionOverlay() {
             );
         }
         const midpoint = labelStart.clone().lerp(labelEnd, 0.8).project(state.camera);
-        const rect = el.canvasContainer?.getBoundingClientRect();
-        const width = el.primitiveDimensionOverlay?.clientWidth || rect?.width || 0;
-        const height = el.primitiveDimensionOverlay?.clientHeight || rect?.height || 0;
-        let left = THREE.MathUtils.clamp((midpoint.x + 1) * 0.5 * width, 42, Math.max(42, width - 42));
-        let top = THREE.MathUtils.clamp((1 - midpoint.y) * 0.5 * height, 22, Math.max(22, height - 22));
-        // A placement can have two or three components that project to nearly
-        // the same screen point. Separate the editable labels in screen space
-        // so each axis remains independently clickable without moving its
-        // dimension line.
-        for (let attempt = 0; attempt < 12 && placedLabelPositions.some((previous) => (
-            Math.abs(left - previous.left) < 92 && Math.abs(top - previous.top) < 28
-        )); attempt += 1) {
-            top = THREE.MathUtils.clamp(top + 32, 22, Math.max(22, height - 22));
-            if (placedLabelPositions.some((previous) => (
-                Math.abs(left - previous.left) < 92 && Math.abs(top - previous.top) < 28
-            ))) {
-                left = THREE.MathUtils.clamp(left + 98, 42, Math.max(42, width - 42));
-            }
-        }
-        placedLabelPositions.push({ left, top });
-        label.style.left = `${left}px`;
-        label.style.top = `${top}px`;
+        labels.push({ label, projected: midpoint });
         if (editingThisLabel) return;
         label.textContent = `${axis.toUpperCase()} = ${formatJogValue(value)} mm`;
     });
+    layoutDimensionLabels(el.primitiveDimensionOverlay, labels);
 }
 
 function updatePrimitiveDimensionOverlay() {
@@ -14026,16 +14058,11 @@ function updatePrimitiveDimensionOverlay() {
     }
     const dimensions = getDimensionEditableShapeDimensions(model);
     if (!dimensions) return;
-    const rect = el.canvasContainer?.getBoundingClientRect();
-    const width = el.primitiveDimensionOverlay?.clientWidth || rect?.width || 0;
-    const height = el.primitiveDimensionOverlay?.clientHeight || rect?.height || 0;
     if (isSketchDimensionShapeModel(model)) {
         updateSketchFeatureDimensionOverlay(model, dimensions, {
             group,
             overlay: state.primitiveShapeOverlay,
-            editingSelectedShape,
-            width,
-            height
+            editingSelectedShape
         });
         return;
     }
@@ -14076,6 +14103,7 @@ function updatePrimitiveDimensionOverlay() {
             dimension: [new THREE.Vector3(x / 2 + 15, y / 2 + 15, 0), new THREE.Vector3(x / 2 + 15, y / 2 + 15, z)]
         }
     };
+    const labels = [];
     Object.entries(anchors).forEach(([axis, anchor]) => {
         const axisGroup = group.children[['x', 'y', 'z'].indexOf(axis)];
         const label = state.primitiveShapeOverlay.labels.get(axis);
@@ -14089,31 +14117,19 @@ function updatePrimitiveDimensionOverlay() {
         const end = model.localToWorld(anchor.dimension[1].clone());
         setPrimitiveDimensionAxisVisual(axisGroup, sourceStart, sourceEnd, start, end);
         const midpoint = start.clone().add(end).multiplyScalar(0.5).project(state.camera);
-        const left = THREE.MathUtils.clamp((midpoint.x + 1) * 0.5 * width, 42, Math.max(42, width - 42));
-        const top = THREE.MathUtils.clamp((1 - midpoint.y) * 0.5 * height, 22, Math.max(22, height - 22));
-        label.hidden = false;
-        // Repainting can happen while the user is typing or moving the pointer.
-        // Keep the active input node intact so a render does not blur it or
-        // replace a partially entered value after the first digit.
-        if (editingSelectedShape && editing.axis === axis && label.contains(editing.input)) {
-            label.style.left = `${left}px`;
-            label.style.top = `${top}px`;
-            return;
-        }
+        labels.push({ label, projected: midpoint });
+        if (editingSelectedShape && editing.axis === axis && label.contains(editing.input)) return;
         const labelAxis = isRoundShape && axis === 'x' ? 'Ø' : axis.toUpperCase();
         const labelValue = isRoundShape && axis === 'x' ? dimensions.x : dimensions[axis];
         label.textContent = `${labelAxis} = ${formatJogValue(labelValue)} mm`;
-        label.style.left = `${left}px`;
-        label.style.top = `${top}px`;
     });
+    layoutDimensionLabels(el.primitiveDimensionOverlay, labels);
 }
 
 function updateSketchFeatureDimensionOverlay(model, dimensions, {
     group,
     overlay,
-    editingSelectedShape,
-    width,
-    height
+    editingSelectedShape
 }) {
     model.updateMatrixWorld(true);
     const x = dimensions.x;
@@ -14133,7 +14149,7 @@ function updateSketchFeatureDimensionOverlay(model, dimensions, {
             dimension: [new THREE.Vector3(x / 2 + 15, y / 2 + 15, -z / 2), new THREE.Vector3(x / 2 + 15, y / 2 + 15, z / 2)]
         }
     };
-    const placedLabelPositions = [];
+    const labels = [];
     Object.entries(anchors).forEach(([axis, anchor]) => {
         const axisGroup = group.children[['x', 'y', 'z'].indexOf(axis)];
         const label = overlay.labels.get(axis);
@@ -14145,30 +14161,13 @@ function updateSketchFeatureDimensionOverlay(model, dimensions, {
         const end = model.localToWorld(anchor.dimension[1].clone());
         setPrimitiveDimensionAxisVisual(axisGroup, sourceStart, sourceEnd, start, end);
         const midpoint = start.clone().add(end).multiplyScalar(0.5).project(state.camera);
-        let left = THREE.MathUtils.clamp((midpoint.x + 1) * 0.5 * width, 42, Math.max(42, width - 42));
-        let top = THREE.MathUtils.clamp((1 - midpoint.y) * 0.5 * height, 22, Math.max(22, height - 22));
-        for (let attempt = 0; attempt < 12 && placedLabelPositions.some((previous) => (
-            Math.abs(left - previous.left) < 92 && Math.abs(top - previous.top) < 28
-        )); attempt += 1) {
-            top = THREE.MathUtils.clamp(top + 32, 22, Math.max(22, height - 22));
-            if (placedLabelPositions.some((previous) => (
-                Math.abs(left - previous.left) < 92 && Math.abs(top - previous.top) < 28
-            ))) {
-                left = THREE.MathUtils.clamp(left + 98, 42, Math.max(42, width - 42));
-            }
-        }
-        placedLabelPositions.push({ left, top });
+        labels.push({ label, projected: midpoint });
         label.hidden = false;
         const editing = state.primitiveShapeOverlay.editing;
-        if (editingSelectedShape && editing?.axis === axis && label.contains(editing.input)) {
-            label.style.left = `${left}px`;
-            label.style.top = `${top}px`;
-            return;
-        }
+        if (editingSelectedShape && editing?.axis === axis && label.contains(editing.input)) return;
         label.textContent = `${axis.toUpperCase()} = ${formatJogValue(dimensions[axis])} mm`;
-        label.style.left = `${left}px`;
-        label.style.top = `${top}px`;
     });
+    layoutDimensionLabels(el.primitiveDimensionOverlay, labels);
 }
 
 function disposePrimitiveDimensionOverlay() {
@@ -14218,6 +14217,7 @@ function beginPlacementDimensionLabelEdit(axis) {
     };
     state.primitiveShapeOverlay.editing = edit;
     label.replaceChildren(input);
+    updatePrimitiveDimensionOverlay();
     state.controls.enabled = false;
     setTransformHandlesEnabled(false);
     setBaseJogGizmoEnabled(false);
@@ -14314,6 +14314,7 @@ function beginPrimitiveDimensionLabelEdit(axis) {
     };
     state.primitiveShapeOverlay.editing = edit;
     label.replaceChildren(input);
+    updatePrimitiveDimensionOverlay();
     state.controls.enabled = false;
     setTransformHandlesEnabled(false);
     setBaseJogGizmoEnabled(false);
@@ -17811,6 +17812,8 @@ function updateMeasurementLabelPositions() {
         || !el.canvasContainer || !state.camera || !state.renderer) return;
     const rendererBounds = state.renderer.domElement.getBoundingClientRect();
     const containerBounds = el.canvasContainer.getBoundingClientRect();
+    const orthogonal = state.measurement.displayMode === 'orthogonal';
+    const labels = [];
     state.measurement.labelElements.forEach((label) => {
         const worldPoint = label._measurementWorldPoint;
         if (!worldPoint) {
@@ -17821,12 +17824,23 @@ function updateMeasurementLabelPositions() {
         const visible = projected.z >= -1 && projected.z <= 1;
         label.classList.toggle('hidden', !visible);
         if (!visible) return;
+        label.classList.toggle('axis-dimension', orthogonal);
+        if (orthogonal) {
+            labels.push({ label, projected });
+            return;
+        }
         const x = rendererBounds.left - containerBounds.left
             + (projected.x * 0.5 + 0.5) * rendererBounds.width;
         const y = rendererBounds.top - containerBounds.top
             + (-projected.y * 0.5 + 0.5) * rendererBounds.height;
         label.style.left = `${x}px`;
         label.style.top = `${y}px`;
+    });
+    if (orthogonal) layoutDimensionLabels(el.canvasContainer, labels, {
+        left: rendererBounds.left - containerBounds.left,
+        top: rendererBounds.top - containerBounds.top,
+        width: rendererBounds.width,
+        height: rendererBounds.height
     });
 }
 
@@ -20977,6 +20991,7 @@ function setupEventListeners() {
         const model = getSelectedArmLoadModel();
         if (model) setArmLoadVisibility(model, el.armLoadVisible.checked);
     });
+    toolSelection = setupToolSelection(el.toolLoadInfoPanel, mountedToolLoad);
     el.toolLoadModeButtons.forEach((button) => {
         button.addEventListener('click', () => updateToolLoadMode(button.dataset.toolLoadMode));
     });
@@ -21128,11 +21143,13 @@ function setupEventListeners() {
         closeModelContextMenu();
         if (target?.model && !target.part) openZeroPointEditor(target.model, { allowDuringMotion: true });
     });
-    el.modelToolLoadInfo?.addEventListener('click', () => {
-        const target = getModelContextTarget();
-        if (target?.model && !target.part) openToolLoadInfoPanel(target.model);
-        else closeModelContextMenu();
-    });
+    for (const button of [el.modelToolLoadInfo, el.modelToolRobotSelection]) {
+        button.addEventListener('click', () => {
+            const target = getModelContextTarget();
+            if (target?.model && !target.part) openToolLoadInfoPanel(target.model, button === el.modelToolRobotSelection);
+            else closeModelContextMenu();
+        });
+    }
     el.modelColorPicker?.addEventListener('input', () => {
         const target = getModelContextTarget();
         if (target) {
@@ -26113,8 +26130,8 @@ function openModelContextMenu(event, model, part = null) {
             || model.userData.placement !== 'tcp'
             || !model.userData.attachmentHost;
     }
-    if (el.modelToolLoadInfo) {
-        el.modelToolLoadInfo.hidden = Boolean(part)
+    for (const button of [el.modelToolLoadInfo, el.modelToolRobotSelection]) {
+        button.hidden = Boolean(part)
             || model.userData.placement !== 'tcp'
             || !model.userData.attachmentHost;
     }
@@ -26505,7 +26522,9 @@ function renderToolLoadMetric(output, values, labels) {
     }));
 }
 
+let toolSelection;
 function renderToolLoadResult(result) {
+    toolSelection?.update(state.toolLoadInfo.selectedModel, result);
     if (!el.toolLoadResultMass) return;
     if (!result) {
         el.toolLoadResultMass.textContent = '-';
@@ -26692,6 +26711,7 @@ function renderToolLoadInfoPanel() {
         panel.classList.add('panel-user-hidden');
         state.toolLoadInfo.selectedModel = null;
         state.toolLoadInfo.result = null;
+        toolSelection?.reset(null);
         return;
     }
     model.userData.toolLoadProperties = normalizeToolLoadProperties(model.userData.toolLoadProperties);
@@ -26701,17 +26721,19 @@ function renderToolLoadInfoPanel() {
     calculateToolLoadInfo();
 }
 
-function openToolLoadInfoPanel(model) {
+function openToolLoadInfoPanel(model, selection = false) {
     if (!model || model.userData.placement !== 'tcp' || !state.models.includes(model)) return;
     closeModelContextMenu();
     state.toolLoadInfo.selectedModel = model;
     state.toolLoadInfo.error = '';
+    toolSelection.reset(model, selection);
     el.toolLoadInfoPanel?.classList.remove('hidden', 'panel-user-hidden');
     renderToolLoadInfoPanel();
     bringPanelToFront('tool-load-info-panel');
 }
 
 function closeToolLoadInfoPanel() {
+    toolSelection.reset(null);
     state.toolLoadInfo.selectedModel = null;
     state.toolLoadInfo.result = null;
     el.toolLoadInfoPanel?.classList.add('panel-user-hidden');
@@ -41464,16 +41486,20 @@ function positionPointToRecord(robot, point) {
         externalAxes: [...(point.externalAxes || [0, 0, 0, 0, 0, 0])] };
 }
 
+function positionFileRecord(record) {
+    return { ...record,
+        key: `${record.sourceSymbol || 'P'}:${record.index}`, symbol: record.sourceSymbol || 'P', label: record.name,
+        values: Array.from({ length: 6 }, (_, i) => record.values[i] ?? 0),
+        armParameters: Array.from({ length: 4 }, (_, i) => record.armParameters[i] ?? 0),
+        externalAxes: Array.from({ length: 6 }, (_, i) => record.externalAxes[i] ?? 0) };
+}
+
 function getPositionPointRecords() {
     const robot = getOlpRobot();
     if (!robot) return [];
     const file = getPositionPointsFile(robot);
     if (state.olp.enabled && getOlpProject(robot) && !file) return [];
-    if (file) return file.records.map(record => ({ ...record,
-        key: `${record.sourceSymbol || 'P'}:${record.index}`, symbol: record.sourceSymbol || 'P', label: record.name,
-        values: Array.from({ length: 6 }, (_, i) => record.values[i] ?? 0),
-        armParameters: Array.from({ length: 4 }, (_, i) => record.armParameters[i] ?? 0),
-        externalAxes: Array.from({ length: 6 }, (_, i) => record.externalAxes[i] ?? 0) }));
+    if (file) return file.records.map(positionFileRecord);
     return getSimulationPositionPoints(ensureMotionProgram(robot)).map(point => positionPointToRecord(robot, point));
 }
 
@@ -41584,27 +41610,54 @@ function savePositionPointRecord(record, sourceKey) {
     return point.id;
 }
 
-function movePositionPointRecord(key) {
+function requirePointMoveRobot() {
     const robot = getOlpRobot();
     if (!robot) throw new Error(uiText('Select one robot before moving to a point.'));
     if (isVirtualControllerActiveForRobot(robot)) {
         throw new Error(uiText('Point movement is unavailable while a controller is connected to this robot.'));
     }
     if (isMotionActive()) throw new Error(uiText('Stop this robot motion before moving to a point.'));
-    const record = getPositionPointRecords().find(point => point.key === key);
-    if (!record) throw new Error(uiText('수정할 위치 포인트를 찾을 수 없습니다.'));
+    return robot;
+}
+
+function movePositionPointRecord(key, { immediate = false } = {}) {
+    const robot = requirePointMoveRobot();
+    const file = getPositionPointsFile(robot);
+    const saved = !file && !(state.olp.enabled && getOlpProject(robot))
+        ? getSimulationPositionPoints(ensureMotionProgram(robot)).find(point => point.id === key) : null;
+    const source = file?.records.find(point => `${point.sourceSymbol || 'P'}:${point.index}` === key);
+    if (!saved && !source) throw new Error(uiText('수정할 위치 포인트를 찾을 수 없습니다.'));
+    const record = saved ? positionPointToRecord(robot, saved) : positionFileRecord(source);
+    startPositionPointMove(robot, record, saved, immediate);
+}
+
+function moveCurvePreviewPoint(route, index) {
+    const robot = requirePointMoveRobot();
+    if (robot !== route.robot || state.autoPath.planning) throw new Error(uiText('활성 로봇을 선택하세요.'));
+    startPositionPointMove(robot, route.records[index], route.positions[index], true);
+}
+
+function startPositionPointMove(robot, record, saved, immediate) {
+    // Solving a saved TCP from the current pose can select another joint
+    // configuration. Start with the actual program target, just like MOVJ.
+    // Cartesian-only files still need IK, as do changed TCP/Wobj frames.
+    const target = immediate && saved ? saved : null;
     const step = {
         // Use a separate playback snapshot so the saved point and program stay intact.
         id: createMotionId('position-move'), name: `${record.symbol || 'P'}[${record.index}]`,
-        motion: 'MOVJ', speed: getDefaultMotionSpeed(robot, 'MOVJ'), pointIndex: record.index,
+        motion: 'MOVJ', speed: immediate ? 100 : getDefaultMotionSpeed(robot, 'MOVJ'), pointIndex: record.index,
         label: '', armParameters: [...record.armParameters], armParametersExplicit: true,
-        externalAxes: [...record.externalAxes], joints: robot.userData.joints.map(joint => joint.angle),
-        tcp: { position: record.values.slice(0, 3),
+        externalAxes: [...record.externalAxes],
+        joints: target?.joints?.length === robot.userData.joints.length
+            ? [...target.joints] : robot.userData.joints.map(joint => joint.angle),
+        tcp: target ? { position: [...target.tcp.position], quaternion: [...target.tcp.quaternion] }
+            : { position: record.values.slice(0, 3),
             quaternion: quaternionFromPointRotation(robot, record.values[5], record.values[4], record.values[3]).toArray() }
     };
     // The normal motion path validates IK, applies the selected Wobj and moves
     // external axes together with the joints, including stop/collision handling.
-    startRobotMotionPlans([{ robot, steps: [step], repeat: false, reverseRepeat: false, controlScope: 'robot' }]);
+    startRobotMotionPlans([{ robot, steps: [step], repeat: false, reverseRepeat: false, controlScope: 'robot' }],
+        { immediatePointMove: immediate });
     if (!getMotionSession(robot)) throw new Error(uiText('모션 경로 검증에 실패했습니다.'));
 }
 
@@ -41822,21 +41875,23 @@ function setMotionProgramStatus(message, type = '', replacements = {}) {
 function collectCurveTrajectoryFeatures(model) {
     model.updateWorldMatrix(true, true);
     const curves = [];
-    const add = (points, closed, matrix, label, mesh = null) => {
+    const add = (points, closed, matrix, label, mesh = null, circular = false) => {
         if (points.length < 2) return;
-        curves.push({ points: points.map(point => new THREE.Vector3(...point).applyMatrix4(matrix).toArray()), closed, label, mesh });
+        const normal = mesh ? null : new THREE.Vector3(0,0,1).applyNormalMatrix(new THREE.Matrix3().getNormalMatrix(matrix));
+        curves.push({ points: points.map(point => new THREE.Vector3(...point).applyMatrix4(matrix).toArray()), closed, label, mesh, circular, normal });
     };
     const profiles = getSketchFeatureEntities(model).flatMap(entity => [entity, ...(entity.holes || [])]).filter(entity => entity.type !== 'text');
     if (profiles.length) {
         const offset = getSketchFeatureOriginOffset(model);
         profiles.forEach(entity => add(getSketchFeatureEntityPoints(entity, 0).map(p => p.sub(offset).toArray()),
-            entity.type !== 'line' && entity.closed !== false, model.matrixWorld, entity.type));
+            entity.type !== 'line' && entity.closed !== false, model.matrixWorld, entity.type, null, entity.type === 'circle'));
     } else if (isCad2dModel(model)) {
         for (const entity of model.userData.cadDocument?.entities || []) {
             const layer = model.userData.cadLayerGroups?.get(entity.layerId) || model;
             if (!layer.visible || model.userData.cadLayerVisibility?.[entity.layerId] === false) continue;
             if (entity.renderType === 'point' || entity.geometry?.kind === 'text') continue;
-            add((entity.renderPoints || []).map(p => [p[0], p[1], 0]), entity.closed, layer.matrixWorld, entity.type);
+            add((entity.renderPoints || []).map(p => [p[0], p[1], 0]), entity.closed, layer.matrixWorld, entity.type,
+                null, ['circle','arc'].includes(entity.geometry?.kind));
         }
     } else {
         model.traverse(mesh => {
@@ -41879,10 +41934,57 @@ function collectCurveTrajectoryFaceFeatures(model, hit, curves) {
         additions.forEach((curve, index) => matched.push({ ...curve, face: { object: mesh, faceIndex: hit.faceIndex },
             index: `${faceKey}:boundary:${boundaries.indexOf(boundary)}:${index}` }));
     }
-    return orderConnectedCurves(matched);
+    const triangle = new THREE.Triangle();
+    const vertex = i => geometry.index ? geometry.index.getX(i) : i;
+    const i = hit.faceIndex * 3;
+    triangle.setFromAttributeAndIndices(geometry.attributes.position, vertex(i), vertex(i+1), vertex(i+2));
+    const normal = triangle.getNormal(new THREE.Vector3()).applyNormalMatrix(new THREE.Matrix3().getNormalMatrix(mesh.matrixWorld));
+    const referenceFace = { object: mesh, faceIndex: hit.faceIndex, triangleRanges };
+    return orderConnectedCurves(matched).map(curve => ({ ...curve, normal, face: referenceFace }));
 }
 
-function buildCurvePositionData({ robot, points, options }) {
+function prepareCurveRoute(robot, points, options, normal, surfaceNormals) {
+    const base = getRobotControllerBaseFrame(robot);
+    const baseRotation = base.getWorldQuaternion(new THREE.Quaternion());
+    const tcp = baseRotation.clone().multiply(getCurrentTcpPoseBase(robot).quaternion);
+    const correction = new THREE.Quaternion().setFromEuler(new THREE.Euler(...options.rotation.map(THREE.MathUtils.degToRad), 'ZYX'));
+    const follow = options.orientation === 'tangent' || options.orientation === 'surface';
+    const align = options.orientation !== 'fixed';
+    if (align && !normal?.lengthSq()) throw new Error('기준면 또는 평면 스케치를 선택하세요.');
+    const axis = align ? normal.clone().negate() : new THREE.Vector3(0,0,1).applyQuaternion(tcp);
+    const reference = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,0,1).applyQuaternion(tcp), axis).multiply(tcp);
+    const closed = points[0].every((v,i) => Math.abs(v-points.at(-1)[i]) < 1e-7);
+    const orientations = points.map((point,i) => {
+        let q = reference.clone();
+        if (follow) {
+            const z = surfaceNormals ? surfaceNormals[i].clone().negate() : axis;
+            const prev = points[i-1] || (closed ? points.at(-2) : point);
+            const next = points[i+1] || (closed ? points[1] : point);
+            const x = new THREE.Vector3(...next).sub(new THREE.Vector3(...point)).normalize()
+                .add(new THREE.Vector3(...point).sub(new THREE.Vector3(...prev)).normalize()).projectOnPlane(z);
+            if (x.lengthSq() < 1e-12) throw new Error('진행 방향을 결정할 수 없습니다.');
+            x.normalize();
+            q.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, new THREE.Vector3().crossVectors(z,x), z));
+        }
+        return q.multiply(correction).normalize();
+    });
+    const retract = (index, distance) => new THREE.Vector3(0,0,-distance).applyQuaternion(orientations.at(index))
+        .add(new THREE.Vector3(...points.at(index))).toArray();
+    if (options.approach) {
+        points.unshift(retract(0, options.approach));
+        orientations.unshift(orientations[0]);
+    }
+    if (options.depart) {
+        points.push(retract(-1, options.depart));
+        orientations.push(orientations.at(-1));
+    }
+    const inverse = baseRotation.invert();
+    return { robot, points, options, rotations: orientations.map(q => inverse.clone().multiply(q).normalize()),
+        tool: robot.userData.activeTcpProfileIndex ?? 0, wobj: resolveWorkObjectIndex(robot.userData.activeWorkObjectIndex) };
+}
+
+function buildCurvePositionData(route) {
+    const { robot, points, options, rotations } = route;
     if (!robot || robot !== getOlpRobot() || !state.models.includes(robot)) throw new Error(uiText('활성 로봇을 선택하세요.'));
     if (!Array.isArray(points) || !points.length || points.length > 2000
         || points.some(point => !Array.isArray(point) || point.length !== 3 || !point.every(Number.isFinite))
@@ -41895,6 +41997,9 @@ function buildCurvePositionData({ robot, points, options }) {
     }
     const used = new Set(getPositionPointRecords().filter(record => record.symbol === 'P').map(record => record.index));
     if (points.some((_, index) => used.has(first + index))) throw new Error(uiText('이미 사용 중인 포인트 번호입니다.'));
+    // A preview move changes the live TCP, arm configuration and IK seed.
+    // Check and save the displayed snapshot after revalidating its point numbers.
+    if (route.positions) return { positions: route.positions, records: route.records };
     const quaternion = getCurrentTcpPoseBase(robot).quaternion.multiply(new THREE.Quaternion().setFromEuler(
         new THREE.Euler(...options.rotation.map(THREE.MathUtils.degToRad), 'ZYX'))).normalize();
     const base = getRobotControllerBaseFrame(robot);
@@ -41904,11 +42009,62 @@ function buildCurvePositionData({ robot, points, options }) {
         const pointIndex = first + index;
         const saved = captureRobotMotionStep(robot, { motion: 'MOVL', pointIndex, label: `Curve_${pointIndex}` });
         // A registered position stores Cartesian data. Joints remain an IK seed for a later explicit move.
-        saved.tcp = captureMotionPointCoordinates(robot, { position: new THREE.Vector3(...point).applyMatrix4(inverse), quaternion });
+        saved.tcp = captureMotionPointCoordinates(robot, { position: new THREE.Vector3(...point).applyMatrix4(inverse), quaternion: rotations?.[index] ?? quaternion });
+        if (rotations && options.orientation !== 'fixed' && robot.userData.manifest?.robotType === 'scara'
+            && motionStepTargetPose(saved, robot).quaternion.angleTo(rotations[index]) > 1e-5) {
+            throw new Error(uiText('이 로봇으로 선택한 자세를 표현할 수 없습니다.'));
+        }
         saved.armParametersExplicit = true;
         return saved;
     });
     return { positions, records: positions.map(point => positionPointToRecord(robot, point)) };
+}
+
+async function checkCurveRoute(route, cancelled) {
+    const { robot, options } = route;
+    const { positions } = buildCurvePositionData(route);
+    const joints = () => robot.userData.joints.map(joint => joint.angle);
+    const original = joints(), evaluator = createAutoPathCollisionEvaluator(robot, original);
+    if (!evaluator.collisionModels.includes(robot)) throw new Error(uiText('활성 로봇을 충돌 검사 대상으로 준비할 수 없습니다.'));
+    let seed = original;
+    for (const [index, step] of positions.entries()) {
+        if (cancelled() || robot !== getOlpRobot() || joints().some((v,i) => Math.abs(v-original[i]) > 1e-6)) return null;
+        let blocked = false;
+        try {
+            withCollisionPoseProbe(() => {
+                applyPlanningJointAngles(robot, seed);
+                solveMovlSamples(robot, motionStepTargetPose(step, robot), '', {
+                    minSamples: 2,
+                    isStateSafe(angles) {
+                        blocked = !evaluator.isSafe(angles);
+                        // The collision evaluator restores the scene after each probe.
+                        applyPlanningJointAngles(robot, angles);
+                        return !blocked;
+                    }
+                });
+                seed = joints();
+            });
+        } catch (error) {
+            if (!blocked && !error.message.includes('unreachable or outside joint limits')) throw error;
+            return { index: options.firstIndex+index, blocked };
+        } finally { applyPlanningJointAngles(robot, original); }
+        if (index % 8 === 7) await new Promise(resolve => requestAnimationFrame(resolve));
+    }
+    return { passed:true };
+}
+
+async function exportCurveProgram({ robot, program, records }) {
+    if (robot !== getOlpRobot()) throw new Error(uiText('활성 로봇을 선택하세요.'));
+    const points = normalizeExportedPFileContent(records.map(record => formatPositionPointRecordLine({
+        pointIndex: record.index, coordinates: record.values, armParameters: record.armParameters,
+        externalAxes: record.externalAxes, label: record.label
+    })).join('\n'));
+    const chunks = [];
+    await writeWorkspaceArchive([
+        { name: 'main.pro', blob: new Blob([program.text]) },
+        { name: 'P.pts', blob: new Blob([points]) }
+    ], { write: chunk => { chunks.push(chunk); } });
+    downloadGeneratedModelBlob(new Blob(chunks, { type:'application/zip' }), 'CurveTrajectory.zip');
 }
 
 function applyCurveTrajectory(route) {
@@ -41963,7 +42119,15 @@ const curveTrajectoryApp = createCurveTrajectoryApp({
     modelLabel: displayNameForModelTree,
     curves: collectCurveTrajectoryFeatures, faceCurves: collectCurveTrajectoryFaceFeatures,
     faceKey: hit => getSimulationSnapFaceTriangleRanges(hit.object, hit.faceIndex).key,
-    apply: applyCurveTrajectory, positionData: buildCurvePositionData,
+    apply: applyCurveTrajectory, positionData: buildCurvePositionData, prepare: prepareCurveRoute, check: checkCurveRoute,
+    exportProgram: exportCurveProgram, movePoint: moveCurvePreviewPoint,
+    frameKey(robot) {
+        const base = getRobotControllerBaseFrame(robot);
+        base.updateWorldMatrix(true, false);
+        const { tcpFrame, activeWorkObjectIndex } = robot.userData;
+        const work = getWorkObjectData(robot, activeWorkObjectIndex);
+        return JSON.stringify([base.matrixWorld.elements, tcpFrame.position, tcpFrame.quaternion, work.position, work.rotation]);
+    },
     nextIndex: () => Math.max(-1, ...getPositionPointRecords().filter(record => record.symbol === 'P').map(record => record.index)) + 1,
     context: () => {
         const robot = getOlpRobot();
@@ -42568,6 +42732,17 @@ async function collectAutoPathTeachingCandidates(
     return candidates;
 }
 
+// Insert the midpoint without moving any existing collision probes.
+function motionSamples(required, includeMidpoint = true) {
+    const count = Math.max(1, Math.ceil(required));
+    const extra = includeMidpoint && count % 2 === 1;
+    const middle = (count + 1) / 2;
+    return {
+        total: count + Number(extra),
+        fraction: i => extra && i >= middle ? (i === middle ? 0.5 : (i - 1) / count) : i / count
+    };
+}
+
 function autoPathJointEdgeChecker(evaluator, bounds, isStateSafe = evaluator.isSafe, onBlocked = null) {
     return (from, to) => {
         const distance = Math.sqrt(from.reduce((sum, value, index) => {
@@ -42580,9 +42755,9 @@ function autoPathJointEdgeChecker(evaluator, bounds, isStateSafe = evaluator.isS
         // Normalized joint distance alone can jump across a thin CAD bar.
         // Keep the original configuration-space density while also limiting
         // each physical joint step so a MOVJ edge cannot tunnel through it.
-        const segments = Math.max(1, Math.ceil(Math.max(distance / 0.08, maximumJointTravel)));
-        for (let index = 1; index <= segments; index += 1) {
-            const alpha = index / segments;
+        const samples = motionSamples(Math.max(distance / 0.08, maximumJointTravel));
+        for (let index = 1; index <= samples.total; index += 1) {
+            const alpha = samples.fraction(index);
             const sample = from.map((value, jointIndex) => value + (to[jointIndex] - value) * alpha);
             if (!isStateSafe(sample)) {
                 if (typeof onBlocked === 'function') {
@@ -42615,58 +42790,62 @@ async function solveAutoPathLinear(
 ) {
     const distance = startPose.position.distanceTo(targetPose.position);
     const rotation = THREE.MathUtils.radToDeg(startPose.quaternion.angleTo(targetPose.quaternion));
-    const samples = Math.max(1, Math.min(240, Math.ceil(Math.max(
+    // The taught endpoint may be allowed to touch the fixture. Always test
+    // the interior too, even when a short stroke fits into one sample.
+    const { total: samples, fraction } = motionSamples(Math.max(
         distance / MOTION_MOVL_SAMPLE_DISTANCE,
         rotation / MOTION_MOVL_SAMPLE_ANGLE
-    ))));
+    ));
     const fail = (details = null) => {
-        applyPlanningJointAngles(robot, startAngles);
         if (details && typeof onBlocked === 'function') onBlocked(details);
         return null;
     };
     const path = [startAngles.slice()];
     let seed = startAngles.slice();
-    for (let sampleIndex = 1; sampleIndex <= samples; sampleIndex += 1) {
-        if (shouldCancel()) throw new Error('경로 계산을 취소했습니다.');
-        if (performance.now() >= deadline) {
-            return fail();
-        }
-        const alpha = sampleIndex / samples;
-        const pose = {
-            position: new THREE.Vector3().fromArray(interpolateLinearPosition(
-                startPose.position.toArray(), targetPose.position.toArray(), alpha
-            )),
-            quaternion: new THREE.Quaternion().fromArray(slerpQuaternion(
-                startPose.quaternion.toArray(), targetPose.quaternion.toArray(), alpha
-            )).normalize()
-        };
-        applyPlanningJointAngles(robot, seed);
-        const ik = solveRobotIK(robot, pose, {
-            positionTolerance: 0.8,
-            rotationTolerance: THREE.MathUtils.degToRad(0.5)
-        });
-        if (!ik.success) return fail();
-        seed = robot.userData.joints.map((joint) => joint.angle);
-        if (sampleIndex === samples && Array.isArray(finalAngles)) {
-            // A taught endpoint must be on the continuously solved IK branch.
-            if (seed.some((angle, index) => Math.abs(angle - finalAngles[index])
-                > (robot.userData.joints[index].definition.type === 'prismatic' ? 0.8 : 1))) return fail();
-            applyPlanningJointAngles(robot, finalAngles);
-            seed = finalAngles.slice();
-        }
-        if (!(allowUnsafeTarget && sampleIndex === samples) && !isStateSafe(seed)) {
-            return fail({
-                blockedAngles: seed.slice(),
-                blockedPose: pose,
-                hits: typeof evaluator.getHits === 'function' ? evaluator.getHits(seed) : []
+    try {
+        for (let sampleIndex = 1; sampleIndex <= samples; sampleIndex += 1) {
+            if (shouldCancel()) throw new Error('경로 계산을 취소했습니다.');
+            if (performance.now() >= deadline) {
+                return fail();
+            }
+            const alpha = fraction(sampleIndex);
+            const pose = {
+                position: new THREE.Vector3().fromArray(interpolateLinearPosition(
+                    startPose.position.toArray(), targetPose.position.toArray(), alpha
+                )),
+                quaternion: new THREE.Quaternion().fromArray(slerpQuaternion(
+                    startPose.quaternion.toArray(), targetPose.quaternion.toArray(), alpha
+                )).normalize()
+            };
+            applyPlanningJointAngles(robot, seed);
+            const ik = solveRobotIK(robot, pose, {
+                positionTolerance: 0.8,
+                rotationTolerance: THREE.MathUtils.degToRad(0.5)
             });
+            if (!ik.success) return fail();
+            seed = robot.userData.joints.map((joint) => joint.angle);
+            if (sampleIndex === samples && Array.isArray(finalAngles)) {
+                // A taught endpoint must be on the continuously solved IK branch.
+                if (seed.some((angle, index) => Math.abs(angle - finalAngles[index])
+                    > (robot.userData.joints[index].definition.type === 'prismatic' ? 0.8 : 1))) return fail();
+                applyPlanningJointAngles(robot, finalAngles);
+                seed = finalAngles.slice();
+            }
+            if (!(allowUnsafeTarget && sampleIndex === samples) && !isStateSafe(seed)) {
+                return fail({
+                    blockedAngles: seed.slice(),
+                    blockedPose: pose,
+                    hits: typeof evaluator.getHits === 'function' ? evaluator.getHits(seed) : []
+                });
+            }
+            path.push(seed.slice());
+            if (typeof report === 'function') report(sampleIndex, samples);
+            if (sampleIndex % 12 === 0) await new Promise((resolve) => requestAnimationFrame(resolve));
         }
-        path.push(seed.slice());
-        if (typeof report === 'function') report(sampleIndex, samples);
-        if (sampleIndex % 12 === 0) await new Promise((resolve) => requestAnimationFrame(resolve));
+        return path;
+    } finally {
+        applyPlanningJointAngles(robot, startAngles);
     }
-    applyPlanningJointAngles(robot, startAngles);
-    return path;
 }
 
 function createAutoPathCartesianEdgeChecker(robot, evaluator, isStateSafe, shouldCancel, deadline, heldQuaternion = null) {
@@ -44487,6 +44666,11 @@ function renderMotionProgramPanel() {
             el.programStepList.appendChild(row);
         });
     }
+    refreshProgramControls(robots, robot, program);
+    restoreProgramStepInputFocus(focusState);
+}
+
+function refreshProgramControls(robots, robot, program) {
     syncMotionRepeatControl();
     const selected = program?.steps.find((step) => step.id === program.selectedStepId) || null;
     const activeRobotSession = getMotionSession(robot);
@@ -44517,7 +44701,16 @@ function renderMotionProgramPanel() {
     updateOlpProgramPanelUi();
     updatePanelLauncher('program-panel');
     if (state.autoPath.active) refreshAutoPathUi();
-    restoreProgramStepInputFocus(focusState);
+}
+
+function refreshImmediatePointMoveUi() {
+    // This single-step playback changes the pose and locks, not the point
+    // records or program. Preserve both tables, focus and scroll position.
+    positionPointsUi?.syncControls();
+    curveTrajectoryApp.syncMoveControls();
+    const robot = state.activeProgramRobot;
+    updateCycleTimeReadout(performance.now(), true);
+    refreshProgramControls(getArticulatedRobots(), robot, robot && ensureMotionProgram(robot));
 }
 
 function findProgramRobot(instanceId) {
@@ -49863,17 +50056,18 @@ function validateMovjTarget(robot, step) {
     });
 }
 
-function solveMovlSamples(robot, target, label, { isStateSafe = null } = {}) {
+function solveMovlSamples(robot, target, label, { isStateSafe = null, minSamples = 1 } = {}) {
     const start = getCurrentTcpPoseBase(robot);
     const distance = start.position.distanceTo(target.position);
     const rotation = THREE.MathUtils.radToDeg(start.quaternion.angleTo(target.quaternion));
-    const samples = Math.max(1, Math.min(240, Math.ceil(Math.max(
+    const required = Math.max(minSamples, Math.min(240, Math.ceil(Math.max(
         distance / MOTION_MOVL_SAMPLE_DISTANCE,
         rotation / MOTION_MOVL_SAMPLE_ANGLE
     ))));
+    const samples = motionSamples(required, Boolean(isStateSafe));
     let seedAngles = robot.userData.joints.map((joint) => joint.angle);
-    for (let sample = 1; sample <= samples; sample += 1) {
-        const alpha = sample / samples;
+    for (let sample = 1; sample <= samples.total; sample += 1) {
+        const alpha = samples.fraction(sample);
         const pose = {
             position: new THREE.Vector3().fromArray(interpolateLinearPosition(
                 start.position.toArray(),
@@ -50205,6 +50399,8 @@ function createMotionSession(robot, steps, startAt, options = {}) {
             : (options.repeat ?? (controlScope === 'robot' ? state.motionRepeatRobot : state.motionRepeat)),
         reverseRepeat: Boolean(reverseRepeat),
         liveEdit: Boolean(liveEdit),
+        immediatePointMove: options.immediatePointMove,
+        fixedSpeedOverride: options.immediatePointMove ? 100 : undefined,
         interferenceCheck: null,
         controlScope,
         stepIntoStepId: typeof options.stepIntoStepId === 'string' ? options.stepIntoStepId : null,
@@ -50213,7 +50409,7 @@ function createMotionSession(robot, steps, startAt, options = {}) {
     };
 }
 
-function startRobotMotionPlans(plans) {
+function startRobotMotionPlans(plans, { immediatePointMove = false } = {}) {
     if (plans.length === 0
         || isOlpRunning()
         || state.olp.workOriginBusy
@@ -50253,17 +50449,19 @@ function startRobotMotionPlans(plans) {
         program.progress = 0;
         program.runtimeReachedStepIds = new Set();
         resetTcpPath(robot);
-        state.motionSessions.set(robot.userData.motionInstanceId, createMotionSession(robot, steps, startAt, {
+        const sessionStart = immediatePointMove ? performance.now() : startAt;
+        state.motionSessions.set(robot.userData.motionInstanceId, createMotionSession(robot, steps, sessionStart, {
             repeat,
             reverseRepeat,
             controlScope,
+            immediatePointMove,
             stepIntoStepId
         }));
         appendTcpPathPoint(robot);
     });
     setMotionProgramStatus('{count}대의 로봇 모션을 시작했습니다.', 'working', { count: playablePlans.length });
-    updateMotionUiLock();
-    renderMotionProgramPanel();
+    if (immediatePointMove) refreshImmediatePointMoveUi();
+    else renderMotionProgramPanel();
     requestRender();
 }
 
@@ -50530,8 +50728,6 @@ function finalizeMotionHistoryIfIdle() {
     const before = state.motionHistoryBefore;
     state.motionHistoryBefore = null;
     if (before) recordHistory('멀티 로봇 모션', before, captureSceneSnapshot());
-    updateMotionUiLock();
-    renderMotionProgramPanel();
     scheduleMotionProjectSave();
 }
 
@@ -50556,8 +50752,9 @@ function finishRobotMotionSession(session, status, message = '', replacements = 
     syncJointControls(robot);
     captureCurrentTcpTarget(robot);
     if (message) setMotionProgramStatus(message, status === 'error' ? 'error' : '', replacements);
-    renderMotionProgramPanel();
     finalizeMotionHistoryIfIdle();
+    if (session.immediatePointMove) refreshImmediatePointMoveUi();
+    else renderMotionProgramPanel();
 }
 
 function stopRobotMotions(robots) {
@@ -51132,7 +51329,7 @@ function advanceMotionSegment(session, timestamp) {
 
     const rawElapsed = Math.max(0, timestamp - segment.startTime);
     const moving = isMotionPointMotion(segment.type) || segment.type === 'HOME';
-    const clock = moving ? advanceMotionSpeedClock(segment, rawElapsed, state.programSpeedOverride) : null;
+    const clock = moving ? advanceMotionSpeedClock(segment, rawElapsed, session.fixedSpeedOverride ?? state.programSpeedOverride) : null;
     const elapsed = clock ? clock.elapsedMilliseconds : rawElapsed;
     let linearProgress, progress, frame;
     let completed = elapsed >= segment.duration;
@@ -53176,6 +53373,25 @@ async function showMountedToolLoadInfo() {
     }
 }
 
+function mountedToolLoad(model, result) {
+    const robot = model.userData.attachmentHost;
+    const mount = getRobotToolMountFrame(robot);
+    mount.updateWorldMatrix(true, true);
+    const inverseRotation = mount.getWorldQuaternion(new THREE.Quaternion()).invert();
+    const rotation = model.getWorldQuaternion(new THREE.Quaternion()).premultiply(inverseRotation);
+    // calculateModelLoadResult already includes the model scale.
+    const center = new THREE.Vector3().fromArray(result.centerOfMassToolMm).applyQuaternion(rotation);
+    center.add(mount.worldToLocal(model.getWorldPosition(new THREE.Vector3())));
+    const matrix = new THREE.Matrix3().setFromMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(rotation)).elements;
+    const tensor = result.inertiaCenterKgM2;
+    const inertia = [0, 1, 2].map(i => [0, 1, 2].map(j => {
+        let value = 0;
+        for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) value += matrix[a * 3 + i] * tensor[a][b] * matrix[b * 3 + j];
+        return value;
+    }));
+    return { mass: result.massKg, cog: center.toArray(), inertia, approximate: result.approximate };
+}
+
 async function importMountedToolLoad() {
     const robot = state.activeArticulatedModel;
     if (!robot?.userData?.tcpFrame || robot.userData.activeTcpProfileIndex === 0 || isModelMotionActive(robot)) return;
@@ -53193,24 +53409,8 @@ async function importMountedToolLoad() {
             setTcpProfileStatus('선택한 Tool 모델을 사용할 수 없습니다. 다시 선택하세요.', 'error');
             return;
         }
-        const mount = getRobotToolMountFrame(robot);
-        mount.updateWorldMatrix(true, true);
-        const inverseRotation = mount.getWorldQuaternion(new THREE.Quaternion()).invert();
-        const parts = selectedModels.map(model => {
-            const result = calculateModelLoadResult(model, normalizeToolLoadProperties(model.userData.toolLoadProperties));
-            const rotation = model.getWorldQuaternion(new THREE.Quaternion()).premultiply(inverseRotation);
-            // calculateModelLoadResult already includes the model scale.
-            const center = new THREE.Vector3().fromArray(result.centerOfMassToolMm).applyQuaternion(rotation);
-            center.add(mount.worldToLocal(model.getWorldPosition(new THREE.Vector3())));
-            const matrix = new THREE.Matrix3().setFromMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(rotation)).elements;
-            const tensor = result.inertiaCenterKgM2;
-            const inertia = [0, 1, 2].map(i => [0, 1, 2].map(j => {
-                let value = 0;
-                for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) value += matrix[a * 3 + i] * tensor[a][b] * matrix[b * 3 + j];
-                return value;
-            }));
-            return { mass: result.massKg, cog: center.toArray(), inertia, approximate: result.approximate };
-        });
+        const parts = selectedModels.map(model => mountedToolLoad(model,
+            calculateModelLoadResult(model, normalizeToolLoadProperties(model.userData.toolLoadProperties))));
         const load = combineToolLoads(parts);
         const values = { mass: load.mass, cogX: load.cog[0], cogY: load.cog[1], cogZ: load.cog[2], ix: load.inertia[0], iy: load.inertia[1], iz: load.inertia[2] };
         Object.entries(values).forEach(([key, value]) => { el.toolLoadInputs[key].value = Number(value.toFixed(9)); });

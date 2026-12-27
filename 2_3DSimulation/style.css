@@ -498,6 +498,16 @@ body {
     color: var(--tool-action);
 }
 .robot-picker-empty { margin: auto; color: var(--text-2); font-size: .9rem; }
+.robot-picker-empty:not([hidden]) { display: grid; justify-items: center; gap: 12px; }
+#robot-picker-dialog .robot-picker-empty button {
+    padding: 6px 16px;
+    border: 1px solid var(--focus-line);
+    border-radius: 7px;
+    background: var(--selected-fill);
+    color: var(--tool-action);
+    font: inherit;
+}
+#robot-picker-dialog .robot-picker-empty button:hover { background: var(--hover-fill); }
 
 @media (max-width: 820px) {
     .robot-picker-section-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -7037,6 +7047,11 @@ body.view-window-popout-body {
     white-space: pre-line;
 }
 
+.measurement-overlay-label.axis-dimension {
+    width: max-content;
+    transform: translate(-50%, -50%);
+}
+
 .measurement-overlay-label.hidden { display: none; }
 
 .simulation-snap-marker {
@@ -10275,7 +10290,7 @@ html[data-locale="ru"] .workobject-actions button.primary {
 .position-points-toolbar, .position-points-options {
     display: flex; align-items: center; gap: 4px; flex-wrap: wrap;
 }
-.position-points-options { justify-content: space-between; margin-top: 6px; }
+.position-points-options { column-gap: 12px; margin-top: 6px; }
 .position-points-toolbar { container-type: inline-size; --robot-width: 158px; }
 .position-points-toolbar [data-pts-robot] { width: var(--robot-width); min-width: 0; max-width: 100%; text-overflow: ellipsis; }
 @container (max-width: 409px) {
@@ -10289,14 +10304,14 @@ html[data-locale="ru"] .workobject-actions button.primary {
 .position-points-toolbar :is(button, select) {
     flex: none; height: 27px; padding: 0 5px; font-size: 12px; white-space: nowrap;
 }
-.position-points-options [data-pts-trajectory] { font-size: 11px; padding: 3px 5px; }
+.position-points-options [data-pts-trajectory] { margin-inline-start: auto; font-size: 11px; padding: 3px 5px; }
 .position-points-toolbar kbd { display: none; }
 .position-points-panel.panel-popout { max-width: none; height: calc(100vh - 20px); }
 .position-points-panel button:disabled { opacity: .45; cursor: default; }
 .position-points-panel label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; min-width: 0; }
 .position-points-panel input { width: 100%; min-width: 0; box-sizing: border-box; }
-.position-points-options label.position-points-standardization { flex-direction: row; align-items: center; gap: 6px; white-space: nowrap; }
-.position-points-standardization input { width: auto; }
+.position-points-panel .position-points-options label { flex-direction: row; align-items: center; gap: 6px; white-space: nowrap; }
+.position-points-panel .position-points-options input { width: auto; }
 [data-pts-empty] { color: var(--text-2); font-size: 12px; margin: 10px 0; }
 .position-points-table-scroll { flex: 1; min-height: 0; overflow: auto; border: 1px solid var(--border); margin-top: 6px; }
 .position-points-panel table { border-collapse: collapse; font-size: 12px; width: max-content; min-width: 100%; }

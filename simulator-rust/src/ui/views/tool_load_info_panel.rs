@@ -39,6 +39,51 @@ pub(super) const VIEW: Node = tag("aside", &[("id", "tool-load-info-panel"), ("c
             text("\n                    "),
         ]),
         text("\n                    "),
+        tag("div", &[("class", "tool-view-tabs")], &[
+            tag("button", &[("type", "button"), ("data-tool-view", "load"), ("aria-pressed", "true"), ("data-i18n", "legacy.부하 정보")], &[text("부하 정보")]),
+            tag("button", &[("type", "button"), ("data-tool-view", "selection"), ("aria-pressed", "false"), ("data-i18n", "legacy.로봇 선정")], &[text("로봇 선정")]),
+        ]),
+        tag("section", &[("id", "tool-robot-selection"), ("hidden", "")], &[
+            tag("div", &[("class", "tool-selection-fields")], &[
+                tag("label", &[], &[
+                    tag("span", &[("data-i18n", "legacy.로봇 모델 선택")], &[text("로봇 모델 선택")]),
+                    tag("select", &[("id", "tool-selection-robot")], &[]),
+                ]),
+                tag("label", &[], &[
+                    tag("span", &[("data-i18n", "legacy.J5 → 끝단 플랜지 거리")], &[text("J5 → 끝단 플랜지 거리")]),
+                    tag("span", &[], &[
+                        tag("input", &[("id", "tool-selection-j5"), ("type", "number"), ("min", "0.1"), ("step", "0.1")], &[]),
+                        text(" mm"),
+                    ]),
+                ]),
+            ]),
+            tag("small", &[("id", "tool-selection-spec")], &[]),
+            tag("p", &[("id", "tool-selection-error"), ("role", "alert")], &[]),
+            tag("div", &[("id", "tool-selection-result"), ("hidden", "")], &[
+                tag("div", &[("class", "overall"), ("role", "status")], &[]),
+                tag("div", &[("class", "tool-selection-summary")], &[]),
+                tag("div", &[("class", "tool-selection-scroll")], &[
+                    tag("table", &[], &[
+                        tag("thead", &[], &[tag("tr", &[], &[
+                            tag("th", &[("data-i18n", "legacy.축 / 항목")], &[text("축 / 항목")]),
+                            tag("th", &[("data-i18n", "legacy.계산값")], &[text("계산값")]),
+                            tag("th", &[("data-i18n", "legacy.허용값")], &[text("허용값")]),
+                            tag("th", &[("data-i18n", "legacy.여유율")], &[text("여유율")]),
+                            tag("th", &[("data-i18n", "legacy.판정")], &[text("판정")]),
+                        ])]),
+                        tag("tbody", &[], &[]),
+                    ]),
+                ]),
+                tag("section", &[("id", "tool-selection-chart"), ("class", "wrist-chart"), ("data-i18n-skip", ""), ("hidden", "")], &[]),
+            ]),
+            tag("dialog", &[("id", "wrist-manual"), ("aria-labelledby", "wrist-manual-title")], &[
+                tag("form", &[("method", "dialog"), ("class", "wrist-header")], &[
+                    tag("h2", &[("id", "wrist-manual-title")], &[]),
+                    tag("button", &[("class", "btn"), ("data-i18n", "legacy.닫기")], &[text("닫기")]),
+                ]),
+                tag("img", &[("alt", "")], &[]),
+            ]),
+        ]),
         tag("div", &[("class", "tool-load-mode-tabs"), ("role", "group"), ("aria-label", "부하 계산 방식"), ("data-i18n-aria-label", "legacy.부하 계산 방식")], &[
             text("\n                        "),
             tag("button", &[("type", "button"), ("data-tool-load-mode", "material"), ("class", "active"), ("aria-pressed", "true")], &[

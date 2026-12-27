@@ -8,6 +8,21 @@ import { ROBOT_JOINT_ACCENTS } from '../../2_3DSimulation/robot-joint-accent-fac
 import { ROBOT_LOGO_PROJECTIONS } from '../../2_3DSimulation/robot-logo-projections.mjs';
 import { parts, masks } from '../../2_3DSimulation/s7-finish-faces.mjs';
 
+test('R300 motor paint excludes the support castings and their mounting bolts', () => {
+    const { J1, J3 } = parts['IR-R300-270'];
+    // The two base motors and three rear motors are separate solids in the R26 export.
+    for (const [link, fingerprint, firstMotor, motors] of [
+        ['J1', J1, 120272, [120272, 147357]],
+        ['J3', J3, 66390, [66390, 100347, 134304]]
+    ]) {
+        const { dark } = masks[fingerprint];
+        assert.ok(dark.every(([start]) => start >= firstMotor), link + ' casting or fastener painted black');
+        for (const face of motors) {
+            assert.ok(dark.some(([start, count]) => start <= face && face < start + count), link + ' motor missing');
+        }
+    }
+});
+
 test('PL lettering follows the arm between the two raised pads on the positive side', () => {
     for (const folder of ['IR-PL130-320S7', 'IR-PL180-320S7']) {
         const { positive: [x, z, width, height], slope } = ROBOT_LOGO_PROJECTIONS[folder];

@@ -22,10 +22,13 @@ export function buildPositionPointPaste(records, startKey, startColumn, text) {
 export function createPositionPointsUi(panel, api) {
     const query = selector => panel.querySelector(selector);
     const robotSelect = query('[data-pts-robot]'), standardized = query('[data-pts-standardized]');
+    const immediateMove = query('[data-pts-immediate-move]');
     const body = query('tbody'), scroll = query('.position-points-table-scroll'), error = query('[data-pts-error]');
     const columns = POINT_COLUMNS;
     let contextKey = null, selectedKey = null, activeCell = null, selectionAnchor = null, editing = null, exporting = false;
     let selectedRows = null, rowAnchorKey = null;
+    const rowsByKey = new Map();
+    let lastSingleRow = null;
     try { standardized.checked = localStorage.getItem(STANDARDIZATION_STORAGE_KEY) !== 'false'; } catch { /* Default ON without storage. */ }
     function showError(message = '') { error.textContent = message; }
     function selectionBounds(records = api.records()) {
@@ -38,20 +41,25 @@ export function createPositionPointsUi(panel, api) {
         const bounds = selectionBounds(records);
         return bounds ? records.slice(bounds.top, bounds.bottom + 1) : [];
     }
-    function syncSelection(records = api.records()) {
-        const available = new Set(records.map(record => record.key));
+    function syncSelection() {
         if (selectedRows) {
-            selectedRows = new Set([...selectedRows].filter(key => available.has(key)));
-            if (!available.has(activeCell?.key)) activeCell = null;
+            selectedRows = new Set([...selectedRows].filter(key => rowsByKey.has(key)));
+            if (!rowsByKey.has(activeCell?.key)) activeCell = null;
             selectedKey = selectedRows.size === 1 ? [...selectedRows][0] : selectedRows.has(activeCell?.key) ? activeCell.key : null;
-        } else if (!available.has(selectedKey)) { selectedKey = null; activeCell = null; selectionAnchor = null; }
+        } else if (!rowsByKey.has(selectedKey)) { selectedKey = null; activeCell = null; selectionAnchor = null; }
         else if (!activeCell || activeCell.key !== selectedKey) activeCell = { key: selectedKey, column: 0 };
-        const single = selectedRows ? selectedRows.size === 1 : Boolean(selectedKey);
-        const bounds = selectionBounds(records);
-        for (const row of body.children) {
+        const activeRow = rowsByKey.get(activeCell?.key);
+        const bounds = positionSelection(activeRow?.sectionRowIndex ?? -1, activeCell?.column ?? 0,
+            rowsByKey.get(selectionAnchor?.key)?.sectionRowIndex ?? -1, selectionAnchor?.column ?? activeCell?.column ?? 0);
+        // A normal point change only affects the old and new rows. Repaint
+        // the full selection after a rebuild or when entering/leaving a range.
+        const singleRow = !selectedRows && bounds && bounds.top === bounds.bottom ? activeRow : null;
+        const changed = singleRow && lastSingleRow ? new Set([lastSingleRow, singleRow]) : body.children;
+        lastSingleRow = singleRow;
+        for (const row of changed) {
             const chosen = selectedRows ? selectedRows.has(row.dataset.ptsRow) : row.dataset.ptsRow === selectedKey;
             row.classList.toggle('selected', chosen); row.setAttribute('aria-selected', String(chosen));
-            const rowIndex = records.findIndex(record => record.key === row.dataset.ptsRow);
+            const rowIndex = row.sectionRowIndex;
             for (const cell of row.children) {
                 const column = Number(cell.dataset.ptsColumn), active = row.dataset.ptsRow === activeCell?.key && column === activeCell.column;
                 const included = selectedRows ? chosen : Boolean(bounds && rowIndex >= bounds.top && rowIndex <= bounds.bottom && column >= bounds.left && column <= bounds.right);
@@ -59,17 +67,22 @@ export function createPositionPointsUi(panel, api) {
                 cell.classList.toggle('cell-selected', included); cell.setAttribute('aria-selected', String(included));
             }
         }
+        syncControls();
+    }
+    function syncControls() {
         const locked = api.locked() || !api.robotId();
+        const single = selectedRows ? selectedRows.size === 1 : Boolean(selectedKey);
         standardized.disabled = locked;
+        immediateMove.disabled = locked;
         query('[data-pts-new]').disabled = locked;
         query('[data-pts-update]').disabled = locked || !single;
-        query('[data-pts-delete]').disabled = locked || !selectedRecords(records).length;
+        query('[data-pts-delete]').disabled = locked || !(selectedRows ? selectedRows.size : selectedKey);
         query('[data-pts-move]').disabled = locked || !single;
-        query('[data-pts-export]').disabled = locked || exporting || !records.length;
+        query('[data-pts-export]').disabled = locked || exporting || !rowsByKey.size;
     }
     function focusCell(target, reveal = true, extend = false, keepRows = false) {
         if (!target) return;
-        const row = [...body.children].find(row => row.dataset.ptsRow === target.key);
+        const row = rowsByKey.get(target.key);
         const cell = row?.children[target.column];
         if (!cell) return;
         if (!keepRows) { selectedRows = null; rowAnchorKey = target.key; }
@@ -79,9 +92,16 @@ export function createPositionPointsUi(panel, api) {
         if (reveal) cell.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     }
     function navigation(event, origin = activeCell) {
-        const rows = [...body.children];
-        const row = rows.findIndex(row => row.dataset.ptsRow === origin?.key);
-        return navigatePositionTable(row, origin?.column || 0, rows, columns.length, event, scroll.clientHeight);
+        const row = rowsByKey.get(origin?.key)?.sectionRowIndex ?? -1;
+        return navigatePositionTable(row, origin?.column || 0, body.children, columns.length, event, scroll.clientHeight);
+    }
+    // Only deliberate single-point selections may start motion. Refresh, edit
+    // and history operations also restore focus, without selecting a new target.
+    function moveOnSelection(event, key) {
+        if (!immediateMove.checked || api.locked() || editing || selectedKey !== key
+            || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return;
+        try { showError(); api.move(key, { immediate: true }); }
+        catch (exception) { showError(exception.message); }
     }
     function cancelEdit() {
         const current = editing; editing = null;
@@ -187,9 +207,11 @@ export function createPositionPointsUi(panel, api) {
         if (editing && (api.locked() || !records.some(record => record.key === editing.key))) cancelEdit();
         if (!editing) {
             const scrollTop = scroll.scrollTop, scrollLeft = scroll.scrollLeft;
+            rowsByKey.clear(); lastSingleRow = null;
             body.replaceChildren();
             for (const record of records) {
                 const row = doc.createElement('tr'); row.dataset.ptsRow = record.key;
+                rowsByKey.set(record.key, row);
                 columns.forEach((column, columnIndex) => {
                     const cell = doc.createElement('td'); cell.setAttribute('role', 'gridcell');
                     cell.dataset.ptsColumn = columnIndex; cell.dataset.ptsEditField = column.field;
@@ -197,7 +219,10 @@ export function createPositionPointsUi(panel, api) {
                     cell.textContent = column.field === 'index' ? `${(record.symbol || 'P').toUpperCase()}[${record.index}]`
                         : column.field === 'label' ? record.label || '' : column.field === 'armParameters'
                             ? String(record[column.field][column.component]) : Number(record[column.field][column.component]).toFixed(3);
-                    const choose = () => { selectedKey = record.key; activeCell = { key: record.key, column: columnIndex }; syncSelection(); };
+                    const choose = () => {
+                        if (activeCell?.key === record.key && activeCell.column === columnIndex) return;
+                        selectedKey = record.key; activeCell = { key: record.key, column: columnIndex }; syncSelection();
+                    };
                     cell.addEventListener('focus', choose);
                     cell.addEventListener('dblclick', event => {
                         if (event.target.closest('[data-pts-cell-editor]')) return;
@@ -206,7 +231,12 @@ export function createPositionPointsUi(panel, api) {
                     cell.addEventListener('keydown', event => {
                         if (event.target !== cell) return;
                         const target = navigation(event, { key: record.key, column: columnIndex });
-                        if (target) { event.preventDefault(); event.stopPropagation(); focusCell(target, true, event.shiftKey && event.key !== 'Tab' && event.key !== 'Enter'); return; }
+                        if (target) {
+                            event.preventDefault(); event.stopPropagation();
+                            focusCell(target, true, event.shiftKey && event.key !== 'Tab' && event.key !== 'Enter');
+                            if (target.key !== record.key) moveOnSelection(event, target.key);
+                            return;
+                        }
                         if (event.ctrlKey || event.metaKey || event.altKey || event.key === 'Tab') return;
                         if (event.key === 'F2') { event.preventDefault(); event.stopPropagation(); beginEdit(cell, record.key, columnIndex); }
                         else if (event.key === 'Backspace' || event.key.length === 1 || event.key === 'Process') {
@@ -241,12 +271,15 @@ export function createPositionPointsUi(panel, api) {
                     if (event.shiftKey || control) { event.preventDefault(); cell?.focus({ preventScroll: true }); }
                 };
                 row.addEventListener('pointerdown', select);
-                row.addEventListener('click', event => { if (event.detail === 0) select(event); });
+                row.addEventListener('click', event => {
+                    if (event.detail === 0) select(event);
+                    if (event.detail <= 1 && event.button === 0) moveOnSelection(event, record.key);
+                });
                 body.append(row);
             }
             scroll.scrollTop = scrollTop; scroll.scrollLeft = scrollLeft;
         }
-        syncSelection(records); query('[data-pts-empty]').hidden = records.length > 0;
+        syncSelection(); query('[data-pts-empty]').hidden = records.length > 0;
         query('[data-pts-count]').textContent = String(records.length);
         if (restoreFocus && activeCell) focusCell(activeCell, false, true, true);
     }
@@ -371,5 +404,5 @@ export function createPositionPointsUi(panel, api) {
             showError(); refresh();
         } catch (exception) { showError(api.text(exception.message)); }
     });
-    return { refresh, refreshScene, handleKeyDown };
+    return { refresh, refreshScene, syncControls, handleKeyDown };
 }

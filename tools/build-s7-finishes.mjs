@@ -23,6 +23,12 @@ const heavyBase = [box(-130,54,477,91,236,735), box(221,124,592,406,456,811)];
 const heavyArm = [box(-81,-180,1936,152,180,2206)];
 const heavyElbow = box(221,18.8,1754,407,281,1937);
 const inspectionCover = [box(205,-442,955,522,-378,1715)];
+// In these R300 exports the motor solids follow the casting and its fasteners.
+// Their bounding boxes overlap, especially at the two lips around the rear drives.
+const r300MotorStart = {
+    P1: { fingerprint: 3926150847, first: 120272 },
+    P3: { fingerprint: 2232184345, first: 66390 }
+};
 const palletizer = {
     P1: [box(-220,-3,371.6,-5,206,650), box(259,356,563,441,640,745), box(259,-599,563,441,-315,745)],
     A1: [(x,y,z) => z > 845 && z < 2092],
@@ -56,10 +62,10 @@ function positions(folder, part) {
 }
 
 // Select whole triangles, retaining the original positions and smooth normals.
-function ranges(p, regions) {
+function ranges(p, regions, firstTriangle = 0) {
     const result = [];
     const inside = i => regions.some(test => test(p[i],p[i+1],p[i+2]));
-    for (let i = 0; i < p.length; i += 9) {
+    for (let i = firstTriangle * 9; i < p.length; i += 9) {
         if (!inside(i) || !inside(i+3) || !inside(i+6)) continue;
         // Only the inward-facing surface seen through the oval aperture.
         // The reverse side of this wall is the white rear casting.
@@ -132,15 +138,20 @@ const masks = {}, parts = {};
 for (const [folder, { band, ...links }] of Object.entries(layouts)) {
     for (const [part, regions] of Object.entries(links)) {
         const p = positions(folder, part);
-        const mask = { dark: ranges(p, regions) };
+        const fingerprint = positionFingerprint(p);
+        const motor = folder === 'IR-R300-270' ? r300MotorStart[part] : null;
+        if (motor && motor.fingerprint !== fingerprint) {
+            throw new Error(`Recheck R300 ${part} motor boundaries after STL replacement`);
+        }
+        const mask = { dark: ranges(p, regions, motor?.first) };
         if (band && part === 'P3') mask.blue = ranges(p, [band]);
         if (mask.blue && folder === 'IR-R245-310') {
             mask.startX = 1637;
             mask.cap = collarCap(p, 1674);
         }
         if (mask.blue && folder === 'IR-R300-270') mask.cap = collarCap(p, 1275.88);
-        masks[positionFingerprint(p)] = mask;
-        (parts[folder] ??= {})[part.replace(/^P([123])$/, 'J$1')] = positionFingerprint(p);
+        masks[fingerprint] = mask;
+        (parts[folder] ??= {})[part.replace(/^P([123])$/, 'J$1')] = fingerprint;
     }
 }
 

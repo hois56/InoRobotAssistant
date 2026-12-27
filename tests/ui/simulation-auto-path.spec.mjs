@@ -10,7 +10,7 @@ for (const model of ['IR-S7-60Z20', 'IR-R10H-120']) {
       await route.fulfill({ response, body: `${await response.text()}
 window.__autoPathTest = { THREE, state, setJointAngle, captureRobotMotionStep, ensureMotionProgram,
     getCurrentTcpPoseBase, solveRobotIK, openAutoPathPanel, generateAutoPath, applyAutoPath,
-    createAutoPathCollisionEvaluator, createAutoPathCartesianEdgeChecker };` });
+    createAutoPathCollisionEvaluator, createAutoPathCartesianEdgeChecker, solveAutoPathLinear };` });
     });
     await page.goto('/2_3DSimulation/index.html');
     await page.waitForFunction(() => window.__autoPathTest);
@@ -22,6 +22,27 @@ window.__autoPathTest = { THREE, state, setJointAngle, captureRobotMotionStep, e
       const initial = robot.userData.joints.length === 4 ? [-30, 70, -50, -40] : [20, -35, 60, 15, 35, 20];
       initial.forEach((angle, i) => a.setJointAngle(robot.userData.joints[i], angle, false));
       const start = a.captureRobotMotionStep(robot, { motion: 'MOVJ', pointIndex: 1 });
+      const from = a.getCurrentTcpPoseBase(robot), near = a.getCurrentTcpPoseBase(robot);
+      near.position.x -= 8;
+      let interiorChecks = 0;
+      const shortRoute = await a.solveAutoPathLinear(robot, initial, from, near, {
+        isSafe: () => { ++interiorChecks; return false; }
+      }, () => false, null, { allowUnsafeTarget:true });
+      if (shortRoute || !interiorChecks) throw Error('Short move skipped its interior collision check');
+      const longer = a.getCurrentTcpPoseBase(robot);
+      longer.position.x -= 30;
+      const midpointRoute = await a.solveAutoPathLinear(robot, initial, from, longer, {
+        isSafe: () => Math.abs(a.getCurrentTcpPoseBase(robot).position.x - (from.position.x - 15)) > 1
+      }, () => false, null, { allowUnsafeTarget:true });
+      if (midpointRoute) throw Error('30 mm move skipped a blocked midpoint');
+      let probes = 0;
+      try {
+        await a.solveAutoPathLinear(robot, initial, from, near, { isSafe: () => true }, () => ++probes > 1);
+        throw Error('Expected planning to be cancelled');
+      } catch (error) {
+        if (!error.message.includes('취소')) throw error;
+      }
+      if (robot.userData.joints.some((j,i) => Math.abs(j.angle-initial[i]) > 1e-6)) throw Error('Cancellation left the robot at a probe');
       const targetPose = a.getCurrentTcpPoseBase(robot);
       targetPose.position.add(new a.THREE.Vector3(-30, 40, 20));
       const ik = a.solveRobotIK(robot, targetPose);

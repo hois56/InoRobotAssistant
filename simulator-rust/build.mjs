@@ -42,6 +42,7 @@ for (const name of [
     '2_3DSimulation/trace-compat/InoRobotTrace_V1.5.zip', '7_DebuggingTool/Trace/IMC100API.dll',
     '1_RobotModelSelect/INOVANCE_Logo.png',
     '3_ToolSelector/continuous-transform-rotation.mjs', '3_ToolSelector/tool-mass.mjs',
+    '3_ToolSelector/wrist-load.js', '3_ToolSelector/wrist-chart.js', '3_ToolSelector/wrist-chart.css', '3_ToolSelector/wrist-curves',
     '3_ToolSelector/snap-geometry.mjs', 'shared/site-engine.js', 'Language/runtime', '0_Home/tool-guide-embed.js',
     'favicon.png', 'analytics-config.js', 'analytics.js', 'tools/serve-local.cjs',
     'tools/virtual-vision-server.cjs', 'tools/virtual-vision-protocols.cjs', 'tools/collaboration-server.cjs',

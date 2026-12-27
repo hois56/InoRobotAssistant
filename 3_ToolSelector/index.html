@@ -99,7 +99,7 @@
     }
     </script>
     <link rel="stylesheet" href="/Language/runtime/i18n.css?v=20261226-fonts">
-    <script src="/Language/runtime/locales-data.js?v=530f5210b0ed" defer></script>
+    <script src="/Language/runtime/locales-data.js?v=b04b5fe8a793" defer></script>
     <script src="/Language/runtime/i18n.js?v=b8e51dd48fce" defer></script>
     <script src="/Language/runtime/icon-fallback.js" defer></script>
 <script src="/analytics-config.js"></script>
@@ -382,11 +382,10 @@
 
 <script src="/shared/site-engine.js"></script>
 <script src="./wrist-load.js?v=20261223-manual-folders"></script>
-<script src="./wrist-chart.js?v=20261216-3"></script>
+<script src="./wrist-chart.js?v=20261227"></script>
 <script>
 const ROBOTS = ToolWrist.models;
 window.ToolSelectorRobotModels=ROBOTS;
-const uiText=value=>window.InoRobotI18n?window.InoRobotI18n.translate(String(value)):String(value);
 const LOCALIZED_HELP_IMAGES={
   'block-ref':{ko:'block_ref.png',en:'block_ref.en.png','zh-CN':'block_ref.zh-CN.png',vi:'block_ref.vi.png'},
   'tool-block-cog':{ko:'Tool_Block_CoG.png',en:'Tool_Block_CoG.en.png','zh-CN':'Tool_Block_CoG.zh-CN.png',vi:'Tool_Block_CoG.vi.png'}
@@ -475,11 +474,6 @@ for (const area of document.querySelectorAll('#robot-card, #mode-direct, #mode-c
   });
 }
 sel.onchange = () => { showSpec(); invalidateResult(); };
-function robotSpecText(r) {
-  return r.type === 'scara'
-    ? `${uiText('형식 SCARA')} · ${uiText('정격 부하')} ${r.rated} kg · ${uiText('최대 부하')} ${r.load} kg · ${uiText('J4 정격 관성모멘트')} ${r.i4r} kgm² · ${uiText('J4 허용 관성모멘트')} ${r.i4} kgm²`
-    : `${uiText('허용 질량')} ${r.load} kg · ${uiText('J5 허용 토크')} ${r.t5} N·m · ${uiText('J6 허용 토크')} ${r.t6} N·m · ${uiText('J5 허용 관성모멘트')} ${r.i5} kgm² · ${uiText('J6 허용 관성모멘트')} ${r.i6} kgm²`;
-}
 function showSpec(preserveOffset = false) {
   const robot = ROBOTS[sel.value];
   const scara = robot.type === 'scara';
@@ -510,36 +504,6 @@ function addSBlock(){readSBlocks();SBLOCKS.push({m:0,x:0,y:0,z:0});renderSBlocks
 function delSBlock(i){if(SBLOCKS.length>1){readSBlocks();SBLOCKS.splice(i,1);renderSBlocks();}}
 function readSBlocks(){document.querySelectorAll('#sblocks input').forEach(inp=>{SBLOCKS[inp.dataset.si][inp.dataset.sk]=parseFloat(inp.value)||0;});}
 renderSBlocks();
-const limitTables = new WeakMap();
-function renderToolLimits(table, rows, translateLabel = value => value) {
-  const { worst, marginsAndVerdicts } = InoSite.loadVerdicts(rows);
-  const classes = ['ok', 'warn', 'ng'];
-  const statuses = ['OK', uiText('OK (마진부족)'), 'NG'];
-  let sizes = limitTables.get(table);
-  if (!sizes) limitTables.set(table, sizes = new Map());
-  let rendered = sizes.get(rows.length);
-  if (!rendered) {
-    rendered = rows.map(() => {
-      const row = document.createElement('tr');
-      for (let i = 0; i < 5; i++) row.insertCell();
-      return row;
-    });
-    sizes.set(rows.length, rendered);
-  }
-  rows.forEach(([label, value, limit, unit], i) => {
-    const margin = marginsAndVerdicts[i * 2];
-    const verdict = marginsAndVerdicts[i * 2 + 1];
-    const cells = rendered[i].cells;
-    const values = [translateLabel(label), `${value.toFixed(3)} ${unit}`, `${limit.toFixed(unit === 'kgm²' ? 3 : 2)} ${unit}`,
-      `${margin.toFixed(1)}%`, statuses[verdict]];
-    values.forEach((text, j) => {
-      if (cells[j].textContent !== text) cells[j].textContent = text;
-    });
-    if (cells[4].className !== classes[verdict]) cells[4].className = classes[verdict];
-  });
-  if (table.firstElementChild !== rendered[0]) table.replaceChildren(...rendered);
-  return { worst, marginsAndVerdicts };
-}
 const read = id => document.getElementById(id).valueAsNumber;
 function toolInputError(mode, robot) {
   const coordinateError = () => uiText('무게중심 좌표에 숫자를 입력하세요.');

@@ -4,6 +4,17 @@ import vm from 'node:vm';
 import test from 'node:test';
 import { TOOL_COUNT, normalizeToolLoad, buildToolProgram, buildFrameProgram, combineToolLoads } from '../../2_3DSimulation/tool-data-core.mjs';
 import * as toolData from '../../2_3DSimulation/tool-data-core.mjs';
+import { mountedRobotSpec } from '../../2_3DSimulation/tool-selection.mjs';
+import '../../3_ToolSelector/wrist-load.js';
+
+test('장착 로봇은 모드 D의 시리즈와 R10 길이를 구분하고 미지원 기종을 대체하지 않는다', () => {
+  const models = globalThis.ToolWrist.models;
+  for (const [folder, expected] of [
+    ['IR-R10-110', 'R10-110'], ['IR-R10-140S-INT', 'R10-140'], ['IR-R10H-120', 'R10H'],
+    ['IR-R7H-90', 'R7H'], ['IR-S7-60Z20', 'S7'], ['IR-TS4-40Z15', 'TS4'],
+    ['IR-GS60-120Z40', undefined], ['IR-R10-999', undefined], ['IR-R300-270', undefined], ['', undefined]
+  ]) assert.equal(mountedRobotSpec(folder, models)?.name, expected, folder);
+});
 
 for (const kind of ['tool', 'wobj']) test(`${kind} dat 내보내기는 컨트롤러 샘플의 형식과 검증 코드를 그대로 재현한다`, () => {
   const sample = readFileSync(new URL(`../fixtures/simulation-${kind}-params.dat`, import.meta.url), 'utf8');

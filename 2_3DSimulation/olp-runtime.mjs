@@ -1640,7 +1640,7 @@ export class OlpRuntime {
         } else if (!options.targetOverride) {
             options.targetOverride = this.getMotionTarget(targets[0]);
         }
-        if (!options.targetOverride && !options.pallet) throw this.runtimeError(`Point target not found: ${targets[0] || motion}`);
+        if (!options.arcTargets && !options.targetOverride && !options.pallet) throw this.runtimeError(`Point target not found: ${targets[0] || motion}`);
         if (motion === 'MOVABSJ' && options.targetOverride && options.targetOverride.kind !== 'jointPoint') {
             // MovAbsJ also accepts an explicit joint tuple.  A cartesian P point
             // is rejected because it would silently take a different path.

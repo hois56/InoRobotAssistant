@@ -8,22 +8,34 @@ export function curveSegmentKeys(curve, tolerance = 1e-4) {
     });
 }
 
-export function orderConnectedCurves(curves) {
+export function orderConnectedCurves(curves, tolerance = 1e-4) {
     const remaining = [...curves], ordered = [];
-    const near = (a, b) => Math.hypot(...a.map((value, index) => value - b[index])) < 1e-4;
+    const distance = (a, b) => Math.hypot(a[0]-b[0], a[1]-b[1], a[2]-b[2]);
     while (remaining.length) {
         const chain = [remaining.shift()];
+        if (chain[0].closed) { ordered.push(chain[0]); continue; }
         let head = chain[0].points[0], tail = chain[0].points.at(-1);
         while (remaining.length) {
-            const touches = (curve, point) => near(curve.points[0], point) || near(curve.points.at(-1), point);
-            let index = remaining.findIndex(curve => touches(curve, tail));
-            const prepend = index < 0;
-            if (prepend) index = remaining.findIndex(curve => touches(curve, head));
-            if (index < 0) break;
-            const [curve] = remaining.splice(index, 1);
-            const other = point => near(curve.points[0], point) ? curve.points.at(-1) : curve.points[0];
-            if (prepend) { chain.unshift(curve); head = other(head); }
-            else { chain.push(curve); tail = other(tail); }
+            let best;
+            for (const prepend of [false, true]) {
+                const end = prepend ? head : tail;
+                for (let i = 0; i < remaining.length; ++i) {
+                    const {points, closed} = remaining[i];
+                    if (closed) continue;
+                    const a = distance(end, points[0]), b = distance(end, points.at(-1));
+                    const gap = Math.min(a,b);
+                    if (gap <= tolerance && (!best || gap < best.gap))
+                        best = { i, gap, prepend, other: a <= b ? points.at(-1) : points[0] };
+                    if (best?.gap === 0) break;
+                }
+                if (best?.gap === 0) break;
+            }
+            if (!best) break;
+            const [curve] = remaining.splice(best.i, 1);
+            if (best.prepend && chain.length === 1) {
+                head = tail; tail = best.other; chain.push(curve);
+            } else if (best.prepend) { chain.unshift(curve); head = best.other; }
+            else { chain.push(curve); tail = best.other; }
         }
         ordered.push(...chain);
     }

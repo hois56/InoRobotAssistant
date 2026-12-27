@@ -165,6 +165,28 @@ function formatCategoryLabel(category, groupName = '') {
     return range ? `${base} (${range})` : base;
 }
 
+function normalizeSearchText(text) {
+    return text.normalize('NFKC').toLowerCase().replace(/[‐‑–−]/g, '-');
+}
+
+function searchModels(items, query) {
+    const terms = normalizeSearchText(query).trim()
+        .replace(/(\d)\s+(kg|mm)\b/g, '$1$2')
+        .replace(/\bz\s+(\d+)/g, 'z$1')
+        .split(/\s+/);
+    const tests = terms.map(term => {
+        const measure = term.match(/^(z)?(\d+(?:\.\d+)?)(kg|mm)$/);
+        if (measure) {
+            const value = Number(measure[2]);
+            if (measure[1]) return item => measure[3] === 'mm' && item.spec.zStroke === value;
+            if (measure[3] === 'kg') return item => item.spec.payload === value;
+            return item => item.spec.reach === value || item.spec.zStroke === value;
+        }
+        return item => item.searchText.includes(term);
+    });
+    return items.filter(item => tests.every(matches => matches(item)));
+}
+
 export function createRobotModelPicker(select) {
     const trigger = document.createElement('button');
     trigger.id = 'btn-model-picker';
@@ -200,7 +222,10 @@ export function createRobotModelPicker(select) {
             </div>
         </div>
         <div class="robot-picker-grid"></div>
-        <p class="robot-picker-empty" role="status" hidden></p>`;
+        <div class="robot-picker-empty" hidden>
+            <span role="status"></span>
+            <button type="button"></button>
+        </div>`;
     document.body.append(dialog);
 
     const filters = dialog.querySelector('.robot-picker-filters');
@@ -208,6 +233,7 @@ export function createRobotModelPicker(select) {
     const categoryFilters = dialog.querySelector('.robot-picker-category-filters');
     const grid = dialog.querySelector('.robot-picker-grid');
     const empty = dialog.querySelector('.robot-picker-empty');
+    const reset = empty.querySelector('button');
     const search = dialog.querySelector('input');
     const close = dialog.querySelector('.robot-picker-close');
 
@@ -218,21 +244,21 @@ export function createRobotModelPicker(select) {
 
     function updateItemSearchText(item) {
         const variant = variantLabel(item.spec.variant);
-        const categoryText = formatCategoryLabel(item.spec.category, item.group);
+        const alias = item.name.replace(/S7 .+$/, 'S7-INT').replace('R50-250S-INT', 'R50-250S7-INT');
+        const codes = [item.name, alias, item.card.title];
         const parts = [
-            item.name,
+            ...codes,
+            ...codes.map(code => code.replace(/-/g, '')),
             item.nameEl.textContent,
-            item.name.replace(/S7 .+$/, 'S7-INT').replace('R50-250S-INT', 'R50-250S7-INT'),
-            item.card.title,
             item.group,
             formatGroupLabel(item.group),
-            categoryText,
+            formatCategoryLabel(item.spec.category),
             item.spec.payload !== null ? `${item.spec.payload}kg ${item.spec.payload} kg` : '',
             item.spec.reach !== null ? `${item.spec.reach}mm ${item.spec.reach} mm` : '',
             item.spec.zStroke !== null ? `z${item.spec.zStroke} ${item.spec.zStroke}mm` : '',
             variant,
         ];
-        item.searchText = parts.join(' ').toLowerCase();
+        item.searchText = normalizeSearchText(parts.join(' '));
     }
 
     function updateCardTexts(item) {
@@ -263,9 +289,10 @@ export function createRobotModelPicker(select) {
         trigger.querySelector('span').textContent = uiText('모델 선택');
         dialog.querySelector('h2').textContent = uiText('로봇 모델 선택');
         close.setAttribute('aria-label', uiText('닫기'));
-        search.placeholder = uiText('형번 검색');
-        search.setAttribute('aria-label', search.placeholder);
-        empty.textContent = uiText('검색 결과가 없습니다.');
+        search.setAttribute('aria-label', uiText('형번 검색'));
+        search.placeholder = `${uiText('형번 검색')} · 10 kg 700 mm`;
+        empty.querySelector('span').textContent = uiText('검색 결과가 없습니다.');
+        reset.textContent = uiText('초기화');
         categoryLabel.textContent = uiText('분류');
         filters.setAttribute('aria-label', uiText('로봇 종류'));
         categoryFilters.setAttribute('aria-label', uiText('분류'));
@@ -284,19 +311,21 @@ export function createRobotModelPicker(select) {
         return item.spec.category === catId;
     }
 
-    function updateCategoryControls() {
+    function updateCategoryControls(matches) {
         const typeItems = items.filter(item => !group || item.group === group);
+        const matchingType = matches.filter(item => !group || item.group === group);
         let selectedAvailable = false;
 
         for (const button of categoryFilters.children) {
             const catId = button.dataset.category;
-            const count = typeItems.filter(item => matchesCategoryFilter(item, catId)).length;
+            const count = matchingType.filter(item => matchesCategoryFilter(item, catId)).length;
             const labelText = catId ? formatCategoryLabel(catId, group) : uiText('전체');
             button.firstChild.textContent = labelText;
             const countEl = button.querySelector('span');
             if (countEl) countEl.textContent = String(count);
 
-            const shouldHide = Boolean(catId) && count === 0;
+            // Keep available categories selectable even when this query has no matches.
+            const shouldHide = Boolean(catId) && !typeItems.some(item => matchesCategoryFilter(item, catId));
             button.hidden = shouldHide;
             if (catId === category && !shouldHide) selectedAvailable = true;
         }
@@ -326,22 +355,23 @@ export function createRobotModelPicker(select) {
     }
 
     function renderGrid() {
-        const query = search.value.trim().toLowerCase();
-        updateCategoryControls();
+        const matches = searchModels(items, search.value);
+        updateCategoryControls(matches);
 
         for (const button of filters.children) {
-            button.setAttribute('aria-pressed', String(group === button.dataset.group));
+            const target = button.dataset.group;
+            const inGroup = item => !target || item.group === target;
+            // Switching groups clears a category unavailable in the destination.
+            const nextCategory = items.some(item => inGroup(item) && matchesCategoryFilter(item, category)) ? category : '';
+            const count = matches.filter(item => inGroup(item) && matchesCategoryFilter(item, nextCategory)).length;
+            button.querySelector('span').textContent = String(count);
+            button.setAttribute('aria-pressed', String(group === target));
         }
         for (const button of categoryFilters.children) {
             button.setAttribute('aria-pressed', String(category === button.dataset.category));
         }
 
-        const visible = items.filter(item => {
-            if (group && item.group !== group) return false;
-            if (!matchesCategoryFilter(item, category)) return false;
-            if (query && !item.searchText.includes(query)) return false;
-            return true;
-        });
+        const visible = matches.filter(item => (!group || item.group === group) && matchesCategoryFilter(item, category));
 
         visible.sort(compareItems);
         grid.replaceChildren();
@@ -424,12 +454,11 @@ export function createRobotModelPicker(select) {
         buildCategoryFilters();
 
         const groups = [...select.querySelectorAll('optgroup')];
-        const addFilter = (name, count) => {
+        const addFilter = name => {
             const button = document.createElement('button');
             button.type = 'button';
             button.dataset.group = name;
             const total = document.createElement('span');
-            total.textContent = String(count);
             button.append(formatGroupLabel(name), total);
             button.addEventListener('click', () => {
                 group = name;
@@ -438,10 +467,10 @@ export function createRobotModelPicker(select) {
             filters.append(button);
         };
 
-        addFilter('', select.querySelectorAll('optgroup option').length);
+        addFilter('');
         for (const section of groups) {
             groupOrder.push(section.label);
-            addFilter(section.label, section.children.length);
+            addFilter(section.label);
             for (const option of section.children) {
                 const spec = parseRobotSpec(option.textContent, section.label);
                 const card = document.createElement('button');
@@ -458,7 +487,7 @@ export function createRobotModelPicker(select) {
                 thumb.className = 'robot-picker-thumb';
                 const img = new Image();
                 img.alt = '';
-                img.src = './models/previews/' + encodeURIComponent(option.value.slice('robot:'.length)) + '.webp?v=20261226-s7-b12';
+                img.src = './models/previews/' + encodeURIComponent(option.value.slice('robot:'.length)) + '.webp?v=20261227-r300';
                 thumb.append(img);
 
                 const meta = document.createElement('div');
@@ -502,11 +531,19 @@ export function createRobotModelPicker(select) {
         renderGrid();
     }
 
-    trigger.addEventListener('click', () => {
+    function resetFilters() {
         group = '';
         category = '';
         search.value = '';
         renderGrid();
+    }
+
+    reset.addEventListener('click', () => {
+        resetFilters();
+        search.focus();
+    });
+    trigger.addEventListener('click', () => {
+        resetFilters();
         dialog.showModal();
         if (window.matchMedia('(pointer: fine)').matches) search.focus();
     });

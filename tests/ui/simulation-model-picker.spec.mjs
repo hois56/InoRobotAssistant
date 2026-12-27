@@ -1,5 +1,56 @@
 import { expect, test } from '@playwright/test';
 
+test('사양 검색은 분류 범위나 숫자 뒷자리가 아닌 실제 하중과 거리로 필터링한다', async ({ page }) => {
+    await page.goto('/2_3DSimulation/');
+    await page.locator('#btn-model-picker').click();
+    const dialog = page.locator('#robot-picker-dialog');
+    const search = dialog.getByRole('searchbox');
+    const names = dialog.locator('.robot-picker-name');
+    await search.fill('10 kg');
+    expect.soft(await names.allTextContents()).toEqual([
+        'IR-S10-60Z20S-INT', 'IR-S10-70Z20S-INT', 'IR-S10-80Z20S-INT', 'IR-R10-110S-INT',
+        'IR-R10H-120S-INT', 'IR-R10-140S-INT',
+    ]);
+    await search.fill('700mm');
+    expect.soft(await names.allTextContents()).toEqual(['IR-S7-70Z20S-INT', 'IR-S10-70Z20S-INT', 'IR-R7H-70S-INT']);
+    await search.fill('  700 mm   10KG  ');
+    expect.soft(await names.allTextContents()).toEqual(['IR-S10-70Z20S-INT']);
+    await search.fill('SCARA  Z 200  7 kg');
+    expect.soft(await names.count()).toBe(3);
+    await search.fill('ir r10h 120s int');
+    expect.soft(await names.allTextContents()).toEqual(['IR-R10H-120S-INT']);
+    await search.fill('IRR10H120SINT １０㎏ 1200mm');
+    expect.soft(await names.allTextContents()).toEqual(['IR-R10H-120S-INT']);
+    await search.fill('1200mm 10kg Z200mm');
+    expect.soft(await names.count()).toBe(0);
+});
+
+test('검색 결과 수와 분류가 일치하고 빈 결과에서 검색 조건을 한 번에 초기화한다', async ({ page }) => {
+    await page.goto('/2_3DSimulation/');
+    await page.locator('#btn-model-picker').click();
+    const dialog = page.locator('#robot-picker-dialog');
+    const search = dialog.getByRole('searchbox');
+    const groups = dialog.locator('.robot-picker-filters');
+    const categories = dialog.locator('.robot-picker-category-filters');
+    await groups.getByRole('button', { name: /SCARA/ }).click();
+    await search.fill('R10H');
+    expect.soft(await groups.locator('span').allTextContents()).toEqual(['1', '0', '1', '0']);
+    expect.soft(await categories.locator('button:visible span').allTextContents()).toEqual(['0', '0', '0', '0', '0']);
+    await expect(dialog.getByText('검색 결과가 없습니다.')).toBeVisible();
+    await dialog.getByRole('button', { name: '초기화', exact: true }).click();
+    await expect(search).toHaveValue('');
+    await expect(search).toBeFocused();
+    await expect(dialog.locator('.robot-picker-card')).toHaveCount(42);
+    await expect(groups.locator('[aria-pressed=true]')).toHaveAttribute('data-group', '');
+    await categories.getByRole('button', { name: /천장형/ }).click();
+    await search.fill('10kg');
+    await expect(categories.locator('[aria-pressed=true]')).toHaveAttribute('data-category', 'ceiling');
+    await expect(groups.locator('span')).toHaveText(['0', '0', '3', '0']);
+    await groups.getByRole('button', { name: /6-Axis/ }).click();
+    await expect(dialog.locator('.robot-picker-card')).toHaveCount(3);
+    await expect(categories.locator('[aria-pressed=true]')).toHaveAttribute('data-category', '');
+});
+
 test('모델 선택 창에서 시리즈별 줄바꿈, 소형·중형·대형·천장형 분류와 검색어를 조합한다', async ({ page }) => {
     await page.goto('/2_3DSimulation/', { waitUntil: 'domcontentloaded' });
     const open = page.getByRole('button', { name: '모델 선택', exact: true });

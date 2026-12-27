@@ -24,3 +24,23 @@
 .trajectory-settings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
 #curve-trajectory-panel .trajectory-settings label { line-height: 1.4; }
 #curve-trajectory-panel .trajectory-settings label:has(input:not([type=checkbox])), #curve-trajectory-panel .trajectory-settings label:has(select) { flex-direction: column; align-items: stretch; }
+
+#curve-trajectory-panel .trajectory-tip { padding-left: 8px; border-left: 2px solid var(--accent); color: var(--text-1); }
+#curve-trajectory-panel .trajectory-group { padding: 10px 0 4px; margin-top: 8px; border-top: 1px solid var(--border); overflow-wrap: anywhere; }
+#curve-trajectory-panel .trajectory-group-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
+#curve-trajectory-panel .trajectory-group h4 { margin: 0; font-size: 13px; color: var(--text-1); }
+#curve-trajectory-panel .trajectory-group :is(p, label, button), #curve-trajectory-panel .trajectory-tip { font-size: 12px; line-height: 1.45; word-break: keep-all; }
+#curve-trajectory-panel .trajectory-group :is(select, input) { font-size: 12px; }
+#curve-trajectory-panel .trajectory-group > label:has(select) { margin-top: 8px; flex-direction: column; align-items: stretch; }
+#curve-trajectory-panel .trajectory-group label[hidden] { display: none; }
+#curve-trajectory-panel .trajectory-settings:has(label[hidden]) { grid-template-columns: minmax(0, 1fr); }
+#curve-trajectory-panel .trajectory-axes { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+#curve-trajectory-panel .trajectory-example { display: flex; align-items: center; gap: 10px; color: var(--text-2); margin-bottom: 6px; }
+#curve-trajectory-panel .trajectory-example svg { width: 22%; max-width: 88px; flex: none; }
+
+#curve-trajectory-panel #trajectory-values button { padding: 1px 3px; border: 0; background: transparent; color: var(--accent); font-size: inherit; font-weight: 600; }
+#trajectory-values tr { cursor: pointer; scroll-margin-top: 28px; }
+#trajectory-values tr:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+#trajectory-values tr[aria-selected=true] { background: color-mix(in srgb, var(--accent) 16%, transparent); box-shadow: inset 3px 0 var(--accent); }
+#trajectory-values[aria-busy=true] :is(tr, button) { cursor: progress; }
+#trajectory-move-status:empty { display: none; }
