@@ -21,6 +21,7 @@ async function setup(page) {
     const source = (await response.text()).replace(/^init\(\);/m, 'window.__viewTransitionReady = init();');
     await route.fulfill({ response, body: `${source}\nwindow.__viewTransition = {
       state, THREE, applyViewPreset, captureViewPreset, serializeViewConfiguration,
+      applyWorkspaceCameraState, enterSketchMode, exitSketchMode,
       restoreWorkspaceViewConfiguration, beginSimulationViewNavigation, recreateMainOrbitControls,
       ensureMotionProgram, captureRobotMotionStep, createMotionSegment, advanceMotionSegment,
       setMotionSessionPaused, stopRobotMotions, renderMotionProgramPanel, addViewMotionStep,
@@ -43,6 +44,152 @@ async function setup(page) {
   });
   return errors;
 }
+
+test('하단 뷰 버튼은 호버로 미리 열고 클릭하면 메뉴를 유지한다', async ({ page }) => {
+  const errors = await setup(page);
+  const trigger = page.locator('#panel-launcher #btn-reset-view');
+  const menu = page.locator('#standard-view-options');
+  await expect(trigger).toHaveCSS('width', '30px');
+  await expect(trigger).toHaveCSS('height', '30px');
+  await trigger.hover();
+  await expect(menu).toBeVisible();
+  const rect = await menu.boundingBox();
+  expect(rect.y + rect.height).toBeLessThan((await trigger.boundingBox()).y);
+  await menu.locator('[data-view-reset]').hover();
+  await page.waitForTimeout(300);
+  await expect(menu).toBeVisible();
+  await page.mouse.move(650, 370);
+  await expect(menu).toBeHidden();
+  await trigger.hover();
+  await expect(menu).toBeVisible();
+  await trigger.click();
+  await page.mouse.move(650, 370);
+  await page.waitForTimeout(300);
+  await expect(menu).toBeVisible();
+  await trigger.click();
+  await expect(menu).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
+test('표준 뷰 7개와 투영 전환은 중심과 화면 배율을 유지한다', async ({ page }) => {
+  test.setTimeout(90000);
+  const errors = await setup(page);
+  const trigger = page.locator('[data-view-menu]');
+  const menu = page.locator('#standard-view-options');
+  await expect(page.locator('#topbar [data-view-menu]')).toHaveCount(0);
+  await expect(page.locator('#stats-bar [data-view-menu]')).toBeVisible();
+  await expect(page.locator('#canvas-container .standard-views')).toHaveCount(0);
+  await expect(menu).toBeHidden();
+  const read = () => page.evaluate(() => {
+    const { state: s, THREE } = window.__viewTransition;
+    const c = s.camera;
+    return {
+      direction: c.position.clone().sub(s.controls.target).normalize().toArray(),
+      target: s.controls.target.toArray(),
+      height: (c.isOrthographicCamera ? c.top - c.bottom :
+        2 * s.controls.getDistance() * Math.tan(THREE.MathUtils.degToRad(c.fov / 2))) / c.zoom,
+      parallel: !!c.isOrthographicCamera,
+      linked: [s.controls.object, s.transformControls.camera, s.zeroPointEdit.transformControls.camera,
+        s.baseJogTransformControls.camera].every(camera => camera === c)
+    };
+  });
+  await page.evaluate(() => {
+    const { controls, camera } = window.__viewTransition.state;
+    controls.target.set(4, 9, 21);
+    camera.position.add(controls.target);
+    controls.update();
+  });
+  const original = await read();
+  const d = 1 / Math.sqrt(3);
+  for (const [id, xyz] of Object.entries({
+    front: [0,-1,0], back: [0,1,0], left: [-1,0,0], right: [1,0,0],
+    top: [0,0,1], bottom: [0,0,-1], iso: [d,-d,d]
+  })) {
+    await trigger.click();
+    await page.locator(`[data-orient="${id}"]`).click();
+    await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.locator(`[data-orient="${id}"]`)).toHaveAttribute('aria-pressed', 'true');
+    const result = await read();
+    expect(result.parallel && result.linked).toBe(true);
+    result.direction.forEach((value, index) => expect(value).toBeCloseTo(xyz[index], 5));
+    expect(result.target).toEqual(original.target);
+    expect(result.height).toBeCloseTo(original.height, 6);
+  }
+  await page.mouse.move(850, 470);
+  await page.mouse.wheel(0, -100);
+  await expect.poll(async () => (await read()).height).toBeLessThan(original.height);
+  const zoomed = await read();
+  for (const mode of ['perspective', 'parallel']) {
+    await trigger.click();
+    await page.locator(`[data-projection="${mode}"]`).click();
+    await expect(menu).toBeHidden();
+    const result = await read();
+    expect(result.parallel).toBe(mode === 'parallel');
+    expect(result.linked).toBe(true);
+    expect(result.height).toBeCloseTo(zoomed.height, 6);
+    expect(result.target).toEqual(original.target);
+  }
+  await page.mouse.move(850, 470);
+  await page.mouse.down();
+  await page.mouse.move(900, 500, { steps: 3 });
+  await page.mouse.up();
+  await expect(menu.locator('[data-orient][aria-pressed="true"]')).toHaveCount(0);
+  await trigger.click();
+  await page.locator('[data-view-fit]').click();
+  await expect(menu).toBeHidden();
+  await trigger.click();
+  await page.mouse.click(850, 470);
+  await expect(menu).toBeHidden();
+  await trigger.click();
+  await page.keyboard.press('Escape');
+  await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  expect(errors).toEqual([]);
+});
+
+test('평행 투영은 작업공간, 고정 뷰, 스케치 복귀와 화면 크기 변경에서 유지된다', async ({ page }) => {
+  const errors = await setup(page);
+  await page.locator('[data-view-menu]').click();
+  await page.locator('[data-orient="top"]').click();
+  const saved = await page.evaluate(() => {
+    const a = window.__viewTransition;
+    const s = a.state;
+    s.camera.zoom = 1.75;
+    s.camera.updateProjectionMatrix();
+    s.viewPresets[1] = a.captureViewPreset(1);
+    a.restoreWorkspaceViewConfiguration(a.serializeViewConfiguration());
+    const snapshot = a.serializeWorkspaceSnapshot();
+    a.applyViewPreset(0, { durationSeconds: 0 });
+    const legacy = !!s.camera.isPerspectiveCamera;
+    a.applyViewPreset(1, { durationSeconds: 0 });
+    const restored = s.camera.isOrthographicCamera && s.camera.zoom === 1.75;
+    a.openViewWindow(1);
+    const cell = s.viewWindow.cells.get(1);
+    const pinned = cell.camera.isOrthographicCamera && cell.controls.object === cell.camera && cell.camera.zoom === 1.75;
+    a.hideViewWindow();
+    a.applyViewPreset(0, { durationSeconds: 0 });
+    a.applyWorkspaceCameraState(snapshot.camera);
+    a.enterSketchMode();
+    return { legacy, restored, pinned, height: snapshot.camera.parallelHeight };
+  });
+  expect(saved).toMatchObject({ legacy: true, restored: true, pinned: true });
+  await expect(page.locator('#btn-reset-view')).toHaveAccessibleName('뷰 초기화');
+  await page.locator('#btn-reset-view').click();
+  await expect(page.locator('#standard-view-options')).toBeHidden();
+  await page.evaluate(() => window.__viewTransition.exitSketchMode());
+  await expect(page.locator('.standard-views')).toBeVisible();
+  await page.setViewportSize({ width: 1100, height: 820 });
+  await expect.poll(() => page.evaluate(() => {
+    const { camera: c, renderer, controls } = window.__viewTransition.state;
+    const canvas = renderer.domElement;
+    return [c.isOrthographicCamera, c === controls.object, c.zoom,
+      Math.abs((c.right - c.left) / (c.top - c.bottom) - canvas.clientWidth / canvas.clientHeight) < 1e-6];
+  })).toEqual([true, true, 1.75, true]);
+  expect(await page.evaluate(() => {
+    const c = window.__viewTransition.state.camera;
+    return c.top - c.bottom;
+  })).toBeCloseTo(saved.height, 5);
+  expect(errors).toEqual([]);
+});
 
 test('10개 뷰의 전환 시간을 이름 옆에서 따로 저장하고 IO가 저장된 시간을 사용한다', async ({ page }) => {
   test.setTimeout(90_000);

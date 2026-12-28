@@ -73,6 +73,7 @@ for (const selectedPivot of [false, true]) for (const count of [1, 2]) test(`${c
   await expect(page.locator('#loading-overlay')).toBeHidden();
   expectSameView(await view(page), before);
   await page.locator('#btn-reset-view').click();
+  await page.locator('[data-view-reset]').click();
   expect((await view(page)).position).not.toEqual(before.position);
   expect(errors).toEqual([]);
 });

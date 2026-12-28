@@ -67,6 +67,7 @@ for (const steps of [16, 22]) test(`확대한 채 캐시와 사용자 뷰에서 
     state.scene.add(model); state.models.push(model); a.updateUIStatus(); a.selectSceneModel(model);
   });
   await page.locator('#btn-reset-view').click();
+  await page.locator('[data-view-reset]').click();
   const initial = await measureNavigation(page);
   const closeUp = await page.evaluate(async steps => {
     const a = window.__navigationSpeed, { state } = a;
@@ -89,6 +90,7 @@ for (const steps of [16, 22]) test(`확대한 채 캐시와 사용자 뷰에서 
   const restored = await measureNavigation(page);
   expect.soft(await zoomBack(), 'cache').toBeCloseTo(initial.radius, 5);
   await page.locator('#btn-reset-view').click();
+  await page.locator('[data-view-reset]').click();
   await page.evaluate(() => window.__navigationSpeed.applyViewPreset(0, { durationSeconds: 0 }));
   const preset = await measureNavigation(page);
   expect.soft(await zoomBack(), 'preset').toBeCloseTo(initial.radius, 5);
@@ -234,6 +236,7 @@ test('뷰 초기화는 가까운 거리에서 남은 휠·팬 속도 기준도 �
       bubbles: true, cancelable: true }));
   });
   await page.locator('#btn-reset-view').click();
+  await page.locator('[data-view-reset]').click();
   const zoom = await page.evaluate(() => {
     const { state } = window.__navigationSpeed;
     const canvas = state.renderer.domElement, rect = canvas.getBoundingClientRect();
@@ -247,6 +250,7 @@ test('뷰 초기화는 가까운 거리에서 남은 휠·팬 속도 기준도 �
   const moves = [];
   for (const recreate of [false, true]) {
     await page.locator('#btn-reset-view').click();
+    await page.locator('[data-view-reset]').click();
     const start = await page.evaluate(recreate => {
       const a = window.__navigationSpeed, { state } = a;
       if (recreate) a.recreateMainOrbitControls();

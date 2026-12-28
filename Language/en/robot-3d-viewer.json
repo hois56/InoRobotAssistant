@@ -12,6 +12,18 @@
     }
   },
   "legacy": {
+    "뷰 방향": "View orientation",
+    "등각 뷰": "Isometric",
+    "정면 뷰": "Front",
+    "후면 뷰": "Back",
+    "좌측 뷰": "Left",
+    "우측 뷰": "Right",
+    "탑 뷰": "Top",
+    "하단 뷰": "Bottom",
+    "원근": "Perspective",
+    "평행": "Parallel",
+    "원근 투영": "Perspective projection",
+    "평행 투영": "Orthographic projection",
     "동시 실행": "Group run",
     "출력": "Output",
     "커서": "Cursor",

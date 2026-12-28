@@ -392,6 +392,12 @@
             "title": "3D Simulation",
             "versions": [
               {
+                "title": "Ver 26.12.28",
+                "items": [
+                  "`[추가]` 3D 화면에서 등각 뷰와 여섯 방향의 표준 뷰를 선택하고 평행·원근 투영을 전환하는 기능을 추가했습니다."
+                ]
+              },
+              {
                 "title": "Ver 26.12.27.01",
                 "items": [
                   "`[추가]` 자동 궤적 생성에 3D 스냅으로 Work를 지정하고 공정 순서에 따라 Safe·Wait·Pre-work를 생성해 왕복 경로를 검사하는 표준화 티칭을 추가했습니다.",
@@ -2691,6 +2697,12 @@
           {
             "title": "3D Simulation",
             "versions": [
+              {
+                "title": "Ver 26.12.28",
+                "items": [
+                  "`[Added]` Added an isometric view, six standard views and a switch between orthographic and perspective projection."
+                ]
+              },
               {
                 "title": "Ver 26.12.27.01",
                 "items": [
@@ -4992,6 +5004,12 @@
             "title": "3D Simulation",
             "versions": [
               {
+                "title": "Ver 26.12.28",
+                "items": [
+                  "`[新增]` 新增等轴测图和六个方向的标准视图，支持切换平行投影与透视投影。"
+                ]
+              },
+              {
                 "title": "Ver 26.12.27.01",
                 "items": [
                   "`[新增]` 自动轨迹生成新增标准示教，可通过三维捕捉指定 Work 点，按工序顺序生成 Safe、Wait 和 Pre-work 位置并检查往返路径。",
@@ -7291,6 +7309,12 @@
           {
             "title": "3D Simulation",
             "versions": [
+              {
+                "title": "Ver 26.12.28",
+                "items": [
+                  "`[Thêm]` Đã thêm góc nhìn trục đo đều, sáu hướng nhìn chuẩn và tùy chọn chuyển giữa phép chiếu song song và phối cảnh."
+                ]
+              },
               {
                 "title": "Ver 26.12.27.01",
                 "items": [
@@ -9592,6 +9616,12 @@
             "title": "3D Simulation",
             "versions": [
               {
+                "title": "Ver 26.12.28",
+                "items": [
+                  "`[Eklendi]` İzometrik görünüm, altı standart görünüm ve paralel ile perspektif izdüşüm arasında geçiş seçeneği eklendi."
+                ]
+              },
+              {
                 "title": "Ver 26.12.27.01",
                 "items": [
                   "`[Eklendi]` Work noktalarını 3B geometriye yakalayan, işlem sırasına göre Safe, Wait ve Pre-work konumlarını oluşturan ve gidiş dönüş yolunu kontrol eden standart öğretim eklendi.",
@@ -11891,6 +11921,12 @@
           {
             "title": "3D Simulation",
             "versions": [
+              {
+                "title": "Ver 26.12.28",
+                "items": [
+                  "`[Добавлено]` Добавлены изометрический вид, шесть стандартных видов и переключение между параллельной и перспективной проекциями."
+                ]
+              },
               {
                 "title": "Ver 26.12.27.01",
                 "items": [

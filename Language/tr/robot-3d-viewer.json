@@ -12,6 +12,18 @@
     }
   },
   "legacy": {
+    "뷰 방향": "Görünüm yönü",
+    "등각 뷰": "İzometrik",
+    "정면 뷰": "Ön",
+    "후면 뷰": "Arka",
+    "좌측 뷰": "Sol",
+    "우측 뷰": "Sağ",
+    "탑 뷰": "Üst",
+    "하단 뷰": "Alt",
+    "원근": "Perspektif",
+    "평행": "Paralel",
+    "원근 투영": "Perspektif izdüşüm",
+    "평행 투영": "Paralel izdüşüm",
     "동시 실행": "Birlikte çalıştır",
     "출력": "Çıktı",
     "커서": "İmleç",

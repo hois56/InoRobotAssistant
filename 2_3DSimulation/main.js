@@ -31,6 +31,7 @@ import { createPositionPointsUi, nextPositionPointMetadata } from './position-po
 import { normalizeToolLoad, buildToolParamFile, buildWobjParamFile, combineToolLoads } from './tool-data-core.mjs?v=20261102-dat-export-1';
 import { setupToolSelection } from './tool-selection.mjs?v=20261227';
 import { VIEW_PRESET_COUNT } from './view-preset-core.mjs';
+import { createViewBar, MAIN_FOV, parallelSpan, projectedCamera, setParallelSpan, spanPerDistance } from './standard-views.mjs?v=20261228';
 import { createViewRecording } from './view-recording.mjs?v=20261227-shadow-b6';
 import { disposeContactAO, holdStandardBatches } from './contact-ambient-occlusion.mjs?v=20261226-shadow-b5';
 import { createBackdrop, renderStandard, renderStudio, suspendStudio, disposeStudio, prepareStepSurfaces } from './studio-rendering.mjs?v=20261227-r300&shadow=20261227-b6&navigation=20261226-b1';
@@ -2406,12 +2407,24 @@ function setupPopupSimulationTooltips(popup) {
     });
 }
 
+let updateViewBar;
+
 async function init() {
     try {
         setupUI();
         setupScene();
         setupLights();
         setupControls();
+        if (IS_MANUAL_GUIDE_EMBED) {
+            el.btnResetView.addEventListener('click', resetSimulationView);
+        } else {
+            updateViewBar = createViewBar(el.btnResetView, {
+                orient: direction => changeStandardView(true, direction),
+                project: parallel => changeStandardView(parallel),
+                fit: fitCurrentDirection,
+                reset: resetSimulationView
+            });
+        }
         setupEventListeners();
         animate();
         await populateModelList();
@@ -4966,6 +4979,7 @@ function isValidViewPreset(value) {
 
 function copyPresetCamera(camera) {
     return {
+        parallelHeight: camera.parallelHeight,
         position: [...camera.position],
         target: [...camera.target],
         up: [...camera.up],
@@ -5041,6 +5055,7 @@ function captureViewPreset(slot, name = '', transitionSeconds = getViewPreset(sl
         transitionSeconds: normalizeViewTransitionSeconds(transitionSeconds),
         camera: {
             position: view.camera.position.toArray(),
+            parallelHeight: parallelSpan(state.sketch.active ? state.sketch.previousCameraObject : state.camera),
             target: view.target.toArray(),
             up: view.up.toArray(),
             zoom: Number.isFinite(view.zoom) ? view.zoom : 1,
@@ -5056,6 +5071,80 @@ function getViewPreset(slot) {
     return Number.isInteger(index) && index >= 0 && index < VIEW_PRESET_COUNT
         ? state.viewPresets[index]
         : null;
+}
+
+function mainAspect() {
+    return Math.max(1, el.canvasContainer.clientWidth) / Math.max(1, el.canvasContainer.clientHeight);
+}
+
+function setMainProjection(height) {
+    const previous = state.camera;
+    const parallel = Number.isFinite(height) && height > 0;
+    if (parallel === !!previous.isOrthographicCamera) {
+        if (parallel) setParallelSpan(previous, height, mainAspect());
+        return;
+    }
+    const camera = projectedCamera(previous, mainAspect(), height);
+    state.camera = camera;
+    state.controls.object = camera;
+    for (const gizmo of [state.transformControls, state.zeroPointEdit.transformControls, state.baseJogTransformControls]) {
+        if (gizmo) gizmo.camera = camera;
+    }
+}
+
+function finishViewChange() {
+    state.camera.updateProjectionMatrix();
+    state.camera.lookAt(state.controls.target);
+    state.controls.update();
+    state.camera.updateMatrixWorld();
+    resetMainOrbitControlDistances(state.controls, { preserveTarget: true });
+    updateSelectedViewPivot(true, { preserveView: true });
+    state.activeViewSlot = null;
+    refreshViewPresetsUi();
+    if (state.snapMoveMode) captureSimulationSnapMarkerReferenceDistance();
+    scheduleMotionProjectSave();
+    requestRender();
+}
+
+function changeStandardView(parallel, direction) {
+    if (state.sketch.active || isAny3DTransformHandleDragging()) return;
+    if (!direction && parallel === !!state.camera.isOrthographicCamera) return;
+    cancelMainViewTransition();
+    const { camera, controls } = state;
+    const distance = controls.getDistance();
+    const height = parallelSpan(camera) ?? distance * spanPerDistance;
+    setMainProjection(parallel ? height : undefined);
+    if (direction) {
+        state.camera.up.set(0, 0, 1);
+        state.camera.position.copy(controls.target).addScaledVector(direction, distance);
+    } else if (!parallel) {
+        // Orbit zoom changes distance in perspective and zoom in parallel.
+        // Match the visible height at the pivot without carrying a lens zoom.
+        const radius = height / (camera.zoom * spanPerDistance);
+        state.camera.zoom = 1;
+        state.camera.position.sub(controls.target).setLength(radius).add(controls.target);
+    }
+    finishViewChange();
+}
+
+function fitCurrentDirection() {
+    if (state.sketch.active || isAny3DTransformHandleDragging()) return;
+    const bounds = new THREE.Box3();
+    for (const model of state.models) {
+        if (isModelTreeVisible(model)) bounds.union(getViewObjectBounds(model));
+    }
+    if (bounds.isEmpty()) return;
+    cancelMainViewTransition();
+    const { camera, controls } = state;
+    const direction = camera.position.clone().sub(controls.target).normalize();
+    const sphere = bounds.getBoundingSphere(new THREE.Sphere());
+    const halfSpan = Math.max(1, sphere.radius) * 1.18 / Math.min(1, mainAspect());
+    const distance = Math.hypot(halfSpan, 2 * halfSpan / spanPerDistance);
+    camera.zoom = 1;
+    if (camera.isOrthographicCamera) setParallelSpan(camera, 2 * halfSpan, mainAspect());
+    controls.target.copy(sphere.center);
+    camera.position.copy(sphere.center).addScaledVector(direction, distance);
+    finishViewChange();
 }
 
 function setCameraUpFromPreset(camera, up) {
@@ -5144,6 +5233,9 @@ function applyViewWindowPreset(slot) {
     const preset = getViewPreset(slot) || cell?.preset;
     if (!cell?.camera || !cell.controls || !preset || !isValidViewPreset(preset)) return false;
     cell.preset = preset;
+    cell.camera = projectedCamera(cell.camera, cell.canvas.clientWidth / Math.max(1, cell.canvas.clientHeight) || 1,
+        preset.camera.parallelHeight);
+    cell.controls.object = cell.camera;
     cell.camera.position.fromArray(preset.camera.position);
     setCameraUpFromPreset(cell.camera, preset.camera.up);
     cell.camera.zoom = Number.isFinite(preset.camera.zoom) && preset.camera.zoom > 0
@@ -5170,7 +5262,8 @@ function resizeViewWindow() {
         const height = Math.max(1, cell.element.clientHeight);
         cell.renderer.setPixelRatio(pixelRatio);
         cell.renderer.setSize(width, height, false);
-        cell.camera.aspect = width / height;
+        if (cell.camera.isOrthographicCamera) setParallelSpan(cell.camera, parallelSpan(cell.camera), width / height);
+        else cell.camera.aspect = width / height;
         cell.camera.updateProjectionMatrix();
     });
     requestRender();
@@ -5279,14 +5372,14 @@ function createViewWindowCell(slot, fallbackPreset = null) {
         pivot.object = null;
         pivot.center = null;
         refreshSelectedPivotButton(cell);
-        updateOrbitSelectedViewPivot(pivot, camera, controls,
+        updateOrbitSelectedViewPivot(pivot, cell.camera, controls,
             state.sketch.active ? null : getSelectedViewPivotReference(), true);
         requestRender();
     });
     actions.append(selectedPivotButton);
     element.append(actions);
     controls.addEventListener('start', () => {
-        if (!curveTrajectoryApp.isPicking()) updateOrbitSelectedViewPivot(cell.selectedViewPivot, camera, controls,
+        if (!curveTrajectoryApp.isPicking()) updateOrbitSelectedViewPivot(cell.selectedViewPivot, cell.camera, controls,
             state.sketch.active ? null : getSelectedViewPivotReference(), true);
         requestRender();
     });
@@ -5596,6 +5689,10 @@ function applyViewPreset(slot, {
     if (!preset || !isValidViewPreset(preset) || !state.camera || !state.controls) return false;
     cancelMainViewTransition();
     state.controls.update();
+    const perspectiveHeight = state.controls.getDistance() * spanPerDistance;
+    const startHeight = (parallelSpan(state.camera) ?? perspectiveHeight) / state.camera.zoom;
+    setMainProjection(preset.camera.parallelHeight);
+    if (startHeight > 0) state.camera.zoom = (parallelSpan(state.camera) ?? perspectiveHeight) / startHeight;
     const destination = state.camera.clone();
     destination.position.fromArray(preset.camera.position);
     setCameraUpFromPreset(destination, preset.camera.up);
@@ -7161,6 +7258,7 @@ function renderCadPanel() {
 function getCadPickThreshold() {
     const camera = state.camera;
     const height = state.renderer?.domElement?.clientHeight || 720;
+    if (camera?.isOrthographicCamera) return THREE.MathUtils.clamp(parallelSpan(camera) * 10 / (camera.zoom * height), 0.3, 40);
     if (!camera?.isPerspectiveCamera) return 5;
     const distance = camera.position.distanceTo(state.controls?.target || new THREE.Vector3());
     return Math.max(0.3, Math.min(40, distance * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * 2 / height * 10));
@@ -12790,7 +12888,8 @@ function positionSketchCameraAtScene() {
     const previousFov = Number.isFinite(previousCamera?.fov)
         ? THREE.MathUtils.degToRad(previousCamera.fov)
         : 0;
-    const previousVerticalSpan = Number.isFinite(previousDistance)
+    const previousVerticalSpan = previousCamera?.parallelHeight ? previousCamera.parallelHeight / previousCamera.zoom
+        : Number.isFinite(previousDistance)
         && previousDistance > 0
         && previousFov > 0
         ? (2 * previousDistance * Math.tan(previousFov / 2))
@@ -12947,6 +13046,7 @@ function enterSketchMode({ editModel = null, editMode = 'sketch' } = {}) {
         up: state.camera.up.clone(),
         target: state.controls.target.clone(),
         zoom: state.camera.zoom,
+        parallelHeight: parallelSpan(state.camera),
         fov: state.camera.fov
     };
     sketch.previousCameraObject = state.camera;
@@ -14481,7 +14581,7 @@ function setupScene() {
     try { state.renderFpsLimited = localStorage.getItem('simulation.limitFps') === '1'; } catch {}
     state.scene = new THREE.Scene();
     state.scene.background = new THREE.Color(0xe8eff5);
-    state.camera = new THREE.PerspectiveCamera(45, el.canvasContainer.clientWidth / el.canvasContainer.clientHeight, 0.1, 1e7);
+    state.camera = new THREE.PerspectiveCamera(MAIN_FOV, mainAspect(), 0.1, 1e7);
     state.camera.up.set(0, 0, 1);
     state.camera.position.set(1400, -1400, 1000);
     state.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
@@ -14705,7 +14805,8 @@ function restoreMain3DViewAfterSketch(previousCamera, previousControls, restoreC
     if (restoreCamera && previousCamera) {
         state.camera.position.copy(previousCamera.position);
         state.camera.zoom = previousCamera.zoom;
-        state.camera.fov = previousCamera.fov;
+        if (state.camera.isPerspectiveCamera) state.camera.fov = previousCamera.fov;
+        else setParallelSpan(state.camera, previousCamera.parallelHeight, mainAspect());
         state.camera.lookAt(target);
     }
     state.camera.updateProjectionMatrix();
@@ -19021,10 +19122,9 @@ function isSimulationSnapOctreeNodeNearPointer(node, bounds, pointerX, pointerY,
 
     const projected = node.center.clone().project(camera);
     if (!Number.isFinite(projected.x) || !Number.isFinite(projected.y) || !Number.isFinite(projected.z)) return true;
-    const focalPixels = bounds.height * Math.max(camera.zoom || 1, Number.EPSILON)
-        / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5)));
-    const screenRadius = node.radius * focalPixels
-        / Math.max(depth - node.radius, Number.EPSILON) + radius;
+    const verticalSpan = parallelSpan(camera) ?? (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5))
+        * Math.max(depth - node.radius, Number.EPSILON));
+    const screenRadius = node.radius * bounds.height * camera.zoom / verticalSpan + radius;
     const screenX = (projected.x * 0.5 + 0.5) * bounds.width;
     const screenY = (-projected.y * 0.5 + 0.5) * bounds.height;
     return screenX >= pointerX - screenRadius
@@ -19734,6 +19834,7 @@ function addGridLabels() {
         state.labels.push(createLabel(`${val}mm`, 0, val, floorLabelZ, labelColor, 160, 80, floorLabelOptions));
         state.labels.push(createLabel(`-${val}mm`, 0, -val, floorLabelZ, labelColor, 160, 80, floorLabelOptions));
     });
+    for (const label of state.labels) label.userData.floorAxis = label.position.x ? 'x' : 'y';
     state.labels.push(createLabel('X+', 335, 0, 28, AXIS_COLORS.x, 82, 41));
     state.labels.push(createLabel('Y+', 0, 335, 28, AXIS_COLORS.y, 82, 41));
     state.labels.push(createLabel('Z+', 0, 0, 335, AXIS_COLORS.z, 82, 41));
@@ -22133,11 +22234,6 @@ function setupEventListeners() {
         stopBaseJogHold();
         state.sceneSelectionPointer = null;
         resetMainOrbitControlInteraction();
-    });
-    el.btnResetView.addEventListener('click', () => {
-        fitCamera();
-        updateSelectedViewPivot(true);
-        scheduleMotionProjectSave();
     });
     el.btnSelectedViewPivot?.addEventListener('click', () => {
         setSelectedViewPivotEnabled(!state.selectedViewPivot.enabled);
@@ -46847,6 +46943,7 @@ function serializeWorkspaceSnapshot() {
     const motionProject = serializeMotionProject();
     const controllerConnections = serializeVirtualControllerConnections();
     const cameraChanged = state.camera && state.controls && (
+        state.camera.isOrthographicCamera ||
         state.camera.position.distanceToSquared(new THREE.Vector3(1400, -1400, 1000)) > 1e-8
         || state.controls.target.lengthSq() > 1e-8
         || state.camera.up.distanceToSquared(new THREE.Vector3(0, 0, 1)) > 1e-8
@@ -46934,6 +47031,7 @@ function serializeWorkspaceSnapshot() {
             activeProgramRobotInstanceId: state.activeProgramRobot?.userData?.motionInstanceId || null
         },
         camera: state.camera && state.controls ? {
+            parallelHeight: state.sketch.active ? undefined : parallelSpan(state.camera),
             position: state.camera.position.toArray(),
             target: state.controls.target.toArray(),
             up: state.camera.up.toArray(),
@@ -47236,6 +47334,7 @@ function applyWorkspaceCameraState(cameraState) {
     cancelMainViewTransition();
     if (!state.camera || !state.controls || !cameraState) return;
     const loadedSketchCamera = isSketchCameraState(cameraState);
+    setMainProjection(cameraState.parallelHeight);
     if (Array.isArray(cameraState.position) && cameraState.position.length === 3) {
         state.camera.position.fromArray(cameraState.position);
     }
@@ -53446,8 +53545,20 @@ function drawSimulationFrame(renderer, camera, software, background, live = back
 
 function renderSimulationScene(renderer, camera) {
     const software = usesSoftwareRasterizer(renderer);
-    const draw = () => drawSimulationFrame(renderer, camera, software,
-        state.sketch.active ? undefined : state.captureBackground, true);
+    const draw = () => {
+        // In an edge-on view the dimensions along the viewing axis coincide.
+        // Limit this to this camera so a pinned view keeps its own labels.
+        const direction = camera.getWorldDirection(new THREE.Vector3());
+        const axis = Math.abs(direction.x) > 0.99 ? 'x' : Math.abs(direction.y) > 0.99 ? 'y' : null;
+        const hidden = axis && state.grid.visible
+            ? state.labels.filter(label => label.visible && label.userData.floorAxis === axis) : [];
+        for (const label of hidden) label.visible = false;
+        try {
+            drawSimulationFrame(renderer, camera, software, state.sketch.active ? undefined : state.captureBackground, true);
+        } finally {
+            for (const label of hidden) label.visible = true;
+        }
+    };
     // CPU rasterizers in VMs can block the transport timer during AO passes.
     // Keep every original mesh, transform and collision shape; omit only the
     // optional lighting post-process and render at the existing reduced DPR.
@@ -53506,6 +53617,7 @@ function animate(timestamp = performance.now(), paintTime = timestamp) {
         conveyorDisplay.paint(conveyorDisplayTime(paintTime), () => renderWithConveyorTrackingFeedback(paintTime, () => {
             updateSelectedViewPivot();
             state.controls.update();
+            updateViewBar?.(state.camera, state.controls.target, state.sketch.active);
             updateCameraScaledTcpAxes();
             updateCameraScaledWorkObjectAxes();
             updateRobotWorkspaces();
@@ -53555,7 +53667,7 @@ function fitCameraToBounds(bounds, { topOnly = false } = {}) {
     cancelMainViewTransition();
     const size = bounds.getSize(new THREE.Vector3());
     const center = bounds.getCenter(new THREE.Vector3());
-    const aspect = Math.max(0.1, state.camera.aspect || 1);
+    const aspect = Math.max(0.1, mainAspect());
     let distance;
 
     if (topOnly) {
@@ -53576,12 +53688,22 @@ function fitCameraToBounds(bounds, { topOnly = false } = {}) {
     }
 
     state.controls.target.copy(center);
+    if (state.camera.isOrthographicCamera) {
+        state.camera.zoom = 1;
+        setParallelSpan(state.camera, state.camera.position.distanceTo(center) * spanPerDistance, aspect);
+    }
     state.camera.lookAt(center);
     state.controls.update();
     resetMainOrbitControlDistances(state.controls, { preserveTarget: true });
     if (state.snapMoveMode) captureSimulationSnapMarkerReferenceDistance();
     requestRender();
     return true;
+}
+
+function resetSimulationView() {
+    fitCamera();
+    updateSelectedViewPivot(true);
+    scheduleMotionProjectSave();
 }
 
 function fitCamera() {

@@ -63,10 +63,12 @@ async function wheelSteps(page, steps) {
 test('전체 보기 직후 첫 회전과 확대·이동을 왕복한 뒤의 회전은 같은 중심을 쓴다', async ({ page }) => {
     await setup(page);
     await page.locator('#btn-reset-view').click();
+    await page.locator('[data-view-reset]').click();
     const fit = await readOrbit(page);
     await dragView(page, 'left', 40);
     const first = await readOrbit(page);
     await page.locator('#btn-reset-view').click();
+    await page.locator('[data-view-reset]').click();
     for (const steps of [19, 24]) {
         await wheelSteps(page, -steps);
         await dragView(page, 'right', 42, -14);
@@ -355,6 +357,7 @@ test('ON의 실제 회전은 선택 중심을 사용하고 우클릭 팬과 기�
     expect(panned.target).not.toEqual(rotated.target); expect(panned.distance).toBeCloseTo(before.distance, 5);
     expect(panned.contract).toBe(true);
     await page.locator('#btn-reset-view').click();
+    await page.locator('[data-view-reset]').click();
     expect(await page.evaluate(() => {
         const a = window.__pivotTest, center = new a.THREE.Box3().setFromObject(a.state.selectedModel).getCenter(new a.THREE.Vector3());
         return a.state.controls.target.distanceTo(center);

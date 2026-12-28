@@ -2,7 +2,7 @@
 // Edit 0_Home/version-history.json instead.
 window.SITE_CARD_VERSIONS = {
     robotSelect: '26.12.10',
-    robot3dViewer: '26.12.27.01',
+    robot3dViewer: '26.12.28',
     toolSelector: '26.12.22',
     projectGenerator: '26.12.22',
     software: '26.12.27',

@@ -10653,3 +10653,71 @@ html[data-locale="ru"] .workobject-actions button.primary {
     .olp-mode-active :is(.olp-debug-bar,.olp-workspace-header) button { padding-inline: 3px; font-size: 11px; }
     .olp-mode-active :is(.program-file-row,.program-control-row) button { width: 26px; min-width: 0; padding: 0; }
 }
+
+#panel-launcher #btn-reset-view.standard-views {
+    width: 30px;
+    height: 30px;
+    padding: 0;
+}
+#panel-launcher .standard-views[aria-expanded="true"] {
+    border-color: var(--focus-line);
+    background: var(--selected-fill);
+    color: var(--accent);
+}
+body.fullscreen-ui-mode:has(#standard-view-options:popover-open) #stats-bar {
+    transform: translateY(0);
+    opacity: 1;
+    pointer-events: auto;
+}
+#standard-view-options {
+    --view-width: min(238px, 100vw - 12px);
+    position: fixed;
+    inset: auto auto calc(var(--stats-h) + 3px) clamp(6px, var(--view-anchor) - var(--view-width) / 2, 100vw - var(--view-width) - 6px);
+    margin: 0;
+    width: var(--view-width);
+    box-sizing: border-box;
+    max-height: calc(100dvh - var(--stats-h) - 12px);
+    overflow: auto;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 3px;
+    padding: 5px;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    background: var(--surface);
+    box-shadow: var(--panel-shadow);
+}
+#standard-view-options:popover-open { display: grid; }
+#standard-view-options button {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-height: 32px;
+    padding: 3px 7px;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    text-align: left;
+    color: var(--button-text);
+    border: 0;
+    border-radius: 5px;
+    background: transparent;
+    cursor: pointer;
+}
+#standard-view-options button:hover { background: var(--hover-fill); }
+#standard-view-options button[aria-pressed="true"] { background: var(--tool-action); color: white; }
+#standard-view-options [data-view-fit] { grid-area: 1 / 2; }
+#standard-view-options [data-view-reset] { grid-column: 1 / -1; justify-content: center; }
+#standard-view-options i { width: 18px; font-size: 15px; text-align: center; }
+#standard-view-options [data-projection] { background: var(--inset); margin-top: 3px; }
+.standard-views svg,
+#standard-view-options svg {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    display: block;
+    stroke: currentColor;
+    stroke-linejoin: round;
+    stroke-width: 1.6;
+    fill: none;
+}
+#standard-view-options [data-orient][aria-pressed="false"] svg { color: var(--accent); }

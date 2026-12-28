@@ -12,6 +12,18 @@
     }
   },
   "legacy": {
+    "뷰 방향": "Hướng nhìn",
+    "등각 뷰": "Trục đo đều",
+    "정면 뷰": "Trước",
+    "후면 뷰": "Sau",
+    "좌측 뷰": "Trái",
+    "우측 뷰": "Phải",
+    "탑 뷰": "Trên",
+    "하단 뷰": "Dưới",
+    "원근": "Phối cảnh",
+    "평행": "Song song",
+    "원근 투영": "Phép chiếu phối cảnh",
+    "평행 투영": "Phép chiếu song song",
     "동시 실행": "Chạy đồng thời",
     "출력": "Đầu ra",
     "커서": "Con trỏ",
